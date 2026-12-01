@@ -26,6 +26,7 @@ builder.Services.AddSingleton<KnowledgeStore>();
 builder.Services.AddSingleton<IKnowledgeVectorStore>(services => services.GetRequiredService<KnowledgeStore>());
 builder.Services.AddSingleton<ChatSecurity>();
 builder.Services.AddSingleton<ChatStore>();
+builder.Services.AddSingleton<RefusedQuestionStore>();
 builder.Services.AddSingleton<ChatEngine>();
 builder.Services.AddHostedService<KnowledgeIngestionWorker>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -85,6 +86,7 @@ await using (var transaction = await connection.BeginTransactionAsync())
 await KnowledgeEndpoints.InitializeAsync(dataSource);
 await ChatSecurity.InitializeAsync(dataSource);
 await ChatStore.InitializeAsync(dataSource);
+await RefusedQuestionStore.InitializeAsync(dataSource);
 ChatEndpoints.Map(app);
 app.MapGet("/health", async (NpgsqlDataSource db, CancellationToken cancellationToken) =>
 {
@@ -318,6 +320,7 @@ api.AddEndpointFilter(async (context, next) =>
 
 api.MapGet("/session", () => Results.Ok(new { role = "user" }));
 KnowledgeEndpoints.Map(api);
+ChatInsightsEndpoints.Map(api);
 api.MapGet("/notifications", async (NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
