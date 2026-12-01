@@ -4,6 +4,7 @@ import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import KnowledgeAdminPage from "./KnowledgeAdminPage";
 import ChatInsightsPanel from "./ChatInsightsPanel";
+import MonthlyReportPage from "./MonthlyReportPage";
 import {
   BarChart3,
   Bell,
