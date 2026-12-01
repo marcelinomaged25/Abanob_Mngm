@@ -112,6 +112,8 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
         catch (AiProviderException) { return answer; }
     }
 
+    internal static bool IsFollowUp(string question) => FollowUp.IsMatch(question) || PronounOnly.IsMatch(question);
+
     private async Task<string> RewriteAsync(string summary, IReadOnlyList<ChatMessageDto> history, string question, string fallback, CancellationToken cancellationToken)
     {
         try
@@ -145,8 +147,6 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
             .Select(match => match.Value).Where(term => term.Length > 1 && !stopWords.Contains(term))
             .Select(term => term.StartsWith("ال", StringComparison.Ordinal) ? term[2..] : term).Where(term => term.Length > 1).Distinct().ToArray();
     }
-
-    internal static bool IsFollowUp(string question) => FollowUp.IsMatch(question) || PronounOnly.IsMatch(question);
 
     private static string? SmallTalk(string question)
     {
