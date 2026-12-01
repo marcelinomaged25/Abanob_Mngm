@@ -320,7 +320,6 @@ api.AddEndpointFilter(async (context, next) =>
 
 api.MapGet("/session", () => Results.Ok(new { role = "user" }));
 KnowledgeEndpoints.Map(api);
-MonthlyReportEndpoints.Map(api);
 ChatInsightsEndpoints.Map(api);
 api.MapGet("/notifications", async (NpgsqlDataSource db) =>
 {
