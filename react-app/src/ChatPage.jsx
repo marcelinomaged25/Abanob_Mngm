@@ -50,6 +50,13 @@ async function readChatResponse(response) {
   return data;
 }
 
+const LOADING_STAGES = [
+  "بدوّر لك في المصادر…",
+  "بقرا الأجزاء المناسبة…",
+  "بتأكد إن الإجابة من المصادر…",
+  "الشات مشغول شوية، ثواني وراجع لك…",
+];
+
 function describeChatError(error, timedOut) {
   const code = normalizedCode(error.code);
   if (timedOut) {
@@ -104,6 +111,7 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [restoringId, setRestoringId] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingStage, setLoadingStage] = useState(0);
   const [validation, setValidation] = useState("");
   const [failedRequest, setFailedRequest] = useState(null);
   const [health, setHealth] = useState({ kind: "checking", message: "جارٍ التحقق من اتصال الخدمة…" });
@@ -116,6 +124,17 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
   const nextMessageId = useRef(0);
   const logRef = useRef(null);
   const questionRef = useRef(null);
+
+  useEffect(() => {
+    if (!loading) {
+      setLoadingStage(0);
+      return undefined;
+    }
+    const timers = [4000, 10000, 22000].map((delay, index) =>
+      setTimeout(() => setLoadingStage(index + 1), delay),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [loading]);
 
   useEffect(() => {
     if (autoFocus) questionRef.current?.focus();
@@ -692,7 +711,8 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
             ))}
             {loading && (
               <div className="ritual-chat-loading" role="status">
-                <RefreshCw className="ritual-chat-spin" size={18} aria-hidden="true" /> بيكتب لك…
+                <RefreshCw className="ritual-chat-spin" size={18} aria-hidden="true" />{" "}
+                {LOADING_STAGES[loadingStage]}
               </div>
             )}
           </div>
