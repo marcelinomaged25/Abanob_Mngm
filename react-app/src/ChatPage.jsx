@@ -4,6 +4,8 @@ import {
   ArrowRight,
   BookOpen,
   History,
+  Mic,
+  MicOff,
   Plus,
   RefreshCw,
   Send,
@@ -18,6 +20,8 @@ const SAMPLE_QUESTIONS = [
   "ما معنى الإبصالتس؟",
   "لماذا نصوم؟",
 ];
+const SpeechRecognitionApi =
+  typeof window === "undefined" ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const textValue = (value) => (typeof value === "string" || typeof value === "number" ? String(value) : "");
 const normalizedCode = (value) =>
   textValue(value)
@@ -117,6 +121,57 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
   const [health, setHealth] = useState({ kind: "checking", message: "جارٍ التحقق من اتصال الخدمة…" });
   const sessionRef = useRef("");
   const askController = useRef(null);
+  const recognition = useRef(null);
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState("");
+  // Speech is turned into text by the browser. The app only receives the text the child can read and edit before sending.
+  const toggleVoice = useCallback(() => {
+    if (recognition.current) {
+      recognition.current.stop();
+      return;
+    }
+    const engine = new SpeechRecognitionApi();
+    engine.lang = "ar-EG";
+    engine.interimResults = true;
+    engine.continuous = false;
+    let base = "";
+    engine.onstart = () => {
+      setVoiceNote("");
+      setListening(true);
+    };
+    engine.onresult = (event) => {
+      const heard = Array.from(event.results)
+        .map((result) => result[0].transcript)
+        .join(" ")
+        .trim();
+      setQuestion(`${base}${base && heard ? " " : ""}${heard}`.slice(0, 1000));
+    };
+    engine.onerror = (event) => {
+      setVoiceNote(
+        event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? "لازم تسمح للمتصفح باستخدام الميكروفون."
+          : event.error === "no-speech"
+            ? "ماسمعتش صوت. جرّب تاني."
+            : "تعذر التسجيل الصوتي. اكتب سؤالك.",
+      );
+    };
+    engine.onend = () => {
+      recognition.current = null;
+      setListening(false);
+    };
+    recognition.current = engine;
+    setQuestion((current) => {
+      base = current.trim();
+      return current;
+    });
+    try {
+      engine.start();
+    } catch {
+      recognition.current = null;
+      setVoiceNote("تعذر بدء التسجيل الصوتي.");
+    }
+  }, []);
+  useEffect(() => () => recognition.current?.abort(), []);
   const healthController = useRef(null);
   const historyController = useRef(null);
   const requestVersion = useRef(0);
@@ -753,6 +808,11 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
                 {validation}
               </p>
             )}
+            {voiceNote && (
+              <p className="ritual-chat-validation" role="status">
+                {voiceNote}
+              </p>
+            )}
             <div className="ritual-chat-composer-footer">
               <p id={helpId}>
                 <span className="ritual-chat-enter-hint">Enter للإرسال · Shift + Enter لسطر جديد</span>
@@ -760,6 +820,18 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
                   <bdi>{question.length}/1000</bdi> حرف
                 </span>
               </p>
+              {SpeechRecognitionApi && (
+                <button
+                  className="ritual-chat-button ritual-chat-button--secondary"
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={listening}
+                  onClick={toggleVoice}
+                >
+                  {listening ? <MicOff size={17} aria-hidden="true" /> : <Mic size={17} aria-hidden="true" />}{" "}
+                  {listening ? "إيقاف التسجيل" : "اتكلم"}
+                </button>
+              )}
               <button className="ritual-chat-button" type="submit" disabled={busy || !question.trim()}>
                 <Send size={17} aria-hidden="true" /> {loading ? "جارٍ الإرسال…" : "إرسال"}
               </button>
