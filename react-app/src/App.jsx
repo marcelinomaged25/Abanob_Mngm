@@ -4,7 +4,6 @@ import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import KnowledgeAdminPage from "./KnowledgeAdminPage";
 import ChatInsightsPanel from "./ChatInsightsPanel";
-import MonthlyReportPage from "./MonthlyReportPage";
 import {
   BarChart3,
   Bell,
@@ -615,7 +614,7 @@ export default function App() {
           setMassSchedules(await request("/api/mass-schedules", {}, auth));
           return;
         }
-        if (nextMode === "content-admin" || nextMode === "knowledge-admin" || nextMode === "monthly-report") return;
+        if (nextMode === "content-admin" || nextMode === "knowledge-admin") return;
         if (nextMode === "notifications") return;
         if (nextMode === "attendance") {
           const result = await request(
@@ -839,7 +838,7 @@ export default function App() {
       setEditingPerson(null);
       setPersonDraft(emptyPerson);
     }
-    if (["notifications", "evaluation", "content-admin", "knowledge-admin", "monthly-report"].includes(nextMode)) return;
+    if (["notifications", "evaluation", "content-admin", "knowledge-admin"].includes(nextMode)) return;
     if (nextMode === "attendance") load(nextMode, attendanceDate);
     else if (nextMode === "home" || nextMode === "stray") load(nextMode, dashboardDate);
     else if (
@@ -1309,7 +1308,6 @@ export default function App() {
             )}
           </button>
           {navItem("analytics", <BarChart3 size={17} />, "تحليلات الخدمة")}
-          {navItem("monthly-report", <CalendarDays size={17} />, "التقرير الشهري")}
         </nav>
         <div className="sidebar-footer">
           <div className="sidebar-footer-actions">
@@ -1556,7 +1554,6 @@ export default function App() {
             }}
           />
         )}
-        {mode === "monthly-report" && <MonthlyReportPage request={request} />}
         {mode === "content-admin" && <ContentManagementChooser onChoose={switchMode} />}
         {mode === "knowledge-admin" && (
           <section>
