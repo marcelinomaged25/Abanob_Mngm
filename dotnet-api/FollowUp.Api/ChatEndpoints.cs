@@ -288,7 +288,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
             .ToArray();
     }
 
-    private static string SearchText(string text) => Regex.Replace(Normalize(text), "[\u064b-\u065f\u0670]", "").Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ى', 'ي');
+    internal static string SearchText(string text) => Regex.Replace(Normalize(text), "[\u064b-\u065f\u0670]", "").Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ى', 'ي');
     internal static string Normalize(string text) => Spaces.Replace(text.Normalize(NormalizationForm.FormKC), " ").Trim();
     public void Dispose() { cache.Dispose(); concurrent.Dispose(); }
 }
@@ -341,7 +341,7 @@ internal static class ChatEndpoints
             try { return await chats.DeleteAsync(id, session, cancellationToken) ? Results.NoContent() : Failure(context, "not_found", "المحادثة غير موجودة.", 404); }
             catch (NpgsqlException) { logger.LogWarning("Chat conversation delete failed"); return Failure(context, "storage_unavailable", "تعذر حذف المحادثة الآن. حاول لاحقًا.", 503); }
         });
-        chat.MapPost("/ask", async (ChatRequest input, HttpContext context, ChatSecurity security, ChatEngine engine, IAiProvider provider, ILogger<ChatEngine> logger, CancellationToken cancellationToken) =>
+        chat.MapPost("/ask", async (ChatRequest input, HttpContext context, ChatSecurity security, ChatEngine engine, IAiProvider provider, RefusedQuestionStore refused, ILogger<ChatEngine> logger, CancellationToken cancellationToken) =>
         {
             var session = security.ValidateSession(context.Request.Headers["X-Chat-Session"].ToString());
             if (session is null) return Failure(context, "session_required", "انتهت جلسة المحادثة. أعد المحاولة.", 401);
@@ -356,7 +356,18 @@ internal static class ChatEndpoints
             deadline.CancelAfter(TimeSpan.FromSeconds(90));
             try
             {
-                return Results.Ok(await engine.AskAsync(input, session, deadline.Token));
+                var answer = await engine.AskAsync(input, session, deadline.Token);
+                if (answer.Answer == ChatEngine.Absent)
+                {
+                    // Only the cleaned question text is kept: no session, IP or conversation id.
+                    var asked = input.Question;
+                    _ = Task.Run(async () =>
+                    {
+                        try { await refused.LogAsync(asked, CancellationToken.None); }
+                        catch (Exception) { /* insights are best effort and must never break the chat */ }
+                    });
+                }
+                return Results.Ok(answer);
             }
             catch (AiProviderException exception)
             {

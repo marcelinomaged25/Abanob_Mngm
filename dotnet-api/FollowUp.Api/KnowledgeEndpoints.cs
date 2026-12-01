@@ -133,6 +133,8 @@ internal static class KnowledgeEndpoints
         return ".txt";
     }
 
+    internal static readonly string[] Categories = ["الكتاب المقدس", "الطقوس", "العقيدة", "التفاسير", "الألحان", "اللغة القبطية", "القديسون", "تاريخ الكنيسة", "كتب أخرى"];
+
     internal static string? ValidateMetadata(KnowledgeSourceSave metadata)
     {
         if (metadata.Title?.Trim().Length > 300) return "Title is too long (maximum 300 characters).";
