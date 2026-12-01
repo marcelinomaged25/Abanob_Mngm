@@ -165,6 +165,30 @@ internal sealed class GeminiAiProvider : IChatCompletion, IEmbeddingProvider
         return summary.GetString() ?? "";
     }
 
+    public async Task<string> RewriteQuestionAsync(string conversation, string question, CancellationToken cancellationToken)
+    {
+        var schema = new
+        {
+            type = "OBJECT",
+            properties = new { question = new { type = "STRING" } },
+            required = new[] { "question" }
+        };
+        using var response = await SendAsync(chatModel, "generateContent", new
+        {
+            systemInstruction = new { parts = new[] { new { text = ChatPrompts.RewriteInstruction } } },
+            contents = new[] { new { role = "user", parts = new[] { new { text = ChatPrompts.RewritePayload(conversation, question) } } } },
+            generationConfig = new { temperature = 0, maxOutputTokens = 400, responseMimeType = "application/json", responseSchema = schema }
+        }, cancellationToken, requireChat: true);
+        if (!response.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
+            throw new AiProviderException("invalid_rewrite");
+        var candidate = candidates[0];
+        if (!candidate.TryGetProperty("finishReason", out var finish) || finish.GetString() != "STOP")
+            throw new AiProviderException("invalid_rewrite");
+        return string.Concat(candidate.GetProperty("content").GetProperty("parts").EnumerateArray()
+            .Where(part => part.TryGetProperty("text", out _) && !(part.TryGetProperty("thought", out var thought) && thought.GetBoolean()))
+            .Select(part => part.GetProperty("text").GetString()));
+    }
+
     public async Task<bool> CheckAsync(CancellationToken cancellationToken)
     {
         if (!IsConfigured) return false;
