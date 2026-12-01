@@ -13,7 +13,9 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
     internal const string Absent = "المعلومة غير موجودة في المصادر المتاحة حاليًا.";
     private const int SummaryEveryMessages = 4;
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 512 });
-    private readonly SemaphoreSlim concurrent = new(2);
+    private static readonly int MaxConcurrent = ReadInt("CHAT_MAX_CONCURRENT", 3, 1, 8);
+    private static readonly TimeSpan QueueWait = TimeSpan.FromSeconds(ReadInt("CHAT_QUEUE_WAIT_SECONDS", 25, 0, 60));
+    private readonly SemaphoreSlim concurrent = new(MaxConcurrent);
     private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex FollowUp = new(@"^(?:طب|طيب|كمان|وكمان|بعدين|وبعدين|تاني|تانى|بس|يعني|برضه|بردو|وايه|وإيه|وماذا|وما|وليه|ليه|ولماذا|وازاي|وإزاي|وفين|وامتى|وإمتى|ومين|وهل|وهو|وهي|وده|ودي|ودول|ومعناه|ومعناها|ووظيفته|ووظيفتها|مثال|أكتر|اكتر)(?:\s|$|؟|\?)", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex PronounOnly = new(@"^(?:هو|هي|هم|ده|دا|دي|دول|كده|كدا|فين|امتى|إمتى|ليه|ازاي|إزاي|إيه|ايه)(?:\s+\S+){0,2}[\s؟?!.]*$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
@@ -26,7 +28,8 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
 
     internal async Task<ChatAnswer> AskAsync(ChatRequest input, string session, CancellationToken cancellationToken)
     {
-        if (!await concurrent.WaitAsync(0, cancellationToken)) throw new AiProviderException("chat_busy");
+        // Wait in line for a free slot instead of failing at once; give up with chat_busy after QueueWait.
+        if (!await concurrent.WaitAsync(QueueWait, cancellationToken)) throw new AiProviderException("chat_busy");
         try
         {
             var question = Normalize(input.Question!);
@@ -74,8 +77,14 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
             }
             var id = Guid.Parse(conversationId);
             await chats.SaveTurnAsync(id, session, title, question, answer.Answer, answer.Sources, answer.Confidence, cancellationToken);
-            var newSummary = await UpdateSummaryAsync(conversation, id, session, question, answer.Answer, cancellationToken);
-            return answer with { Summary = newSummary };
+            // The summary only feeds later turns, so refresh it after replying instead of making the user wait for a third model call.
+            var previousSummary = conversation?.Summary ?? "";
+            _ = Task.Run(async () =>
+            {
+                try { await UpdateSummaryAsync(conversation, id, session, question, answer.Answer, CancellationToken.None); }
+                catch (Exception) { /* best effort: the next refresh retries */ }
+            });
+            return answer with { Summary = previousSummary };
         }
         finally { concurrent.Release(); }
     }
@@ -108,6 +117,9 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
         }
         catch (AiProviderException) { return answer; }
     }
+
+    private static int ReadInt(string name, int fallback, int min, int max) =>
+        int.TryParse(Environment.GetEnvironmentVariable(name), out var value) ? Math.Clamp(value, min, max) : fallback;
 
     internal static bool IsFollowUp(string question) => FollowUp.IsMatch(question) || PronounOnly.IsMatch(question);
 
@@ -315,7 +327,7 @@ internal static class ChatEndpoints
             catch (AiProviderException exception)
             {
                 logger.LogWarning("Educational chat request failed: {Code}", exception.Code);
-                var message = exception.Code == "sources_changed" ? "تغيرت المصادر أثناء الإجابة. أعد المحاولة." : "تعذر الحصول على إجابة موثقة الآن. أعد المحاولة بعد قليل.";
+                var message = exception.Code == "sources_changed" ? "تغيرت المصادر أثناء الإجابة. أعد المحاولة." : exception.Code == "chat_busy" ? "في ناس كتير بتسأل دلوقتي. استنى شوية وحاول تاني." : "تعذر الحصول على إجابة موثقة الآن. أعد المحاولة بعد قليل.";
                 return Failure(context, exception.Code, message, exception.Code == "sources_changed" ? 409 : exception.Code == "chat_busy" ? 429 : 503);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return Results.StatusCode(499); }
