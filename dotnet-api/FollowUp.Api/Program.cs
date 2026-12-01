@@ -318,6 +318,7 @@ api.AddEndpointFilter(async (context, next) =>
 
 api.MapGet("/session", () => Results.Ok(new { role = "user" }));
 KnowledgeEndpoints.Map(api);
+MonthlyReportEndpoints.Map(api);
 api.MapGet("/notifications", async (NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
