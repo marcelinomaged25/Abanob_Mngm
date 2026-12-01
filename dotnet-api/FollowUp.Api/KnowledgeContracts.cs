@@ -12,6 +12,8 @@ internal interface IAiProvider
     Task<string> SelectEvidenceAsync(string question, IReadOnlyList<KnowledgeHit> hits, bool advanced, string conversation, CancellationToken cancellationToken);
     Task<string> VerifyAsync(string question, string answer, IReadOnlyList<ChatCitation> sources, CancellationToken cancellationToken);
     Task<string> SummarizeAsync(string previousSummary, string transcript, CancellationToken cancellationToken);
+    // Rewrites a follow-up into a standalone question. Providers that do not implement it return an empty string.
+    Task<string> RewriteQuestionAsync(string conversation, string question, CancellationToken cancellationToken) => Task.FromResult("");
     Task<bool> CheckAsync(CancellationToken cancellationToken);
 }
 
@@ -23,6 +25,7 @@ internal interface IChatCompletion
     Task<string> SelectEvidenceAsync(string question, IReadOnlyList<KnowledgeHit> hits, bool advanced, string conversation, CancellationToken cancellationToken);
     Task<string> VerifyAsync(string question, string answer, IReadOnlyList<ChatCitation> sources, CancellationToken cancellationToken);
     Task<string> SummarizeAsync(string previousSummary, string transcript, CancellationToken cancellationToken);
+    Task<string> RewriteQuestionAsync(string conversation, string question, CancellationToken cancellationToken) => Task.FromResult("");
     Task<bool> CheckAsync(CancellationToken cancellationToken);
 }
 
@@ -37,4 +40,6 @@ internal interface IEmbeddingProvider
 internal interface IKnowledgeVectorStore
 {
     Task<IReadOnlyList<KnowledgeHit>> SearchAsync(float[] embedding, string profile, int topK, CancellationToken cancellationToken);
+    // Keyword (full-text) search over normalized chunk text. Stores without it return nothing.
+    Task<IReadOnlyList<KnowledgeHit>> KeywordSearchAsync(string[] terms, string profile, int topK, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<KnowledgeHit>>(Array.Empty<KnowledgeHit>());
 }
