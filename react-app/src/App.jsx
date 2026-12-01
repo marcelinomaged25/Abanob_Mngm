@@ -3,7 +3,7 @@ import ChatPage from "./ChatPage";
 import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import KnowledgeAdminPage from "./KnowledgeAdminPage";
-import MonthlyReportPage from "./MonthlyReportPage";
+import ChatInsightsPanel from "./ChatInsightsPanel";
 import {
   BarChart3,
   Bell,
@@ -1563,6 +1563,7 @@ export default function App() {
               <ChevronRight size={17} /> العودة لإدارة المحتوى
             </button>
             <KnowledgeAdminPage apiUrl={apiUrl} username={username} password={password} />
+            <ChatInsightsPanel request={request} />
           </section>
         )}
         {mode === "learning-admin" && (
