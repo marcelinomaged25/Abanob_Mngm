@@ -3,6 +3,8 @@ import ChatPage from "./ChatPage";
 import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import KnowledgeAdminPage from "./KnowledgeAdminPage";
+import ReadingPage from "./ReadingPage";
+import ReadingQuizAdminPage from "./ReadingQuizAdminPage";
 import ChatInsightsPanel from "./ChatInsightsPanel";
 import {
   BarChart3,
@@ -260,6 +262,7 @@ const isAdminPage = window.location.pathname === "/admin" || window.location.pat
 const isLearningPage = window.location.pathname === "/learning" || window.location.pathname === "/learning/";
 const isBooksPage = window.location.pathname === "/books" || window.location.pathname === "/books/";
 const isBiblePage = window.location.pathname === "/bible" || window.location.pathname === "/bible/";
+const isReadingPage = window.location.pathname === "/reading" || window.location.pathname === "/reading/";
 const isMassSchedulePage =
   window.location.pathname === "/mass-schedule" || window.location.pathname === "/mass-schedule/";
 
@@ -441,9 +444,11 @@ export default function App() {
       if (!isGet && path.startsWith("/api/followup-notes"))
         localStorage.removeItem(apiCacheKey("/api/followup-notes"));
       if (!isGet) {
-        ["/api/learning-items", "/api/books", "/api/bible-videos", "/api/mass-schedules"].forEach((cachePath) => {
-          if (path.startsWith(cachePath)) localStorage.removeItem(apiCacheKey(cachePath));
-        });
+        ["/api/learning-items", "/api/books", "/api/bible-videos", "/api/mass-schedules"].forEach(
+          (cachePath) => {
+            if (path.startsWith(cachePath)) localStorage.removeItem(apiCacheKey(cachePath));
+          },
+        );
       }
       return body;
     },
@@ -614,7 +619,8 @@ export default function App() {
           setMassSchedules(await request("/api/mass-schedules", {}, auth));
           return;
         }
-        if (nextMode === "content-admin" || nextMode === "knowledge-admin") return;
+        if (nextMode === "content-admin" || nextMode === "knowledge-admin" || nextMode === "quiz-admin")
+          return;
         if (nextMode === "notifications") return;
         if (nextMode === "attendance") {
           const result = await request(
@@ -838,7 +844,8 @@ export default function App() {
       setEditingPerson(null);
       setPersonDraft(emptyPerson);
     }
-    if (["notifications", "evaluation", "content-admin", "knowledge-admin"].includes(nextMode)) return;
+    if (["notifications", "evaluation", "content-admin", "knowledge-admin", "quiz-admin"].includes(nextMode))
+      return;
     if (nextMode === "attendance") load(nextMode, attendanceDate);
     else if (nextMode === "home" || nextMode === "stray") load(nextMode, dashboardDate);
     else if (
@@ -1181,6 +1188,13 @@ export default function App() {
   if (isBooksPage) return <PublicBooksPage />;
   if (isBiblePage) return <PublicBiblePage />;
   if (isMassSchedulePage) return <PublicMassSchedulePage />;
+  if (isReadingPage)
+    return (
+      <>
+        <PublicNavigation subtitle="قراءة الإنجيل اليومية" />
+        <ReadingPage apiUrl={apiUrl} />
+      </>
+    );
   if (window.location.pathname === "/life-of-saint-abanoub") return <SaintAbanoubStoryPage />;
   if (window.location.pathname === "/league") return <PublicLeaguePage />;
   if (!isAdminPage) return <PublicParentHome />;
@@ -1230,7 +1244,14 @@ export default function App() {
       className={`sidebar-item ${
         mode === nextMode ||
         (nextMode === "content-admin" &&
-          ["learning-admin", "books-admin", "bible-admin", "mass-admin", "knowledge-admin"].includes(mode)) ||
+          [
+            "learning-admin",
+            "books-admin",
+            "bible-admin",
+            "mass-admin",
+            "knowledge-admin",
+            "quiz-admin",
+          ].includes(mode)) ||
         (nextMode === "visit" && ["visit", "call", "reports", "notes", "requests"].includes(mode))
           ? "active"
           : ""
@@ -1563,6 +1584,9 @@ export default function App() {
             <KnowledgeAdminPage apiUrl={apiUrl} username={username} password={password} />
             <ChatInsightsPanel request={request} />
           </section>
+        )}
+        {mode === "quiz-admin" && (
+          <ReadingQuizAdminPage request={request} onBack={() => switchMode("content-admin")} />
         )}
         {mode === "learning-admin" && (
           <LearningManagementPage
@@ -2724,6 +2748,12 @@ function ContentManagementChooser({ onChoose }) {
           <span>أضف التصنيفات وفيديوهات الكتاب المقدس بروابطها.</span>
           <ChevronLeft size={19} />
         </button>
+        <button type="button" className="content-management-option" onClick={() => onChoose("quiz-admin")}>
+          <BookOpen size={27} />
+          <strong>إدارة الأسئلة</strong>
+          <span>أسئلة القراءة اليومية للعهد الجديد: توليد ومراجعة واعتماد.</span>
+          <ChevronLeft size={19} />
+        </button>
         <button
           type="button"
           className="content-management-option"
@@ -3427,6 +3457,11 @@ function PublicNavigation({ subtitle, homeActions }) {
             <span>حياة القديس أبانوب</span>
             <ChevronLeft size={17} />
           </a>
+          <a href="/reading">
+            <BookOpen size={18} />
+            <span>قراءة الإنجيل اليومية</span>
+            <ChevronLeft size={17} />
+          </a>
           <a href="/learning">
             <BookOpen size={18} />
             <span>إحنا اتعلمنا إيه؟</span>
@@ -4019,6 +4054,9 @@ function PublicAttendancePage({ token }) {
           </button>
           <a className="public-rank-button" href={`/league?name=${encodeURIComponent(data.person.name)}`}>
             <Trophy size={18} /> اعرف ترتيبي
+          </a>
+          <a className="public-rank-button" href={`/reading?token=${encodeURIComponent(token)}`}>
+            <BookOpen size={18} /> إصحاح النهارده
           </a>
         </div>
       </section>
@@ -4625,7 +4663,9 @@ function ServiceAnalyticsPage({ analytics, exportFull }) {
       new Date(`${month}-01T12:00:00`),
     );
   const estimate = analytics.estimate;
-  const estimateTrend = estimate ? { up: "بيزيد", down: "بيقل", flat: "مستقر" }[estimate.trend] || "لسه مش واضح" : "";
+  const estimateTrend = estimate
+    ? { up: "بيزيد", down: "بيقل", flat: "مستقر" }[estimate.trend] || "لسه مش واضح"
+    : "";
   return (
     <section className="service-analytics-page">
       <section className="analytics-hero">
