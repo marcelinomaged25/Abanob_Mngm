@@ -101,3 +101,19 @@ BEGIN
         END;
     END IF;
 END $$;
+
+-- Keyword search: the normalized text (no diacritics, hamza/ya unified, no leading "ال") is stored once as a
+-- tsvector with a GIN index, so a question no longer re-normalizes every chunk. Same normalization as SearchText().
+ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS search_doc tsvector GENERATED ALWAYS AS (
+    to_tsvector('simple', regexp_replace(translate(regexp_replace(content, '[\u064b-\u065f\u0670]', '', 'g'), 'أإآى', 'اايي'), '(^|\s)ال', '\1', 'g'))
+) STORED;
+CREATE INDEX IF NOT EXISTS knowledge_chunks_search_doc_idx ON knowledge_chunks USING gin (search_doc);
+
+-- With pgvector: a partial index keeps the "is every chunk backfilled?" check instant instead of a full scan per question.
+-- The HNSW index itself is created by the API (CREATE INDEX CONCURRENTLY, one per embedding size), never here.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='knowledge_chunks' AND column_name='embedding_vector') THEN
+        CREATE INDEX IF NOT EXISTS knowledge_chunks_missing_vector_idx ON knowledge_chunks (profile) WHERE embedding_vector IS NULL;
+    END IF;
+END $$;

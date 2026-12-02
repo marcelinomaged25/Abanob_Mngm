@@ -178,6 +178,8 @@ internal sealed class KnowledgeIngestionWorker : BackgroundService
         if (batch.Count > 0) await EmbedBatchWithRetryAsync(lease, batch, profile, dimensions, ct);
         var status = extraction.FailedPages.Length > 0 ? "partial" : extraction.RequiresOcr ? "needs_ocr" : chunkCount > 0 ? "ready" : "failed";
         await store.FinishAsync(lease, status, extraction.Error ?? (chunkCount == 0 ? "No usable chunks were extracted." : null), ct);
+        // Best effort and non-blocking: builds the optional pgvector HNSW index the first time a source is ready.
+        if (status == "ready") _ = store.EnsureVectorIndexAsync(CancellationToken.None);
     }
 
     private async Task EmbedBatchWithRetryAsync(KnowledgeLease lease, List<KnowledgePendingChunk> batch, string profile, int dimensions, CancellationToken ct)
