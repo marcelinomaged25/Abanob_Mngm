@@ -195,7 +195,7 @@ internal static class ReadingQuizEndpoints
                 attemptCommand.Parameters.AddWithValue(plan.Chapter);
                 await using var reader = await attemptCommand.ExecuteReaderAsync();
                 var done = await reader.ReadAsync();
-                if (done) attempts[index] = (reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), approved.Sum(question => question.Points));
+                if (done) attempts[index] = (reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), approved.Take(ReadingQuiz.MaxQuestionsServed).Sum(question => question.Points));
                 days.Add(new { day = index, label = ReadingPlan.Label(plan.Book, plan.Chapter), isToday = offset == 0, hasQuiz = approved.Count > 0, done });
             }
             if (days.Count == 0)
@@ -239,7 +239,9 @@ internal static class ReadingQuizEndpoints
                     versePassed,
                     verseTriesLeft = Math.Max(0, ReadingQuiz.MaxVerseTries - verseTries),
                     attempt = hasAttempt ? new { correct = attempt.Correct, total = attempt.Total, points = attempt.Points, maxPoints = attempt.Max } : null,
-                    questions = hasAttempt ? [] : questions.Take(ReadingQuiz.MaxQuestionsServed).Select(question => new { id = question.Id, question = question.Question, options = question.Options, points = question.Points }).ToArray()
+                    questionCount = Math.Min(questions.Count, ReadingQuiz.MaxQuestionsServed),
+                    // The questions stay server-side until the verse-count gate is passed.
+                    questions = versePassed && !hasAttempt ? questions.Take(ReadingQuiz.MaxQuestionsServed).Select(question => new { id = question.Id, question = question.Question, options = question.Options, points = question.Points }).ToArray() : []
                 }
             });
         });
@@ -350,6 +352,15 @@ internal static class ReadingQuizEndpoints
             var counts = new List<object>();
             while (await reader.ReadAsync())
                 counts.Add(new { book = reader.GetInt32(0), chapter = reader.GetInt32(1), draft = reader.GetInt64(2), approved = reader.GetInt64(3), rejected = reader.GetInt64(4) });
+            await reader.DisposeAsync();
+            long attempts = 0, attemptPoints = 0;
+            await using (var attemptsCommand = new NpgsqlCommand("select count(*), coalesce(sum(points),0) from reading_quiz_attempts", connection))
+            await using (var attemptsReader = await attemptsCommand.ExecuteReaderAsync())
+            {
+                await attemptsReader.ReadAsync();
+                attempts = attemptsReader.GetInt64(0);
+                attemptPoints = attemptsReader.GetInt64(1);
+            }
             return Results.Ok(new
             {
                 startDate = config?.Start.ToString("yyyy-MM-dd"),
@@ -357,6 +368,8 @@ internal static class ReadingQuizEndpoints
                 startChapter = first?.Chapter,
                 paused = config?.PausedSince is not null,
                 pausedSince = config?.PausedSince?.ToString("yyyy-MM-dd"),
+                attempts,
+                attemptPoints,
                 today = CairoToday().ToString("yyyy-MM-dd"),
                 totalChapters = ReadingPlan.TotalChapters,
                 books = ReadingPlan.Books.Select(book => new { no = book.No, name = book.Name, chapters = book.Chapters }),
@@ -373,6 +386,12 @@ internal static class ReadingQuizEndpoints
             await using var transaction = await connection.BeginTransactionAsync();
             await SetSetting(connection, transaction, ReadingQuiz.PlanStartKey, date.ToString("yyyy-MM-dd"));
             await SetSetting(connection, transaction, ReadingQuiz.PlanStartDayKey, ReadingPlan.DayOf(bookNo, chapter).ToString());
+            // Saving a fresh plan clears any pause: the new plan starts running immediately.
+            await using (var clearPause = new NpgsqlCommand("delete from settings where key=$1", connection, transaction))
+            {
+                clearPause.Parameters.AddWithValue(ReadingQuiz.PlanPausedKey);
+                await clearPause.ExecuteNonQueryAsync();
+            }
             await transaction.CommitAsync();
             return Results.Ok(new { startDate = date.ToString("yyyy-MM-dd"), book = bookNo, chapter });
         });
@@ -408,6 +427,33 @@ internal static class ReadingQuizEndpoints
             }
             await transaction.CommitAsync();
             return Results.Ok(new { paused = false, startDate = shifted.ToString("yyyy-MM-dd") });
+        });
+
+        // Cancels the competition: the plan, every attempt (and its league points) and every verse
+        // check are removed so a brand new run starts clean. The question bank stays untouched.
+        quiz.MapPost("/plan/cancel", async (NpgsqlDataSource db) =>
+        {
+            await using var connection = await db.OpenConnectionAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+            long attemptsRemoved, pointsRemoved, checksRemoved;
+            await using (var count = new NpgsqlCommand("select count(*), coalesce(sum(points),0) from reading_quiz_attempts", connection, transaction))
+            await using (var reader = await count.ExecuteReaderAsync())
+            {
+                await reader.ReadAsync();
+                attemptsRemoved = reader.GetInt64(0);
+                pointsRemoved = reader.GetInt64(1);
+            }
+            await using (var deleteAttempts = new NpgsqlCommand("delete from reading_quiz_attempts", connection, transaction))
+                await deleteAttempts.ExecuteNonQueryAsync();
+            await using (var deleteChecks = new NpgsqlCommand("delete from reading_verse_checks", connection, transaction))
+                checksRemoved = await deleteChecks.ExecuteNonQueryAsync();
+            await using (var deleteSettings = new NpgsqlCommand("delete from settings where key = any($1)", connection, transaction))
+            {
+                deleteSettings.Parameters.AddWithValue(new[] { ReadingQuiz.PlanStartKey, ReadingQuiz.PlanStartDayKey, ReadingQuiz.PlanPausedKey });
+                await deleteSettings.ExecuteNonQueryAsync();
+            }
+            await transaction.CommitAsync();
+            return Results.Ok(new { cancelled = true, attemptsRemoved, pointsRemoved, checksRemoved });
         });
 
         quiz.MapGet("/questions", async (int book, int chapter, NpgsqlDataSource db) =>
