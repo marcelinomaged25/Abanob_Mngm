@@ -202,7 +202,14 @@ internal static class ReadingQuizEndpoints
                 return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
 
             var selectedDay = day ?? todayIndex;
-            if (!ReadingQuiz.CanAnswer(selectedDay, todayIndex) || ReadingPlan.ForDay(config.StartDay + selectedDay) is not { } selected)
+            if (ReadingPlan.ForDay(config.StartDay + selectedDay) is not { } selected)
+            {
+                // Past the last chapter with no specific day requested: the plan is done.
+                if (day is null)
+                    return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
+                return Results.BadRequest(new { error = "الإصحاح ده مش متاح دلوقتي" });
+            }
+            if (!ReadingQuiz.CanAnswer(selectedDay, todayIndex))
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح دلوقتي" });
             var questions = await ReadingQuiz.QuestionsAsync(connection, selected.Book.No, selected.Chapter, "approved");
             attempts.TryGetValue(selectedDay, out var attempt);

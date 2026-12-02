@@ -297,7 +297,7 @@ export default function ReadingPage({ apiUrl }) {
   const [token, setToken] = useState(savedToken);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(Boolean(token));
+  const [, setLoading] = useState(Boolean(token));
   const [step, setStep] = useState("read");
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -432,22 +432,28 @@ export default function ReadingPage({ apiUrl }) {
   if (!token)
     return (
       <main className="reading-page" dir="rtl">
-        <ChildPicker apiUrl={apiUrl} onPick={setToken} />
+        <ChildPicker
+          apiUrl={apiUrl}
+          onPick={(picked) => {
+            setLoading(true);
+            setToken(picked);
+          }}
+        />
       </main>
     );
-  if (loading && !data)
+  // Every path without data yet (first visit, a child just picked, a refetch in
+  // flight) renders loading or the error: nothing below may touch data while null.
+  if (!data)
     return (
       <main className="reading-page" dir="rtl">
-        <p className="reading-hint reading-center">جاري التحميل…</p>
-      </main>
-    );
-  if (error && !data)
-    return (
-      <main className="reading-page" dir="rtl">
-        <section className="reading-card reading-empty">
-          <XCircle size={30} />
-          <strong>{error}</strong>
-        </section>
+        {error ? (
+          <section className="reading-card reading-empty">
+            <XCircle size={30} />
+            <strong>{error}</strong>
+          </section>
+        ) : (
+          <p className="reading-hint reading-center">جاري التحميل…</p>
+        )}
       </main>
     );
 
@@ -481,6 +487,9 @@ export default function ReadingPage({ apiUrl }) {
       "خلصنا العهد الجديد كله!",
       "ألف مبروك على القراءة المنتظمة. ربنا يبارك حياتك.",
     );
+  // Defensive: a configured, running plan always has a selected day, but never render
+  // the main flow without one.
+  if (!selected) return notice(<Sparkles size={30} />, "جاري التحميل…", "لحظة كده ونجهز الإصحاح.");
 
   return (
     <main className="reading-page" dir="rtl">
