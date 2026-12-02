@@ -387,8 +387,9 @@ export default function ReadingPage({ apiUrl }) {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "تعذر التحقق من العدد");
       if (body.passed) {
+        // Reload first so the questions (server-gated until the gate passes) are in state before the quiz renders.
+        await load(selected.day);
         setStep("quiz");
-        load(selected.day);
       } else {
         setVerseError(body.error || "العدد مش صح");
         load(selected.day);
@@ -549,7 +550,7 @@ export default function ReadingPage({ apiUrl }) {
                 </li>
                 <li>
                   <b>٢</b>
-                  <span>دوس «تمت القراءة» واكتب عدد آيات الإصحاح، وبعدين جاوب على {num(selected.questions.length)} أسئلة.</span>
+                  <span>دوس «تمت القراءة» واكتب عدد آيات الإصحاح، وبعدين جاوب على {num(selected.questionCount)} أسئلة.</span>
                 </li>
                 <li>
                   <b>٣</b>
