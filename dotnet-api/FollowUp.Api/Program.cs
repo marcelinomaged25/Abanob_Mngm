@@ -84,6 +84,7 @@ await using (var transaction = await connection.BeginTransactionAsync())
 }
 
 await KnowledgeEndpoints.InitializeAsync(dataSource);
+_ = app.Services.GetRequiredService<KnowledgeStore>().EnsureVectorIndexAsync(CancellationToken.None);
 await ChatSecurity.InitializeAsync(dataSource);
 await ChatStore.InitializeAsync(dataSource);
 await RefusedQuestionStore.InitializeAsync(dataSource);
