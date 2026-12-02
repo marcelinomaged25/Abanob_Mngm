@@ -541,7 +541,11 @@ export default function ReadingPage({ apiUrl }) {
           <div className="reading-done muted">
             <BookOpen size={32} />
             <strong>اقرأ الإصحاح النهارده</strong>
-            <p>أسئلة الإصحاح ده لسه ما اتجهزتش. كمل قراءتك وهتظهر لك أسئلة الإصحاحات الجاية.</p>
+            <p>
+              {selected.autoPending
+                ? "أسئلة الإصحاح ده بتتجهز دلوقتي. اقرأ الإصحاح كويس وجرب تاني بعد شوية."
+                : "أسئلة الإصحاح ده لسه ما اتجهزتش. كمل قراءتك وهتظهر لك أسئلة الإصحاحات الجاية."}
+            </p>
           </div>
         ) : step === "read" ? (
           !selected.versePassed && selected.verseTriesLeft === 0 ? (
