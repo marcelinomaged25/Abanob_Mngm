@@ -314,10 +314,11 @@ Check(ReadingQuiz.Grade(quizRows, [new(1, 0)]) is null && ReadingQuiz.Grade(quiz
 var generatedJson = "```json\n{\"questions\":[{\"question\":\"مين اللي عمّد يسوع؟\",\"options\":[\"يوحنا المعمدان\",\"بطرس\",\"بولس\",\"يعقوب\"],\"correctIndex\":0,\"verseRef\":\"13-17\"},{\"question\":\"سؤال ناقص\",\"options\":[\"أ\",\"ب\"],\"correctIndex\":0}]}\n```";
 Check(ReadingQuiz.TryParseGenerated(generatedJson, out var parsedQuestions) && parsedQuestions.Count == 1 && parsedQuestions[0].CorrectIndex == 0 && parsedQuestions[0].VerseRef == "13-17", "generated questions parsed and malformed ones dropped");
 Check(!ReadingQuiz.TryParseGenerated("not json", out _) && !ReadingQuiz.TryParseGenerated("{\"questions\":[]}", out _), "unusable generation output rejected");
-Check(ReadingPlan.VerseCounts.Length == 260 && ReadingPlan.VerseCounts.Sum(count => (int)count) == 7957, "verse counts cover all 260 NT chapters (7957 verses, Van Dyke numbering)");
+Check(ReadingPlan.VerseCounts.Length == 260 && ReadingPlan.VerseCounts.Sum(count => (int)count) == 7959, "verse counts cover all 260 NT chapters (7959 verses, Van Dyke numbering)");
 Check(ReadingPlan.Verses(1, 1) == 25 && ReadingPlan.Verses(1, 23) == 39 && ReadingPlan.Verses(1, 26) == 75, "Matthew verse counts spot-checked");
 Check(ReadingPlan.Verses(2, 16) == 20 && ReadingPlan.Verses(3, 1) == 80 && ReadingPlan.Verses(4, 5) == 47, "Mark, Luke and John verse counts spot-checked");
 Check(ReadingPlan.Verses(5, 8) == 40 && ReadingPlan.Verses(5, 28) == 31 && ReadingPlan.Verses(27, 22) == 21, "Acts and Revelation verse counts spot-checked");
+Check(ReadingPlan.Verses(15, 6) == 22 && ReadingPlan.Verses(25, 1) == 15, "1 Timothy 6 and 3 John 1 follow the eBible Van Dyke numbering (22 and 15)");
 Check(Enumerable.Range(0, 260).All(day => ReadingPlan.ForDay(day) is { } p && ReadingPlan.Verses(p.Book.No, p.Chapter) == ReadingPlan.VerseCounts[day]), "verse counts align with the plan day order");
 Check(ReadingQuiz.VerseVerdict(17, 17, 0) is (true, 3), "correct verse count passes the gate");
 Check(ReadingQuiz.VerseVerdict(17, 16, 0) is (false, 2) && ReadingQuiz.VerseVerdict(17, 16, 1) is (false, 1) && ReadingQuiz.VerseVerdict(17, 16, 2) is (false, 0), "wrong verse counts spend the limited tries");
