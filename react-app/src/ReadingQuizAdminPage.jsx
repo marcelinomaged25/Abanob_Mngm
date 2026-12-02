@@ -5,7 +5,9 @@ import {
   CheckCircle2,
   ChevronRight,
   LoaderCircle,
+  Pause,
   Pencil,
+  Play,
   Plus,
   Sparkles,
   Star,
@@ -116,15 +118,20 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
   const [chapter, setChapter] = useState(1);
   const [questions, setQuestions] = useState([]);
   const [startDate, setStartDate] = useState("");
+  const [startBook, setStartBook] = useState(1);
+  const [startChapter, setStartChapter] = useState(1);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState(null);
+  const [genCount, setGenCount] = useState(5);
 
   const loadOverview = useCallback(async () => {
     const body = await request("/api/reading-quiz/overview");
     setOverview(body);
     setStartDate((current) => current || body.startDate || "");
+    setStartBook((current) => (body.startBook && current === 1 ? body.startBook : current));
+    setStartChapter((current) => (body.startChapter && current === 1 ? body.startChapter : current));
   }, [request]);
 
   const loadQuestions = useCallback(async () => {
@@ -164,14 +171,27 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
   const savePlan = () =>
     run(
       "plan",
-      () => request("/api/reading-quiz/plan", { method: "PUT", body: JSON.stringify({ startDate }) }),
-      "تم حفظ تاريخ بداية القراءة",
+      () =>
+        request("/api/reading-quiz/plan", {
+          method: "PUT",
+          body: JSON.stringify({ startDate, book: startBook, chapter: startChapter }),
+        }),
+      "تم حفظ بداية خطة القراءة",
+    );
+  const togglePause = () =>
+    run(
+      "pause",
+      () => request(`/api/reading-quiz/plan/${overview?.paused ? "resume" : "pause"}`, { method: "POST" }),
+      overview?.paused ? "الأسئلة رجعت شغالة" : "الأسئلة واقفة مؤقتاً",
     );
   const generate = () =>
     run(
       "generate",
       () =>
-        request("/api/reading-quiz/generate", { method: "POST", body: JSON.stringify({ book, chapter }) }),
+        request("/api/reading-quiz/generate", {
+          method: "POST",
+          body: JSON.stringify({ book, chapter, count: genCount }),
+        }),
       "تم توليد المسودات. راجعها واعتمد المناسب.",
     );
   const setStatus = (id, status) =>
@@ -231,27 +251,85 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
         <span className="rq-plan-icon">
           <CalendarDays size={22} />
         </span>
-        <div>
+        <div className="rq-plan-body">
           <strong>بداية القراءة اليومية</strong>
           <p>
-            إصحاح متى ١ يظهر في التاريخ ده، وبعده إصحاح جديد كل يوم.
-            {!overview?.startDate && " لحد ما تحدد تاريخ، الأولاد مش هيشوفوا حاجة."}
+            الإصحاح اللي بتختاره يظهر في التاريخ ده، وبعده إصحاح جديد كل يوم بالترتيب لحد آخر العهد
+            الجديد.
+            {!overview?.startDate && " لحد ما تحدد البداية، الأولاد مش هيشوفوا حاجة."}
+            {overview?.paused && ` الأسئلة واقفة مؤقتاً من يوم ${overview.pausedSince}، والأيام مش بتتحسب لحد الاستئناف.`}
           </p>
+          <div className="rq-plan-controls">
+            <label>
+              السفر
+              <select
+                value={startBook}
+                onChange={(event) => {
+                  setStartBook(Number(event.target.value));
+                  setStartChapter(1);
+                }}
+                aria-label="سفر البداية"
+              >
+                {(overview?.books || []).map((item) => (
+                  <option key={item.no} value={item.no}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              الإصحاح
+              <select
+                value={startChapter}
+                onChange={(event) => setStartChapter(Number(event.target.value))}
+                aria-label="إصحاح البداية"
+              >
+                {Array.from(
+                  { length: (overview?.books || []).find((item) => item.no === startBook)?.chapters || 1 },
+                  (_, index) => index + 1,
+                ).map((value) => (
+                  <option key={value} value={value}>
+                    {num(value)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              التاريخ
+              <input
+                type="date"
+                value={startDate}
+                onChange={(event) => setStartDate(event.target.value)}
+                aria-label="تاريخ بداية القراءة"
+              />
+            </label>
+          </div>
         </div>
-        <input
-          type="date"
-          value={startDate}
-          onChange={(event) => setStartDate(event.target.value)}
-          aria-label="تاريخ بداية القراءة"
-        />
-        <button
-          type="button"
-          className="reading-primary"
-          disabled={!startDate || busy === "plan"}
-          onClick={savePlan}
-        >
-          {busy === "plan" ? <LoaderCircle size={17} className="spin" /> : <Check size={17} />} حفظ
-        </button>
+        <div className="rq-plan-actions">
+          <button
+            type="button"
+            className="reading-primary"
+            disabled={!startDate || busy === "plan"}
+            onClick={savePlan}
+          >
+            {busy === "plan" ? <LoaderCircle size={17} className="spin" /> : <Check size={17} />} حفظ
+          </button>
+          <button
+            type="button"
+            className={`reading-ghost ${overview?.paused ? "resume" : ""}`}
+            disabled={!overview?.startDate || busy === "pause"}
+            onClick={togglePause}
+          >
+            {busy === "pause" ? (
+              <LoaderCircle size={17} className="spin" />
+            ) : overview?.paused ? (
+              <Play size={17} />
+            ) : (
+              <Pause size={17} />
+            )}
+            {overview?.paused ? "استئناف" : "إيقاف مؤقت"}
+          </button>
+        </div>
       </div>
 
       <div className="rq-layout">
@@ -305,6 +383,16 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
               </p>
             </div>
             <div className="rq-panel-actions">
+              <label className="rq-count">
+                عدد الأسئلة
+                <select value={genCount} onChange={(event) => setGenCount(Number(event.target.value))}>
+                  {[3, 4, 5, 6, 7, 8, 9, 10, 12, 15].map((value) => (
+                    <option key={value} value={value}>
+                      {num(value)}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 className="reading-primary"
@@ -347,7 +435,7 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
             <div className="rq-empty">
               <Sparkles size={28} />
               <strong>مفيش أسئلة للإصحاح ده لسه</strong>
-              <span>دوس «ولّد أسئلة» عشان تحصل على مسودة من 5 أسئلة تراجعها.</span>
+              <span>دوس «ولّد أسئلة» عشان تحصل على {num(genCount)} مسودات تراجعها.</span>
             </div>
           )}
 
