@@ -291,6 +291,29 @@ var jinaRouterSettings = new ConfigurationBuilder().AddInMemoryCollection(new Di
 }).Build();
 var jinaRouter = new AiProviderRouter(new GeminiAiProvider(routerFactory, jinaRouterSettings), routerFactory, jinaRouterSettings, NullLogger<AiProviderRouter>.Instance);
 Check(jinaRouter.EmbeddingProfile.StartsWith("jina:jina-embeddings-v3:512:", StringComparison.Ordinal) && jinaRouter.Dimensions == 512 && jinaRouter.IsConfigured, "router switches embeddings to Jina while Gemini stays for chat");
+
+// Reading plan and quiz
+Check(ReadingPlan.TotalChapters == 260, "NT reading plan has 260 chapters");
+Check(ReadingPlan.ForDay(0) is { } d0 && d0.Book.No == 1 && d0.Chapter == 1, "plan day 0 is Matthew 1");
+Check(ReadingPlan.ForDay(27) is { } d27 && d27.Book.No == 1 && d27.Chapter == 28 && ReadingPlan.ForDay(28) is { } d28 && d28.Book.No == 2 && d28.Chapter == 1, "plan rolls from Matthew 28 to Mark 1");
+Check(ReadingPlan.ForDay(259) is { } dl && dl.Book.No == 27 && dl.Chapter == 22 && ReadingPlan.ForDay(260) is null && ReadingPlan.ForDay(-1) is null, "plan ends at Revelation 22");
+Check(Enumerable.Range(0, 260).All(day => ReadingPlan.ForDay(day) is { } p && ReadingPlan.DayOf(p.Book.No, p.Chapter) == day), "day and chapter round-trip");
+Check(ReadingQuiz.CanAnswer(10, 10) && ReadingQuiz.CanAnswer(8, 10) && !ReadingQuiz.CanAnswer(7, 10) && !ReadingQuiz.CanAnswer(11, 10) && !ReadingQuiz.CanAnswer(-1, 3), "quiz answer window is today plus two days back");
+Check(ReadingQuiz.DayIndex(new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 12)) == 2, "day index counts calendar days from the start date");
+Check(ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "ب", "ج", "د"], 2, 1) is null, "valid question accepted");
+Check(ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "ب", "ج"], 0, 1) is not null && ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "أ", "ج", "د"], 0, 1) is not null && ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "ب", "ج", "د"], 4, 1) is not null && ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "ب", "ج", "د"], 0, 11) is not null, "invalid questions rejected");
+var quizRows = new[]
+{
+    new QuizQuestionRow(1, 1, 1, "س1", ["أ", "ب", "ج", "د"], 0, 1, "", "approved"),
+    new QuizQuestionRow(2, 1, 1, "س2", ["أ", "ب", "ج", "د"], 3, 3, "", "approved")
+};
+Check(ReadingQuiz.Grade(quizRows, [new(1, 0), new(2, 3)]) is (2, 4, 4), "all correct earns the sum of question points");
+Check(ReadingQuiz.Grade(quizRows, [new(1, 0), new(2, 1)]) is (1, 1, 4), "points follow each question's own value");
+Check(ReadingQuiz.Grade(quizRows, [new(1, 1), new(2, 1)]) is (0, 0, 4), "all wrong earns zero");
+Check(ReadingQuiz.Grade(quizRows, [new(1, 0)]) is null && ReadingQuiz.Grade(quizRows, [new(1, 0), new(1, 0)]) is null && ReadingQuiz.Grade(quizRows, [new(1, 0), new(9, 0)]) is null && ReadingQuiz.Grade(quizRows, [new(1, 0), new(2, 7)]) is null, "incomplete, duplicate, unknown or out-of-range answers rejected");
+var generatedJson = "```json\n{\"questions\":[{\"question\":\"مين اللي عمّد يسوع؟\",\"options\":[\"يوحنا المعمدان\",\"بطرس\",\"بولس\",\"يعقوب\"],\"correctIndex\":0,\"verseRef\":\"13-17\"},{\"question\":\"سؤال ناقص\",\"options\":[\"أ\",\"ب\"],\"correctIndex\":0}]}\n```";
+Check(ReadingQuiz.TryParseGenerated(generatedJson, out var parsedQuestions) && parsedQuestions.Count == 1 && parsedQuestions[0].CorrectIndex == 0 && parsedQuestions[0].VerseRef == "13-17", "generated questions parsed and malformed ones dropped");
+Check(!ReadingQuiz.TryParseGenerated("not json", out _) && !ReadingQuiz.TryParseGenerated("{\"questions\":[]}", out _), "unusable generation output rejected");
 Console.WriteLine("All grounding, ingestion and session unit checks passed.");
 
 var embedCalls = 0;
