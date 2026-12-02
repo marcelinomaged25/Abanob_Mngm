@@ -15,7 +15,7 @@ internal sealed class KnowledgeLeaseLostException : Exception
     internal KnowledgeLeaseLostException() : base("The knowledge ingestion lease is no longer owned by this worker.") { }
 }
 
-internal sealed class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVectorStore
+internal sealed partial class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVectorStore
 {
     private const string SourceColumns = "source_id,title,category,author,file_name,permission_note,created_at,is_active,status,page_count,chunk_count,failed_pages,error_message,indexed_at";
 
@@ -409,24 +409,44 @@ internal sealed class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVectorStor
         await transaction.CommitAsync(ct);
     }
 
-    public async Task<IReadOnlyList<KnowledgeHit>> SearchAsync(float[] embedding, string profile, int topK, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<KnowledgeHit>> SearchAsync(float[] embedding, string profile, int topK, CancellationToken cancellationToken) =>
+        SearchAsync(embedding, profile, topK, null, cancellationToken);
+
+    // strategy is only for tests and benchmarks; null picks the fastest available path:
+    // HNSW index, else exact pgvector, else an in-memory exact index, else the streaming real[] loop.
+    internal async Task<IReadOnlyList<KnowledgeHit>> SearchAsync(float[] embedding, string profile, int topK, SearchStrategy? strategy, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(embedding);
         ValidateEmbedding(embedding, embedding.Length);
         if (string.IsNullOrWhiteSpace(profile)) throw new ArgumentException("An embedding profile is required.", nameof(profile));
         topK = Math.Clamp(topK, 1, 100);
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        var vectorSchema = await VectorSchemaAsync(connection, null, cancellationToken);
+        var vectorSchema = strategy is SearchStrategy.Memory or SearchStrategy.Streaming ? null : await VectorSchemaAsync(connection, null, cancellationToken);
         if (vectorSchema is not null && embedding.Length <= 16000)
         {
             try
             {
                 // A late-installed extension or interrupted optional backfill must not hide real[] chunks.
-                if (await VectorCoverageAsync(connection, vectorSchema, profile, embedding.Length, cancellationToken))
-                    return await VectorSearchAsync(connection, vectorSchema, embedding, profile, topK, cancellationToken);
+                if (await VectorCoverageAsync(connection, profile, embedding.Length, cancellationToken))
+                {
+                    if (strategy is null or SearchStrategy.Hnsw && embedding.Length <= MaxHnswDimensions
+                        && await HnswReadyAsync(connection, vectorSchema, embedding.Length, cancellationToken))
+                    {
+                        var approximate = await HnswSearchAsync(connection, vectorSchema, embedding, profile, topK, cancellationToken);
+                        // Fewer than topK after the eligibility filter: widen to the exact scan rather than return a thin answer.
+                        if (approximate.Count >= topK || strategy == SearchStrategy.Hnsw) return approximate;
+                    }
+                    if (strategy is null or SearchStrategy.ExactVector or SearchStrategy.Hnsw)
+                        return await VectorSearchAsync(connection, vectorSchema, embedding, profile, topK, cancellationToken);
+                }
             }
             catch (PostgresException error) when (error.SqlState is "42703" or "42883" or "42704" or "42501" or "22023" or "54000")
             { /* An extension removed after detection must not disable the real[] fallback. */ }
+        }
+        if (strategy != SearchStrategy.Streaming)
+        {
+            var cached = await MemorySearchAsync(connection, embedding, profile, topK, cancellationToken);
+            if (cached is not null) return cached;
         }
         return await CosineSearchAsync(connection, embedding, profile, topK, cancellationToken);
     }
@@ -438,22 +458,18 @@ internal sealed class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVectorStor
         if (clean.Length == 0 || string.IsNullOrWhiteSpace(profile)) return [];
         topK = Math.Clamp(topK, 1, 20);
         await using var connection = await db.OpenConnectionAsync(cancellationToken);
-        // Same normalization as the app: drop diacritics, unify hamza/ya forms, drop a leading "ال". Exact scan, no index (small library).
+        // search_doc is the stored, GIN-indexed form of the same normalization the app uses (see knowledge-schema.sql).
         await using var command = new NpgsqlCommand("""
-            WITH q AS (SELECT to_tsquery('simple', $3) AS query),
-            normalized AS (
-                SELECT c.id,c.source_id,s.title,s.category,c.page_number,c.chunk_number,c.content,
-                    to_tsvector('simple', regexp_replace(translate(regexp_replace(c.content, '[\u064b-\u065f\u0670]', '', 'g'), 'أإآى', 'اايي'), '(^|\s)ال', '\1', 'g')) AS doc
-                FROM knowledge_chunks c JOIN knowledge_sources s ON s.source_id=c.source_id
-                WHERE s.is_active AND s.status='ready' AND length(btrim(s.permission_note))>0 AND c.profile=$1
-            )
-            SELECT n.id,n.source_id,n.title,n.category,n.page_number,n.chunk_number,n.content
-            FROM normalized n, q WHERE n.doc @@ q.query
-            ORDER BY ts_rank_cd(n.doc, q.query) DESC, n.id LIMIT $2
+            WITH q AS (SELECT to_tsquery('simple', $3) AS query)
+            SELECT c.id,c.source_id,s.title,s.category,c.page_number,c.chunk_number,c.content
+            FROM knowledge_chunks c JOIN knowledge_sources s ON s.source_id=c.source_id, q
+            WHERE c.search_doc @@ q.query AND c.profile=$1
+                AND s.is_active AND s.status='ready' AND length(btrim(s.permission_note))>0
+            ORDER BY ts_rank_cd(c.search_doc, q.query) DESC, c.id LIMIT $2
             """, connection);
         command.Parameters.AddWithValue(profile);
         command.Parameters.AddWithValue(topK);
-        command.Parameters.AddWithValue(string.Join(" | ", clean.Select(term => term + ":*")));
+        command.Parameters.AddWithValue(string.Join(" | ", clean.Select(term => term.Length >= 4 ? term + ":*" : term)));
         var result = new List<KnowledgeHit>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         // Keyword hits have no cosine score; 0.25 is the retrieval floor, so they never outrank real vector hits in confidence.
@@ -461,12 +477,12 @@ internal sealed class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVectorStor
         return result;
     }
 
-    private static async Task<bool> VectorCoverageAsync(NpgsqlConnection connection, string schema, string profile, int dimensions, CancellationToken ct)
+    // True when every chunk of this profile and size has its pgvector copy. Served by the partial index on
+    // "embedding_vector IS NULL", so it is instant instead of a scan over all chunks on every question.
+    private static async Task<bool> VectorCoverageAsync(NpgsqlConnection connection, string profile, int dimensions, CancellationToken ct)
     {
-        await using var command = new NpgsqlCommand($"""
-            SELECT NOT EXISTS(SELECT 1 FROM knowledge_chunks c JOIN knowledge_sources s ON s.source_id=c.source_id
-                WHERE s.is_active AND s.status='ready' AND length(btrim(s.permission_note))>0 AND c.profile=$1 AND cardinality(c.embedding)=$2
-                AND (c.embedding_vector IS NULL OR {Quote(schema)}.vector_dims(c.embedding_vector)<>$2))
+        await using var command = new NpgsqlCommand("""
+            SELECT NOT EXISTS(SELECT 1 FROM knowledge_chunks WHERE profile=$1 AND embedding_vector IS NULL AND cardinality(embedding)=$2)
             """, connection);
         command.Parameters.AddWithValue(profile); command.Parameters.AddWithValue(dimensions);
         return (bool)(await command.ExecuteScalarAsync(ct))!;
