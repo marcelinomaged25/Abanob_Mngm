@@ -186,10 +186,10 @@ button {
 }
 .notification-center {
   display: grid;
-  gap: 12px;
+  gap: 18px;
 }
 .notification-center-heading {
-  padding-bottom: 13px;
+  padding: 4px 4px 18px;
   border-bottom: 1px solid var(--line);
 }
 .notification-center-heading h1 {
@@ -204,17 +204,23 @@ button {
 }
 .notification-feed {
   display: grid;
+  gap: 14px;
 }
 .notification-entry {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 16px 10px;
-  border-bottom: 1px solid var(--line);
+  gap: 18px;
+  min-height: 104px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--paper) 94%, #e8f4f3);
+  box-shadow: 0 8px 20px rgba(22, 44, 72, 0.045);
 }
 .notification-entry.unread {
   background: rgba(7, 154, 158, 0.07);
+  border-color: rgba(7, 154, 158, 0.2);
 }
 .notification-entry-mark {
   display: grid;
@@ -227,6 +233,8 @@ button {
 }
 .notification-entry-content {
   min-width: 0;
+  display: grid;
+  gap: 5px;
 }
 .notification-entry-meta {
   display: flex;
@@ -236,23 +244,25 @@ button {
   font-size: 11px;
 }
 .notification-entry h2 {
-  margin: 6px 0 3px;
+  margin: 0;
   font-size: 15px;
+  line-height: 1.55;
 }
 .notification-entry p {
   margin: 0;
   color: var(--muted);
   font-size: 13px;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 .notification-entry.read {
   opacity: 0.78;
 }
 .notification-open-button {
-  min-height: 36px;
-  padding: 7px 11px;
+  min-height: 40px;
+  padding: 8px 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 11px;
   background: var(--paper);
   color: var(--ink);
   font-size: 11px;
@@ -281,6 +291,8 @@ button {
   .notification-entry {
     grid-template-columns: 34px minmax(0, 1fr);
     gap: 10px;
+    min-height: 0;
+    padding: 15px;
   }
   .notification-entry-mark {
     width: 32px;
@@ -295,6 +307,7 @@ button {
   .notification-open-button {
     grid-column: 2;
     justify-self: start;
+    margin-top: 3px;
   }
 }
 .sidebar-footer {
@@ -356,6 +369,20 @@ button {
 .person-avatar-medium { width: 42px; height: 42px; font-size: 16px; }
 .person-avatar-large { width: 76px; height: 76px; font-size: 27px; border-width: 3px; }
 .report-person-heading { display: inline-flex; align-items: center; gap: 14px; }
+.report-person-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 4px 0 18px;
+}
+.report-person-block .section-kicker {
+  margin: 0;
+}
+.report-person-heading {
+  margin: 0;
+  line-height: 1.35;
+}
 .person-photo-lightbox {
   position: fixed;
   z-index: 1000;
