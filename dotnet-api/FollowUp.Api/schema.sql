@@ -50,3 +50,8 @@ create index if not exists attendance_records_date_idx on attendance_records(att
 create index if not exists choir_evaluations_date_idx on choir_evaluations(attendance_date desc, person_id);
 create index if not exists followup_requests_person_idx on followup_requests(person_id, created_at desc);
 create index if not exists followup_requests_created_idx on followup_requests(created_at desc);
+
+create table if not exists reading_quiz_questions (id bigserial primary key, book_no integer not null check (book_no between 1 and 27), chapter integer not null check (chapter >= 1), question text not null, options jsonb not null, correct_index integer not null check (correct_index between 0 and 3), points integer not null default 1 check (points between 1 and 10), verse_ref text not null default '', status text not null default 'draft' check (status in ('draft','approved','rejected')), created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create index if not exists reading_quiz_questions_chapter_idx on reading_quiz_questions(book_no, chapter, status);
+create table if not exists reading_quiz_attempts (person_id bigint not null references people(id) on delete cascade, book_no integer not null, chapter integer not null, correct_count integer not null, total_count integer not null, points integer not null, answers jsonb not null, completed_at timestamptz not null default now(), primary key (person_id, book_no, chapter));
+create index if not exists reading_quiz_attempts_completed_idx on reading_quiz_attempts(completed_at);
