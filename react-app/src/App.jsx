@@ -1303,7 +1303,7 @@ export default function App() {
           {navItem("stray", <img className="sheep-icon" src="/sheep-icon.svg" alt="" />, "الخروف الضال")}
           {navItem("history", <Users size={17} />, "أفراد الخورس")}
           {navItem("people", <Pencil size={17} />, "إدارة الخورس")}
-          {navItem("content-admin", <BookOpen size={17} />, "إدارة المناهج والقداسات")}
+          {navItem("content-admin", <BookOpen size={17} />, "إدارة الأنشطة")}
           {navItem("evaluation", <Star size={17} />, "تقييم الأولاد")}
           {navItem("qr-print", <QrCode size={17} />, "QR الأولاد")}
           <button
@@ -1579,7 +1579,7 @@ export default function App() {
         {mode === "knowledge-admin" && (
           <section>
             <button type="button" className="secondary-button" onClick={() => switchMode("content-admin")}>
-              <ChevronRight size={17} /> العودة لإدارة المحتوى
+              <ChevronRight size={17} /> العودة لإدارة الأنشطة
             </button>
             <KnowledgeAdminPage apiUrl={apiUrl} username={username} password={password} />
             <ChatInsightsPanel request={request} />
@@ -2389,7 +2389,7 @@ function BibleVideoManagementPage({ items, request, reload, onBack }) {
           <p>أضف القسم واسم الفيديو ورابط Google Drive. لا تحتاج لإضافة غلاف.</p>
         </div>
         <button type="button" className="secondary-button" onClick={onBack}>
-          <ChevronLeft size={16} /> إدارة المحتوى
+          <ChevronLeft size={16} /> إدارة الأنشطة
         </button>
       </header>
       <form className="table-section learning-admin-form" onSubmit={save}>
@@ -2715,7 +2715,7 @@ function ContentManagementChooser({ onChoose }) {
       <header className="section-title-row content-management-heading">
         <div>
           <p className="section-kicker">إدارة الخدمة</p>
-          <h1>إدارة المحتوى</h1>
+          <h1>إدارة الأنشطة</h1>
           <p>اختار القسم اللي عايز تديره.</p>
         </div>
       </header>
@@ -2843,7 +2843,7 @@ function MassScheduleManagementPage({ items, request, reload, onBack }) {
           <p>أضف كل موعد في الشهر، وحدد اليوم والساعة والمكان.</p>
         </div>
         <button type="button" className="secondary-button" onClick={onBack}>
-          <ChevronLeft size={16} /> إدارة المحتوى
+          <ChevronLeft size={16} /> إدارة الأنشطة
         </button>
       </header>
       <form className="table-section learning-admin-form" onSubmit={save}>
@@ -3038,7 +3038,7 @@ function LearningManagementPage({ items, request, reload, onBack }) {
           <p>أضف روابط متعددة للمادة، مثل رابط السلايدز والفيديو.</p>
         </div>
         <button type="button" className="secondary-button" onClick={onBack}>
-          <ChevronLeft size={16} /> إدارة المحتوى
+          <ChevronLeft size={16} /> إدارة الأنشطة
         </button>
         <span className="learning-storage-note">الملفات تظل على Drive</span>
       </header>
@@ -3279,7 +3279,7 @@ function BooksManagementPage({ items, request, reload, onBack }) {
           <p>أضف اسم الكتاب وغلافه ورابطه، وهيظهر للأولاد في مكتبة الخورس.</p>
         </div>
         <button type="button" className="secondary-button" onClick={onBack}>
-          <ChevronLeft size={16} /> إدارة المحتوى
+          <ChevronLeft size={16} /> إدارة الأنشطة
         </button>
         <span className="learning-storage-note">الكتب تظل على Drive</span>
       </header>
