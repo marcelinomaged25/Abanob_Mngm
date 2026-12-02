@@ -776,6 +776,14 @@
   color: var(--gold-deep, #a4791f);
   border-color: var(--gold, #d3a63a);
 }
+.rq-plan-actions .reading-ghost.rq-cancel {
+  color: #b3372f;
+  border-color: rgba(179, 55, 47, 0.45);
+}
+.rq-plan-actions .reading-ghost.rq-cancel:hover:not(:disabled) {
+  background: rgba(179, 55, 47, 0.08);
+  color: #8f2a24;
+}
 .rq-layout {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
