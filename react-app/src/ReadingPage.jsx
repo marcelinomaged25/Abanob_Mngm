@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
+  Pause,
   Search,
   Sparkles,
   Star,
@@ -167,6 +168,57 @@ function ResultView({ result, questions, answers, onBack }) {
   );
 }
 
+function VerseGate({ label, triesLeft, checking, error, locked, onCheck }) {
+  const [value, setValue] = useState("");
+  if (locked)
+    return (
+      <div className="reading-done muted">
+        <XCircle size={32} />
+        <strong>خلصت محاولاتك لإصحاح النهارده</strong>
+        <p>اقرأ {label} كويس، وهتقدر تجاوب على الإصحاحات الجاية.</p>
+      </div>
+    );
+  return (
+    <div className="reading-verse">
+      <h2>قبل الأسئلة: عُدّ الآيات</h2>
+      <p className="reading-verse-lead">
+        كم عدد آيات <strong>{label}</strong>؟ افتح الكتاب المقدس وعُدّ آيات الإصحاح اللي قريته، واكتب
+        العدد هنا.
+      </p>
+      <form
+        className="reading-verse-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const verses = parseInt(value, 10);
+          if (Number.isFinite(verses)) onCheck(verses);
+        }}
+      >
+        <input
+          dir="ltr"
+          type="number"
+          inputMode="numeric"
+          min="1"
+          max="200"
+          placeholder="عدد الآيات"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          disabled={checking}
+          aria-label="عدد آيات الإصحاح"
+        />
+        <button type="submit" className="reading-primary" disabled={checking || value.trim() === ""}>
+          {checking ? <LoaderCircle size={18} className="spin" /> : <CheckCircle2 size={18} />} تأكيد
+        </button>
+      </form>
+      {error && <p className="reading-error">{error}</p>}
+      <p className="reading-hint">
+        {triesLeft <= 1
+          ? "فاضل ليك محاولة واحدة. لو كتبت عدد غلط مش هتقدر تدخل أسئلة الإصحاح ده."
+          : `فاضل ليك ${num(triesLeft)} محاولات للإصحاح ده.`}
+      </p>
+    </div>
+  );
+}
+
 function Quiz({ questions, onSubmit, submitting, error }) {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -252,6 +304,8 @@ export default function ReadingPage({ apiUrl }) {
   const [submitError, setSubmitError] = useState("");
   const [submittedAnswers, setSubmittedAnswers] = useState({});
   const [lastQuestions, setLastQuestions] = useState([]);
+  const [verseChecking, setVerseChecking] = useState(false);
+  const [verseError, setVerseError] = useState("");
 
   const load = useCallback(
     async (day) => {
@@ -290,6 +344,7 @@ export default function ReadingPage({ apiUrl }) {
     setStep("read");
     setResult(null);
     setSubmitError("");
+    setVerseError("");
     load(day);
   };
 
@@ -317,6 +372,31 @@ export default function ReadingPage({ apiUrl }) {
       setSubmitError(submitFailure.message);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function verseCheck(verses) {
+    setVerseChecking(true);
+    setVerseError("");
+    try {
+      const response = await fetch(`${apiUrl}/api/public/reading/verse-check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, day: selected.day, verses }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "تعذر التحقق من العدد");
+      if (body.passed) {
+        setStep("quiz");
+        load(selected.day);
+      } else {
+        setVerseError(body.error || "العدد مش صح");
+        load(selected.day);
+      }
+    } catch (checkFailure) {
+      setVerseError(checkFailure.message);
+    } finally {
+      setVerseChecking(false);
     }
   }
 
@@ -388,6 +468,12 @@ export default function ReadingPage({ apiUrl }) {
     );
   if (data?.started === false)
     return notice(<Sparkles size={30} />, "لسه ما بدأناش", `القراءة اليومية هتبدأ يوم ${data.startDate}.`);
+  if (data?.paused)
+    return notice(
+      <Pause size={30} />,
+      "الأسئلة واقفة مؤقتاً",
+      "الخدام وقفوا الأسئلة دلوقتي. ارجع لقرايتك، وهتلاقي الأسئلة هنا أول ما تتفتح تاني.",
+    );
   if (data?.finished)
     return notice(
       <Trophy size={30} />,
@@ -448,26 +534,47 @@ export default function ReadingPage({ apiUrl }) {
             <p>أسئلة الإصحاح ده لسه ما اتجهزتش. كمل قراءتك وهتظهر لك أسئلة الإصحاحات الجاية.</p>
           </div>
         ) : step === "read" ? (
-          <div className="reading-read">
-            <ol className="reading-steps">
-              <li className="current">
-                <b>١</b>
-                <span>افتح الكتاب المقدس واقرأ {selected.label} بتركيز.</span>
-              </li>
-              <li>
-                <b>٢</b>
-                <span>دوس «تمت القراءة» وجاوب على {num(selected.questions.length)} أسئلة.</span>
-              </li>
-              <li>
-                <b>٣</b>
-                <span>النقط بتتضاف لترتيبك في دوري أبانوب.</span>
-              </li>
-            </ol>
-            <button type="button" className="reading-primary reading-big" onClick={() => setStep("quiz")}>
-              <CheckCircle2 size={20} /> تمت القراءة
-            </button>
-            <p className="reading-hint">عندك محاولة واحدة لكل إصحاح، فاقرأ الأول وبعدين جاوب.</p>
-          </div>
+          !selected.versePassed && selected.verseTriesLeft === 0 ? (
+            <div className="reading-done muted">
+              <XCircle size={32} />
+              <strong>خلصت محاولاتك لإصحاح النهارده</strong>
+              <p>اقرأ {selected.label} كويس، وهتقدر تجاوب على الإصحاحات الجاية.</p>
+            </div>
+          ) : (
+            <div className="reading-read">
+              <ol className="reading-steps">
+                <li className="current">
+                  <b>١</b>
+                  <span>افتح الكتاب المقدس واقرأ {selected.label} بتركيز.</span>
+                </li>
+                <li>
+                  <b>٢</b>
+                  <span>دوس «تمت القراءة» واكتب عدد آيات الإصحاح، وبعدين جاوب على {num(selected.questions.length)} أسئلة.</span>
+                </li>
+                <li>
+                  <b>٣</b>
+                  <span>النقط بتتضاف لترتيبك في دوري أبانوب.</span>
+                </li>
+              </ol>
+              <button
+                type="button"
+                className="reading-primary reading-big"
+                onClick={() => setStep(selected.versePassed ? "quiz" : "verses")}
+              >
+                <CheckCircle2 size={20} /> تمت القراءة
+              </button>
+              <p className="reading-hint">عندك محاولة واحدة لكل إصحاح، فاقرأ الأول وبعدين جاوب.</p>
+            </div>
+          )
+        ) : step === "verses" ? (
+          <VerseGate
+            label={selected.label}
+            triesLeft={selected.verseTriesLeft}
+            checking={verseChecking}
+            error={verseError}
+            locked={!selected.versePassed && selected.verseTriesLeft === 0}
+            onCheck={verseCheck}
+          />
         ) : (
           <Quiz
             questions={selected.questions}
