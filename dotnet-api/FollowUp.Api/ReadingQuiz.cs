@@ -5,18 +5,25 @@ using static ApiHelpers;
 internal sealed record GeneratedQuestion(string Question, string[] Options, int CorrectIndex, string VerseRef);
 internal sealed record QuizQuestionRow(long Id, int BookNo, int Chapter, string Question, string[] Options, int CorrectIndex, int Points, string VerseRef, string Status);
 record ReadingQuestionSave(int Book, int Chapter, string? Question, List<string>? Options, int CorrectIndex, int? Points, string? VerseRef);
-record ReadingChapterRef(int Book, int Chapter);
+record ReadingChapterRef(int Book, int Chapter, int? Count);
+record ReadingVerseCheck(string? Token, int Day, int Verses);
 record ReadingStatusSave(string? Status);
-record ReadingPlanSave(string? StartDate);
+record ReadingPlanSave(string? StartDate, int? Book, int? Chapter);
+record ReadingPlanConfig(DateOnly Start, int StartDay, DateOnly? PausedSince);
 record ReadingAnswer(long Id, int Choice);
 record ReadingSubmit(string? Token, int Day, List<ReadingAnswer>? Answers);
 
 internal static class ReadingQuiz
 {
     internal const int GraceDays = 2;
-    internal const int MaxQuestionsServed = 10;
-    internal const int GeneratedCount = 5;
+    internal const int MaxQuestionsServed = 15;
+    internal const int DefaultGeneratedCount = 5;
+    internal const int MinGeneratedCount = 3;
+    internal const int MaxGeneratedCount = 15;
+    internal const int MaxVerseTries = 3;
     internal const string PlanStartKey = "reading-plan-start";
+    internal const string PlanStartDayKey = "reading-plan-start-day";
+    internal const string PlanPausedKey = "reading-plan-paused-since";
 
     internal const string Instruction =
         "أنت مدرّس كتاب مقدس في كنيسة قبطية أرثوذكسية، وبتجهّز أسئلة اختيار من متعدد لأولاد وشباب من 10 لـ 18 سنة بعد ما يقروا إصحاح واحد من العهد الجديد (نص الكتاب المقدس ترجمة فاندايك). " +
@@ -70,6 +77,12 @@ internal static class ReadingQuiz
 
     internal static bool CanAnswer(int day, int todayIndex) => day >= 0 && day <= todayIndex && todayIndex - day <= GraceDays;
 
+    // The verse-count gate before the questions open: a right answer passes, a wrong one costs a try.
+    internal static (bool Passed, int TriesLeft) VerseVerdict(int expected, int answer, int triesBefore) =>
+        answer == expected ? (true, Math.Max(0, MaxVerseTries - triesBefore)) : (false, Math.Max(0, MaxVerseTries - triesBefore - 1));
+
+    internal static bool ValidGeneratedCount(int count) => count is >= MinGeneratedCount and <= MaxGeneratedCount;
+
     internal static (int Correct, int Points, int MaxPoints)? Grade(IReadOnlyList<QuizQuestionRow> questions, IReadOnlyList<ReadingAnswer> answers)
     {
         if (questions.Count == 0 || answers.Count != questions.Count) return null;
@@ -85,13 +98,33 @@ internal static class ReadingQuiz
         return (correct, points, questions.Sum(question => question.Points));
     }
 
-    internal static async Task<DateOnly?> PlanStartAsync(NpgsqlConnection connection)
+    // The plan configuration: the start date, the plan-day index of the starting chapter
+    // (0 = Matthew 1, any chapter can be the first), and the date the quiz was paused at.
+    internal static async Task<ReadingPlanConfig?> PlanAsync(NpgsqlConnection connection)
     {
-        await using var command = new NpgsqlCommand("select value #>> '{}' from settings where key=$1", connection);
-        command.Parameters.AddWithValue(PlanStartKey);
-        var raw = await command.ExecuteScalarAsync() as string;
-        return DateOnly.TryParseExact(raw, "yyyy-MM-dd", out var date) ? date : null;
+        await using var command = new NpgsqlCommand("select key, value #>> '{}' from settings where key = any($1)", connection);
+        command.Parameters.AddWithValue(new[] { PlanStartKey, PlanStartDayKey, PlanPausedKey });
+        string? startRaw = null, dayRaw = null, pausedRaw = null;
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                var key = reader.GetString(0);
+                var value = reader.GetString(1);
+                if (key == PlanStartKey) startRaw = value;
+                else if (key == PlanStartDayKey) dayRaw = value;
+                else pausedRaw = value;
+            }
+        }
+        if (!DateOnly.TryParseExact(startRaw, "yyyy-MM-dd", out var start)) return null;
+        var startDay = int.TryParse(dayRaw, out var day) && day >= 0 && day < ReadingPlan.TotalChapters ? day : 0;
+        DateOnly? paused = DateOnly.TryParseExact(pausedRaw, "yyyy-MM-dd", out var pauseDate) ? pauseDate : null;
+        return new ReadingPlanConfig(start, startDay, paused);
     }
+
+    // Resuming shifts the start date forward by the paused days, so paused days never count.
+    internal static DateOnly ResumeStart(DateOnly start, DateOnly pausedSince, DateOnly today) =>
+        start.AddDays(Math.Max(0, today.DayNumber - pausedSince.DayNumber));
 
     internal static async Task<List<QuizQuestionRow>> QuestionsAsync(NpgsqlConnection connection, int book, int chapter, string? status)
     {
@@ -127,10 +160,10 @@ internal static class ReadingQuizEndpoints
                 personId = reader.GetInt64(0);
                 personName = reader.GetString(1);
             }
-            var start = await ReadingQuiz.PlanStartAsync(connection);
-            if (start is null) return Results.Ok(new { configured = false, person = new { name = personName } });
+            var config = await ReadingQuiz.PlanAsync(connection);
+            if (config is null) return Results.Ok(new { configured = false, person = new { name = personName } });
             var today = CairoToday();
-            var todayIndex = ReadingQuiz.DayIndex(start.Value, today);
+            var todayIndex = ReadingQuiz.DayIndex(config.Start, today);
             var monthStart = new DateOnly(today.Year, today.Month, 1);
             long monthPoints, totalPoints, chaptersRead;
             await using (var stats = new NpgsqlCommand("select coalesce(sum(points) filter(where (completed_at at time zone 'Africa/Cairo')::date >= $2),0),coalesce(sum(points),0),count(*) from reading_quiz_attempts where person_id=$1", connection))
@@ -144,15 +177,17 @@ internal static class ReadingQuizEndpoints
                 chaptersRead = reader.GetInt64(2);
             }
             var statsShape = new { monthPoints, totalPoints, chaptersRead };
+            if (config.PausedSince is { } pausedSince)
+                return Results.Ok(new { configured = true, started = true, paused = true, pausedSince = pausedSince.ToString("yyyy-MM-dd"), startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
             if (todayIndex < 0)
-                return Results.Ok(new { configured = true, started = false, startDate = start.Value.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
+                return Results.Ok(new { configured = true, started = false, startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
 
             var days = new List<object>();
             var attempts = new Dictionary<int, (int Correct, int Total, int Points, int Max)>();
             for (var offset = 0; offset <= ReadingQuiz.GraceDays; offset++)
             {
                 var index = todayIndex - offset;
-                if (ReadingPlan.ForDay(index) is not { } plan) continue;
+                if (index < 0 || ReadingPlan.ForDay(config.StartDay + index) is not { } plan) continue;
                 var approved = await ReadingQuiz.QuestionsAsync(connection, plan.Book.No, plan.Chapter, "approved");
                 await using var attemptCommand = new NpgsqlCommand("select correct_count,total_count,points from reading_quiz_attempts where person_id=$1 and book_no=$2 and chapter=$3", connection);
                 attemptCommand.Parameters.AddWithValue(personId);
@@ -164,20 +199,31 @@ internal static class ReadingQuizEndpoints
                 days.Add(new { day = index, label = ReadingPlan.Label(plan.Book, plan.Chapter), isToday = offset == 0, hasQuiz = approved.Count > 0, done });
             }
             if (days.Count == 0)
-                return Results.Ok(new { configured = true, started = true, finished = true, startDate = start.Value.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
+                return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
 
             var selectedDay = day ?? todayIndex;
-            if (!ReadingQuiz.CanAnswer(selectedDay, todayIndex) || ReadingPlan.ForDay(selectedDay) is not { } selected)
+            if (!ReadingQuiz.CanAnswer(selectedDay, todayIndex) || ReadingPlan.ForDay(config.StartDay + selectedDay) is not { } selected)
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح دلوقتي" });
             var questions = await ReadingQuiz.QuestionsAsync(connection, selected.Book.No, selected.Chapter, "approved");
             attempts.TryGetValue(selectedDay, out var attempt);
             var hasAttempt = attempts.ContainsKey(selectedDay);
+            int verseTries;
+            bool versePassed;
+            await using (var checkCommand = new NpgsqlCommand("select tries,passed from reading_verse_checks where person_id=$1 and book_no=$2 and chapter=$3", connection))
+            {
+                checkCommand.Parameters.AddWithValue(personId);
+                checkCommand.Parameters.AddWithValue(selected.Book.No);
+                checkCommand.Parameters.AddWithValue(selected.Chapter);
+                await using var reader = await checkCommand.ExecuteReaderAsync();
+                if (await reader.ReadAsync()) { verseTries = reader.GetInt32(0); versePassed = reader.GetBoolean(1); }
+                else { verseTries = 0; versePassed = false; }
+            }
             return Results.Ok(new
             {
                 configured = true,
                 started = true,
                 finished = false,
-                startDate = start.Value.ToString("yyyy-MM-dd"),
+                startDate = config.Start.ToString("yyyy-MM-dd"),
                 person = new { name = personName },
                 stats = statsShape,
                 days,
@@ -190,9 +236,57 @@ internal static class ReadingQuizEndpoints
                     label = ReadingPlan.Label(selected.Book, selected.Chapter),
                     isToday = selectedDay == todayIndex,
                     hasQuiz = questions.Count > 0,
+                    versePassed,
+                    verseTriesLeft = Math.Max(0, ReadingQuiz.MaxVerseTries - verseTries),
                     attempt = hasAttempt ? new { correct = attempt.Correct, total = attempt.Total, points = attempt.Points, maxPoints = attempt.Max } : null,
                     questions = hasAttempt ? [] : questions.Take(ReadingQuiz.MaxQuestionsServed).Select(question => new { id = question.Id, question = question.Question, options = question.Options, points = question.Points }).ToArray()
                 }
+            });
+        });
+
+        app.MapPost("/api/public/reading/verse-check", async (ReadingVerseCheck payload, NpgsqlDataSource db) =>
+        {
+            await using var connection = await db.OpenConnectionAsync();
+            await using var personCommand = new NpgsqlCommand("select id from people where qr_token=$1 and is_active=true and role='boy'", connection);
+            personCommand.Parameters.AddWithValue(payload.Token ?? "");
+            if (await personCommand.ExecuteScalarAsync() is not long personId) return Results.NotFound(new { error = "الاسم غير متاح" });
+            var config = await ReadingQuiz.PlanAsync(connection);
+            if (config is null) return Results.BadRequest(new { error = "المسابقة لسه مبدأتش" });
+            if (config.PausedSince is not null) return Results.BadRequest(new { error = "الأسئلة واقفة مؤقتاً. جرّب لما الخدم يرجّعوها." });
+            var todayIndex = ReadingQuiz.DayIndex(config.Start, CairoToday());
+            if (!ReadingQuiz.CanAnswer(payload.Day, todayIndex) || ReadingPlan.ForDay(config.StartDay + payload.Day) is not { } plan)
+                return Results.BadRequest(new { error = "الإصحاح ده مش متاح للإجابة دلوقتي" });
+            if (payload.Verses is < 1 or > 200) return Results.BadRequest(new { error = "اكتب عدد آيات الإصحاح" });
+            int tries = 0;
+            bool passed = false;
+            await using (var read = new NpgsqlCommand("select tries,passed from reading_verse_checks where person_id=$1 and book_no=$2 and chapter=$3", connection))
+            {
+                read.Parameters.AddWithValue(personId);
+                read.Parameters.AddWithValue(plan.Book.No);
+                read.Parameters.AddWithValue(plan.Chapter);
+                await using var reader = await read.ExecuteReaderAsync();
+                if (await reader.ReadAsync()) { tries = reader.GetInt32(0); passed = reader.GetBoolean(1); }
+            }
+            if (passed) return Results.Ok(new { passed = true, locked = false, triesLeft = ReadingQuiz.MaxVerseTries - tries });
+            if (tries >= ReadingQuiz.MaxVerseTries)
+                return Results.Ok(new { passed = false, locked = true, triesLeft = 0, error = "خلصت محاولاتك لإصحاح النهارده. اقرأه كويس، وهتقدر تجاوب على الإصحاحات الجاية." });
+            var (ok, left) = ReadingQuiz.VerseVerdict(ReadingPlan.Verses(plan.Book.No, plan.Chapter), payload.Verses, tries);
+            await using var save = new NpgsqlCommand("insert into reading_verse_checks(person_id,book_no,chapter,tries,passed) values($1,$2,$3,$4,$5) on conflict (person_id,book_no,chapter) do update set tries=$4,passed=$5,updated_at=now()", connection);
+            save.Parameters.AddWithValue(personId);
+            save.Parameters.AddWithValue(plan.Book.No);
+            save.Parameters.AddWithValue(plan.Chapter);
+            save.Parameters.AddWithValue(ok ? tries : tries + 1);
+            save.Parameters.AddWithValue(ok);
+            await save.ExecuteNonQueryAsync();
+            if (ok) return Results.Ok(new { passed = true, locked = false, triesLeft = left });
+            return Results.Ok(new
+            {
+                passed = false,
+                locked = left == 0,
+                triesLeft = left,
+                error = left == 0
+                    ? "خلصت محاولاتك لإصحاح النهارده. اقرأه كويس، وهتقدر تجاوب على الإصحاحات الجاية."
+                    : "العدد مش صح. ارجع عُدّ آيات الإصحاح في الكتاب المقدس وجرّب تاني."
             });
         });
 
@@ -202,13 +296,20 @@ internal static class ReadingQuizEndpoints
             await using var personCommand = new NpgsqlCommand("select id from people where qr_token=$1 and is_active=true and role='boy'", connection);
             personCommand.Parameters.AddWithValue(payload.Token ?? "");
             if (await personCommand.ExecuteScalarAsync() is not long personId) return Results.NotFound(new { error = "الاسم غير متاح" });
-            var start = await ReadingQuiz.PlanStartAsync(connection);
-            if (start is null) return Results.BadRequest(new { error = "المسابقة لسه مبدأتش" });
-            var todayIndex = ReadingQuiz.DayIndex(start.Value, CairoToday());
-            if (!ReadingQuiz.CanAnswer(payload.Day, todayIndex) || ReadingPlan.ForDay(payload.Day) is not { } plan)
+            var config = await ReadingQuiz.PlanAsync(connection);
+            if (config is null) return Results.BadRequest(new { error = "المسابقة لسه مبدأتش" });
+            if (config.PausedSince is not null) return Results.BadRequest(new { error = "الأسئلة واقفة مؤقتاً. جرّب لما الخدم يرجّعوها." });
+            var todayIndex = ReadingQuiz.DayIndex(config.Start, CairoToday());
+            if (!ReadingQuiz.CanAnswer(payload.Day, todayIndex) || ReadingPlan.ForDay(config.StartDay + payload.Day) is not { } plan)
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح للإجابة دلوقتي" });
             var questions = (await ReadingQuiz.QuestionsAsync(connection, plan.Book.No, plan.Chapter, "approved")).Take(ReadingQuiz.MaxQuestionsServed).ToList();
             if (questions.Count == 0) return Results.BadRequest(new { error = "مفيش أسئلة للإصحاح ده" });
+            await using var verseGate = new NpgsqlCommand("select passed from reading_verse_checks where person_id=$1 and book_no=$2 and chapter=$3", connection);
+            verseGate.Parameters.AddWithValue(personId);
+            verseGate.Parameters.AddWithValue(plan.Book.No);
+            verseGate.Parameters.AddWithValue(plan.Chapter);
+            if (await verseGate.ExecuteScalarAsync() is not true)
+                return Results.Json(new { error = "اكتب عدد آيات الإصحاح صح الأول، وبعدين افتح الأسئلة" }, statusCode: 403);
             var answers = payload.Answers ?? [];
             var graded = ReadingQuiz.Grade(questions, answers);
             if (graded is null) return Results.Conflict(new { error = "الأسئلة اتغيرت أو فيه سؤال من غير إجابة. حدّث الصفحة وجرّب تاني." });
@@ -242,7 +343,8 @@ internal static class ReadingQuizEndpoints
         quiz.MapGet("/overview", async (NpgsqlDataSource db) =>
         {
             await using var connection = await db.OpenConnectionAsync();
-            var start = await ReadingQuiz.PlanStartAsync(connection);
+            var config = await ReadingQuiz.PlanAsync(connection);
+            var first = config is not null ? ReadingPlan.ForDay(config.StartDay) : null;
             await using var command = new NpgsqlCommand("select book_no,chapter,count(*) filter(where status='draft'),count(*) filter(where status='approved'),count(*) filter(where status='rejected') from reading_quiz_questions group by book_no,chapter order by book_no,chapter", connection);
             await using var reader = await command.ExecuteReaderAsync();
             var counts = new List<object>();
@@ -250,7 +352,11 @@ internal static class ReadingQuizEndpoints
                 counts.Add(new { book = reader.GetInt32(0), chapter = reader.GetInt32(1), draft = reader.GetInt64(2), approved = reader.GetInt64(3), rejected = reader.GetInt64(4) });
             return Results.Ok(new
             {
-                startDate = start?.ToString("yyyy-MM-dd"),
+                startDate = config?.Start.ToString("yyyy-MM-dd"),
+                startBook = first?.Book.No,
+                startChapter = first?.Chapter,
+                paused = config?.PausedSince is not null,
+                pausedSince = config?.PausedSince?.ToString("yyyy-MM-dd"),
                 today = CairoToday().ToString("yyyy-MM-dd"),
                 totalChapters = ReadingPlan.TotalChapters,
                 books = ReadingPlan.Books.Select(book => new { no = book.No, name = book.Name, chapters = book.Chapters }),
@@ -261,11 +367,47 @@ internal static class ReadingQuizEndpoints
         quiz.MapPut("/plan", async (ReadingPlanSave payload, NpgsqlDataSource db) =>
         {
             if (!DateOnly.TryParseExact(payload.StartDate, "yyyy-MM-dd", out var date)) return Results.BadRequest(new { error = "اختار تاريخ بداية صحيح" });
+            if (payload.Book is not { } bookNo || payload.Chapter is not { } chapter || !ReadingPlan.IsValid(bookNo, chapter))
+                return Results.BadRequest(new { error = "اختار سفر وإصحاح البداية" });
             await using var connection = await db.OpenConnectionAsync();
             await using var transaction = await connection.BeginTransactionAsync();
             await SetSetting(connection, transaction, ReadingQuiz.PlanStartKey, date.ToString("yyyy-MM-dd"));
+            await SetSetting(connection, transaction, ReadingQuiz.PlanStartDayKey, ReadingPlan.DayOf(bookNo, chapter).ToString());
             await transaction.CommitAsync();
-            return Results.Ok(new { startDate = date.ToString("yyyy-MM-dd") });
+            return Results.Ok(new { startDate = date.ToString("yyyy-MM-dd"), book = bookNo, chapter });
+        });
+
+        // Pause freezes the plan: no chapter is served and paused days never count. Resume shifts
+        // the start date forward by the paused days, so the plan continues where it stopped.
+        quiz.MapPost("/plan/pause", async (NpgsqlDataSource db) =>
+        {
+            await using var connection = await db.OpenConnectionAsync();
+            var config = await ReadingQuiz.PlanAsync(connection);
+            if (config is null) return Results.BadRequest(new { error = "حدّد بداية الخطة الأول" });
+            if (config.PausedSince is { } already) return Results.Ok(new { paused = true, pausedSince = already.ToString("yyyy-MM-dd") });
+            var since = CairoToday();
+            await using var transaction = await connection.BeginTransactionAsync();
+            await SetSetting(connection, transaction, ReadingQuiz.PlanPausedKey, since.ToString("yyyy-MM-dd"));
+            await transaction.CommitAsync();
+            return Results.Ok(new { paused = true, pausedSince = since.ToString("yyyy-MM-dd") });
+        });
+
+        quiz.MapPost("/plan/resume", async (NpgsqlDataSource db) =>
+        {
+            await using var connection = await db.OpenConnectionAsync();
+            var config = await ReadingQuiz.PlanAsync(connection);
+            if (config is null) return Results.BadRequest(new { error = "حدّد بداية الخطة الأول" });
+            if (config.PausedSince is not { } since) return Results.Ok(new { paused = false, startDate = config.Start.ToString("yyyy-MM-dd") });
+            var shifted = ReadingQuiz.ResumeStart(config.Start, since, CairoToday());
+            await using var transaction = await connection.BeginTransactionAsync();
+            await SetSetting(connection, transaction, ReadingQuiz.PlanStartKey, shifted.ToString("yyyy-MM-dd"));
+            await using (var clear = new NpgsqlCommand("delete from settings where key=$1", connection, transaction))
+            {
+                clear.Parameters.AddWithValue(ReadingQuiz.PlanPausedKey);
+                await clear.ExecuteNonQueryAsync();
+            }
+            await transaction.CommitAsync();
+            return Results.Ok(new { paused = false, startDate = shifted.ToString("yyyy-MM-dd") });
         });
 
         quiz.MapGet("/questions", async (int book, int chapter, NpgsqlDataSource db) =>
@@ -278,10 +420,12 @@ internal static class ReadingQuizEndpoints
         quiz.MapPost("/generate", async (ReadingChapterRef payload, NpgsqlDataSource db, IAiProvider ai, ILogger<ReadingQuizLog> logger, CancellationToken ct) =>
         {
             if (ReadingPlan.Find(payload.Book) is not { } book || !ReadingPlan.IsValid(payload.Book, payload.Chapter)) return Results.BadRequest(new { error = "إصحاح غير صحيح" });
+            var count = payload.Count ?? ReadingQuiz.DefaultGeneratedCount;
+            if (!ReadingQuiz.ValidGeneratedCount(count)) return Results.BadRequest(new { error = $"عدد الأسئلة من {ReadingQuiz.MinGeneratedCount} لـ {ReadingQuiz.MaxGeneratedCount}" });
             List<GeneratedQuestion> generated;
             try
             {
-                var json = await ai.GenerateJsonAsync(ReadingQuiz.Instruction, ReadingQuiz.Payload(book, payload.Chapter, ReadingQuiz.GeneratedCount), ct);
+                var json = await ai.GenerateJsonAsync(ReadingQuiz.Instruction, ReadingQuiz.Payload(book, payload.Chapter, count), ct);
                 if (!ReadingQuiz.TryParseGenerated(json, out generated)) return Results.Json(new { error = "الذكاء الاصطناعي رجّع أسئلة غير صالحة. جرّب تاني." }, statusCode: 502);
             }
             catch (AiProviderException exception)
@@ -298,7 +442,7 @@ internal static class ReadingQuizEndpoints
                 clear.Parameters.AddWithValue(payload.Chapter);
                 await clear.ExecuteNonQueryAsync(ct);
             }
-            foreach (var item in generated.Take(ReadingQuiz.GeneratedCount + 1))
+            foreach (var item in generated.Take(count))
             {
                 await using var insert = new NpgsqlCommand("insert into reading_quiz_questions(book_no,chapter,question,options,correct_index,verse_ref) values($1,$2,$3,$4::jsonb,$5,$6)", connection, transaction);
                 insert.Parameters.AddWithValue(payload.Book);
