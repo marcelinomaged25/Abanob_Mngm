@@ -61,7 +61,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                     var embeddingKey = $"embedding:{provider.EmbeddingProfile}:{ChatSecurity.Hash(contextualQuestion)}";
                     if (!cache.TryGetValue<float[]>(embeddingKey, out var embedding) || embedding is null)
                     {
-                        embedding = (await provider.EmbedAsync([contextualQuestion], true, cancellationToken))[0];
+                        embedding = await EmbedWithRetryAsync(() => provider.EmbedAsync([contextualQuestion], true, cancellationToken), TimeSpan.FromSeconds(2), cancellationToken);
                         cache.Set(embeddingKey, embedding, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12) });
                     }
                     // The two lookups are independent, so run them together instead of one after the other.
@@ -153,6 +153,20 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
     {
         var extra = keyword.Where(hit => relevant.All(existing => existing.Id != hit.Id)).Take(3);
         return [.. relevant, .. extra];
+    }
+
+    // The embedding key is shared with indexing and the free tier throttles it per minute, so a question can hit a
+    // brief 429/5xx/timeout. Retry those a few times (2 s, 4 s, 6 s) before showing "answer unavailable".
+    internal static async Task<float[]> EmbedWithRetryAsync(Func<Task<float[][]>> embed, TimeSpan step, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return (await embed())[0]; }
+            catch (AiProviderException error) when ((error.Code is "provider_rate_limit" or "provider_unavailable" or "provider_timeout") && attempt < 4)
+            {
+                await Task.Delay(step * attempt, cancellationToken);
+            }
+        }
     }
 
     internal static string[] QueryTerms(string question)
