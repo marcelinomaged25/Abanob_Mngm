@@ -1,4 +1,5 @@
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("FollowUp.Api.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("FollowUp.Api.RetrievalBench")]
 
 internal sealed record KnowledgeHit(Guid Id, Guid SourceId, string Title, string Category, int PageNumber, int ChunkNumber, string Content, double Similarity);
 
