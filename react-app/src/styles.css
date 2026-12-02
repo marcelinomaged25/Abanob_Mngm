@@ -372,9 +372,10 @@ button {
 .report-person-block {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 8px;
   margin: 4px 0 18px;
+  direction: rtl;
 }
 .report-person-block .section-kicker {
   margin: 0;
