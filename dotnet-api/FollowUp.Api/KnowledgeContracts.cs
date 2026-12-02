@@ -15,6 +15,8 @@ internal interface IAiProvider
     Task<string> SummarizeAsync(string previousSummary, string transcript, CancellationToken cancellationToken);
     // Rewrites a follow-up into a standalone question. Providers that do not implement it return an empty string.
     Task<string> RewriteQuestionAsync(string conversation, string question, CancellationToken cancellationToken) => Task.FromResult("");
+    // Free-form JSON generation (used by the reading quiz). Providers that do not implement it are skipped.
+    Task<string> GenerateJsonAsync(string instruction, string payload, CancellationToken cancellationToken) => throw new AiProviderException("provider_unsupported");
     Task<bool> CheckAsync(CancellationToken cancellationToken);
 }
 
@@ -27,6 +29,8 @@ internal interface IChatCompletion
     Task<string> VerifyAsync(string question, string answer, IReadOnlyList<ChatCitation> sources, CancellationToken cancellationToken);
     Task<string> SummarizeAsync(string previousSummary, string transcript, CancellationToken cancellationToken);
     Task<string> RewriteQuestionAsync(string conversation, string question, CancellationToken cancellationToken) => Task.FromResult("");
+    // Free-form JSON generation (used by the reading quiz). Providers that do not implement it are skipped.
+    Task<string> GenerateJsonAsync(string instruction, string payload, CancellationToken cancellationToken) => throw new AiProviderException("provider_unsupported");
     Task<bool> CheckAsync(CancellationToken cancellationToken);
 }
 
