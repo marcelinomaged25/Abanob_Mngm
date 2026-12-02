@@ -91,6 +91,12 @@ var repeatedAssignments = ApiHelpers.Assignments(rotationGroups, rotationServant
 Check(rotationGroups.All(group => repeatedAssignments[group] == rotationAssignments[group]), "weekly caller rotation repeats only after the full eleven-week cycle");
 Check(ApiHelpers.Assignments(rotationGroups, rotationServants, rotationStart.AddDays(7), rotationStart.AddDays(7)).Count == 11,
     "changing the rotation start recalculates the current week");
+// Refused-question log: masks contact details, clips length, folds duplicates, matches titles.
+var cleanedQuestion = RefusedQuestionStore.Clean("كلمني على 01225802881 أو a@b.com وقولي مين مارمرقس؟");
+Check(!cleanedQuestion.Contains("0122") && !cleanedQuestion.Contains("a@b.com") && cleanedQuestion.Contains("مارمرقس"), "refused log masks phone and email");
+Check(RefusedQuestionStore.Clean(new string('ا', 900)).Length == RefusedQuestionStore.MaxLength, "refused log clips long text");
+Check(RefusedQuestionStore.Key("مين مارمرقس؟") == RefusedQuestionStore.Key("مين  مارمرقس"), "refused log folds punctuation and spacing duplicates");
+Check(RefusedQuestionStore.MatchingTitles("إيه قصة الأنبا أنطونيوس؟", ["سيرة الأنبا أنطونيوس", "كتاب الألحان"]).SequenceEqual(["سيرة الأنبا أنطونيوس"]), "refused log finds sources with a matching title");
 using var database = NpgsqlDataSource.Create("Host=127.0.0.1;Database=not_used;Username=not_used;Password=not_used");
 var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["APP_PASSWORD"] = "unit-test-secret", ["CHAT_SESSION_SECRET"] = "" }).Build();
 var security = new ChatSecurity(database, settings);

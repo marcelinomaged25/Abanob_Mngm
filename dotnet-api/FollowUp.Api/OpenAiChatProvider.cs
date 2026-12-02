@@ -55,6 +55,13 @@ internal sealed class OpenAiChatProvider : IChatCompletion
         return ChatPrompts.ExtractJson(content);
     }
 
+    public async Task<string> RewriteQuestionAsync(string conversation, string question, CancellationToken cancellationToken)
+    {
+        var content = await CompleteAsync(chatModel, 0, 300, ChatPrompts.RewriteInstruction,
+            ChatPrompts.RewritePayload(conversation, question), cancellationToken, 20);
+        return ChatPrompts.ExtractJson(content);
+    }
+
     public async Task<bool> CheckAsync(CancellationToken cancellationToken)
     {
         if (!IsConfigured) return false;

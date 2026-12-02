@@ -431,6 +431,36 @@ internal sealed class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVectorStor
         return await CosineSearchAsync(connection, embedding, profile, topK, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<KnowledgeHit>> KeywordSearchAsync(string[] terms, string profile, int topK, CancellationToken cancellationToken)
+    {
+        // Terms come from a letters-and-digits regex; they are still passed as a parameter, never concatenated into SQL.
+        var clean = terms.Where(term => term.Length > 1 && term.All(char.IsLetterOrDigit)).Distinct().Take(12).ToArray();
+        if (clean.Length == 0 || string.IsNullOrWhiteSpace(profile)) return [];
+        topK = Math.Clamp(topK, 1, 20);
+        await using var connection = await db.OpenConnectionAsync(cancellationToken);
+        // Same normalization as the app: drop diacritics, unify hamza/ya forms, drop a leading "ال". Exact scan, no index (small library).
+        await using var command = new NpgsqlCommand("""
+            WITH q AS (SELECT to_tsquery('simple', $3) AS query),
+            normalized AS (
+                SELECT c.id,c.source_id,s.title,s.category,c.page_number,c.chunk_number,c.content,
+                    to_tsvector('simple', regexp_replace(translate(regexp_replace(c.content, '[\u064b-\u065f\u0670]', '', 'g'), 'أإآى', 'اايي'), '(^|\s)ال', '\1', 'g')) AS doc
+                FROM knowledge_chunks c JOIN knowledge_sources s ON s.source_id=c.source_id
+                WHERE s.is_active AND s.status='ready' AND length(btrim(s.permission_note))>0 AND c.profile=$1
+            )
+            SELECT n.id,n.source_id,n.title,n.category,n.page_number,n.chunk_number,n.content
+            FROM normalized n, q WHERE n.doc @@ q.query
+            ORDER BY ts_rank_cd(n.doc, q.query) DESC, n.id LIMIT $2
+            """, connection);
+        command.Parameters.AddWithValue(profile);
+        command.Parameters.AddWithValue(topK);
+        command.Parameters.AddWithValue(string.Join(" | ", clean.Select(term => term + ":*")));
+        var result = new List<KnowledgeHit>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        // Keyword hits have no cosine score; 0.25 is the retrieval floor, so they never outrank real vector hits in confidence.
+        while (await reader.ReadAsync(cancellationToken)) result.Add(ReadHit(reader, 0.25));
+        return result;
+    }
+
     private static async Task<bool> VectorCoverageAsync(NpgsqlConnection connection, string schema, string profile, int dimensions, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand($"""

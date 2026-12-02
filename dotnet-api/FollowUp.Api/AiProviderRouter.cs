@@ -44,6 +44,9 @@ internal sealed class AiProviderRouter : IAiProvider
     public Task<string> SummarizeAsync(string previousSummary, string transcript, CancellationToken cancellationToken) =>
         RunAsync(provider => provider.SummarizeAsync(previousSummary, transcript, cancellationToken), HasSummary, cancellationToken);
 
+    public Task<string> RewriteQuestionAsync(string conversation, string question, CancellationToken cancellationToken) =>
+        RunAsync(provider => provider.RewriteQuestionAsync(conversation, question, cancellationToken), json => ChatPrompts.ExtractQuestion(json).Length > 0, cancellationToken);
+
     public async Task<bool> CheckAsync(CancellationToken cancellationToken)
     {
         foreach (var provider in chain)

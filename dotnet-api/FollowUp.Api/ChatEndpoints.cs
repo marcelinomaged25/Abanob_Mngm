@@ -13,7 +13,9 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
     internal const string Absent = "المعلومة غير موجودة في المصادر المتاحة حاليًا.";
     private const int SummaryEveryMessages = 4;
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 512 });
-    private readonly SemaphoreSlim concurrent = new(2);
+    private static readonly int MaxConcurrent = ReadInt("CHAT_MAX_CONCURRENT", 3, 1, 8);
+    private static readonly TimeSpan QueueWait = TimeSpan.FromSeconds(ReadInt("CHAT_QUEUE_WAIT_SECONDS", 25, 0, 60));
+    private readonly SemaphoreSlim concurrent = new(MaxConcurrent);
     private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex FollowUp = new(@"^(?:طب|طيب|كمان|وكمان|بعدين|وبعدين|تاني|تانى|بس|يعني|برضه|بردو|وايه|وإيه|وماذا|وما|وليه|ليه|ولماذا|وازاي|وإزاي|وفين|وامتى|وإمتى|ومين|وهل|وهو|وهي|وده|ودي|ودول|ومعناه|ومعناها|ووظيفته|ووظيفتها|مثال|أكتر|اكتر)(?:\s|$|؟|\?)", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex PronounOnly = new(@"^(?:هو|هي|هم|ده|دا|دي|دول|كده|كدا|فين|امتى|إمتى|ليه|ازاي|إزاي|إيه|ايه)(?:\s+\S+){0,2}[\s؟?!.]*$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
@@ -26,7 +28,8 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
 
     internal async Task<ChatAnswer> AskAsync(ChatRequest input, string session, CancellationToken cancellationToken)
     {
-        if (!await concurrent.WaitAsync(0, cancellationToken)) throw new AiProviderException("chat_busy");
+        // Wait in line for a free slot instead of failing at once; give up with chat_busy after QueueWait.
+        if (!await concurrent.WaitAsync(QueueWait, cancellationToken)) throw new AiProviderException("chat_busy");
         try
         {
             var question = Normalize(input.Question!);
@@ -46,6 +49,9 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                 answer = new ChatAnswer(smallTalk, [], 0, conversationId);
             else
             {
+                // Short questions in an ongoing chat are usually follow-ups: ask the model for a standalone version first.
+                if (history.Count > 0 && question.Length <= 80)
+                    contextualQuestion = await RewriteAsync(summary, history, question, contextualQuestion, cancellationToken);
                 var revision = await store.RevisionAsync(cancellationToken);
                 var answerKey = $"answer:{revision}:{provider.EmbeddingProfile}:{modelKey}:{input.Advanced}:{contextKey}:{ChatSecurity.Hash(contextualQuestion)}";
                 if (cache.TryGetValue<ChatAnswer>(answerKey, out var cached) && cached is not null)
@@ -59,7 +65,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                         cache.Set(embeddingKey, embedding, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12) });
                     }
                     var hits = await vectors.SearchAsync(embedding, provider.EmbeddingProfile, 24, cancellationToken);
-                    var relevant = SelectHits(contextualQuestion, hits);
+                    var relevant = await AddKeywordHitsAsync(contextualQuestion, SelectHits(contextualQuestion, hits), cancellationToken);
                     if (relevant.Length == 0)
                         answer = new ChatAnswer(Absent, [], 0, conversationId);
                     else
@@ -74,8 +80,14 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
             }
             var id = Guid.Parse(conversationId);
             await chats.SaveTurnAsync(id, session, title, question, answer.Answer, answer.Sources, answer.Confidence, cancellationToken);
-            var newSummary = await UpdateSummaryAsync(conversation, id, session, question, answer.Answer, cancellationToken);
-            return answer with { Summary = newSummary };
+            // The summary only feeds later turns, so refresh it after replying instead of making the user wait for a third model call.
+            var previousSummary = conversation?.Summary ?? "";
+            _ = Task.Run(async () =>
+            {
+                try { await UpdateSummaryAsync(conversation, id, session, question, answer.Answer, CancellationToken.None); }
+                catch (Exception) { /* best effort: the next refresh retries */ }
+            });
+            return answer with { Summary = previousSummary };
         }
         finally { concurrent.Release(); }
     }
@@ -109,7 +121,44 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
         catch (AiProviderException) { return answer; }
     }
 
+    private static int ReadInt(string name, int fallback, int min, int max) =>
+        int.TryParse(Environment.GetEnvironmentVariable(name), out var value) ? Math.Clamp(value, min, max) : fallback;
+
     internal static bool IsFollowUp(string question) => FollowUp.IsMatch(question) || PronounOnly.IsMatch(question);
+
+    private async Task<string> RewriteAsync(string summary, IReadOnlyList<ChatMessageDto> history, string question, string fallback, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            var rewritten = Normalize(ChatPrompts.ExtractQuestion(await provider.RewriteQuestionAsync(ConversationContext(summary, history), question, timeout.Token)));
+            // Anything odd falls back to the older regex-based follow-up handling.
+            return rewritten.Length is >= 3 and <= 300 && rewritten.IndexOfAny(['<', '>', '\0']) < 0 ? rewritten : fallback;
+        }
+        catch (AiProviderException) { return fallback; }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return fallback; }
+    }
+
+    // Vector search can miss exact names (saints, hymns, Coptic terms), so add up to 3 full-text matches it did not return.
+    private async Task<KnowledgeHit[]> AddKeywordHitsAsync(string question, KnowledgeHit[] relevant, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var keyword = await vectors.KeywordSearchAsync(QueryTerms(question), provider.EmbeddingProfile, 5, cancellationToken);
+            var extra = keyword.Where(hit => relevant.All(existing => existing.Id != hit.Id)).Take(3);
+            return [.. relevant, .. extra];
+        }
+        catch (NpgsqlException) { return relevant; }
+    }
+
+    internal static string[] QueryTerms(string question)
+    {
+        var stopWords = new HashSet<string>(["ما", "هي", "هو", "عن", "في", "من", "هل", "كيف", "لماذا", "متي", "اين", "كم", "معني", "وظيفة", "المستخدمة"], StringComparer.Ordinal);
+        return Regex.Matches(SearchText(question), @"[\p{L}\p{N}]+")
+            .Select(match => match.Value).Where(term => term.Length > 1 && !stopWords.Contains(term))
+            .Select(term => term.StartsWith("ال", StringComparison.Ordinal) ? term[2..] : term).Where(term => term.Length > 1).Distinct().ToArray();
+    }
 
     private static string? SmallTalk(string question)
     {
@@ -218,10 +267,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
 
     internal static KnowledgeHit[] SelectHits(string question, IReadOnlyList<KnowledgeHit> hits)
     {
-        var stopWords = new HashSet<string>(["ما", "هي", "هو", "عن", "في", "من", "هل", "كيف", "لماذا", "متي", "اين", "كم", "معني", "وظيفة", "المستخدمة"], StringComparer.Ordinal);
-        var terms = Regex.Matches(SearchText(question), @"[\p{L}\p{N}]+")
-            .Select(match => match.Value).Where(term => term.Length > 1 && !stopWords.Contains(term))
-            .Select(term => term.StartsWith("ال", StringComparison.Ordinal) ? term[2..] : term).Where(term => term.Length > 1).Distinct().ToArray();
+        var terms = QueryTerms(question);
         var candidates = hits.Where(hit => hit.Similarity >= 0.25).ToArray();
         if (candidates.Length == 0) return [];
         var cutoff = Math.Max(0.25, candidates.Max(hit => hit.Similarity) - 0.20);
@@ -242,7 +288,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
             .ToArray();
     }
 
-    private static string SearchText(string text) => Regex.Replace(Normalize(text), "[\u064b-\u065f\u0670]", "").Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ى', 'ي');
+    internal static string SearchText(string text) => Regex.Replace(Normalize(text), "[\u064b-\u065f\u0670]", "").Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ى', 'ي');
     internal static string Normalize(string text) => Spaces.Replace(text.Normalize(NormalizationForm.FormKC), " ").Trim();
     public void Dispose() { cache.Dispose(); concurrent.Dispose(); }
 }
@@ -295,7 +341,7 @@ internal static class ChatEndpoints
             try { return await chats.DeleteAsync(id, session, cancellationToken) ? Results.NoContent() : Failure(context, "not_found", "المحادثة غير موجودة.", 404); }
             catch (NpgsqlException) { logger.LogWarning("Chat conversation delete failed"); return Failure(context, "storage_unavailable", "تعذر حذف المحادثة الآن. حاول لاحقًا.", 503); }
         });
-        chat.MapPost("/ask", async (ChatRequest input, HttpContext context, ChatSecurity security, ChatEngine engine, IAiProvider provider, ILogger<ChatEngine> logger, CancellationToken cancellationToken) =>
+        chat.MapPost("/ask", async (ChatRequest input, HttpContext context, ChatSecurity security, ChatEngine engine, IAiProvider provider, RefusedQuestionStore refused, ILogger<ChatEngine> logger, CancellationToken cancellationToken) =>
         {
             var session = security.ValidateSession(context.Request.Headers["X-Chat-Session"].ToString());
             if (session is null) return Failure(context, "session_required", "انتهت جلسة المحادثة. أعد المحاولة.", 401);
@@ -310,12 +356,23 @@ internal static class ChatEndpoints
             deadline.CancelAfter(TimeSpan.FromSeconds(90));
             try
             {
-                return Results.Ok(await engine.AskAsync(input, session, deadline.Token));
+                var answer = await engine.AskAsync(input, session, deadline.Token);
+                if (answer.Answer == ChatEngine.Absent)
+                {
+                    // Only the cleaned question text is kept: no session, IP or conversation id.
+                    var asked = input.Question;
+                    _ = Task.Run(async () =>
+                    {
+                        try { await refused.LogAsync(asked, CancellationToken.None); }
+                        catch (Exception) { /* insights are best effort and must never break the chat */ }
+                    });
+                }
+                return Results.Ok(answer);
             }
             catch (AiProviderException exception)
             {
                 logger.LogWarning("Educational chat request failed: {Code}", exception.Code);
-                var message = exception.Code == "sources_changed" ? "تغيرت المصادر أثناء الإجابة. أعد المحاولة." : "تعذر الحصول على إجابة موثقة الآن. أعد المحاولة بعد قليل.";
+                var message = exception.Code == "sources_changed" ? "تغيرت المصادر أثناء الإجابة. أعد المحاولة." : exception.Code == "chat_busy" ? "في ناس كتير بتسأل دلوقتي. استنى شوية وحاول تاني." : "تعذر الحصول على إجابة موثقة الآن. أعد المحاولة بعد قليل.";
                 return Failure(context, exception.Code, message, exception.Code == "sources_changed" ? 409 : exception.Code == "chat_busy" ? 429 : 503);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return Results.StatusCode(499); }
