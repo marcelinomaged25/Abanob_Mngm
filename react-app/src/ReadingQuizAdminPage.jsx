@@ -235,12 +235,12 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
     <section className="rq-admin">
       <header className="section-title-row">
         <div>
-          <p className="section-kicker">إدارة المحتوى</p>
+          <p className="section-kicker">إدارة الأنشطة</p>
           <h1>إدارة الأسئلة</h1>
           <p>الذكاء الاصطناعي يولّد مسودات أسئلة لكل إصحاح، وأنت تراجع وتعتمد قبل ما تظهر للأولاد.</p>
         </div>
         <button type="button" className="secondary-button" onClick={onBack}>
-          <ChevronRight size={17} /> العودة لإدارة المحتوى
+          <ChevronRight size={17} /> العودة لإدارة الأنشطة
         </button>
       </header>
 
