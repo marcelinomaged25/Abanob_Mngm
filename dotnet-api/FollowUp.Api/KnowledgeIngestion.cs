@@ -191,7 +191,7 @@ internal sealed class KnowledgeIngestionWorker : BackgroundService
                 await EmbedBatchAsync(lease, batch, profile, dimensions, ct);
                 break;
             }
-            catch (AiProviderException error) when (error.Code == "provider_rate_limit" && attempt < rateLimitAttempts)
+            catch (AiProviderException error) when ((error.Code is "provider_rate_limit" or "provider_unavailable" or "provider_timeout") && attempt < rateLimitAttempts)
             {
                 // Free embedding tiers throttle per minute; the heartbeat keeps the lease while we wait.
                 logger.LogInformation("Embedding rate limited for {SourceId}; retry {Attempt}/{Attempts} in {Seconds}s.", lease.SourceId, attempt, rateLimitAttempts, rateLimitDelay.TotalSeconds);

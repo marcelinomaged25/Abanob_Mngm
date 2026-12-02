@@ -293,6 +293,16 @@ var jinaRouter = new AiProviderRouter(new GeminiAiProvider(routerFactory, jinaRo
 Check(jinaRouter.EmbeddingProfile.StartsWith("jina:jina-embeddings-v3:512:", StringComparison.Ordinal) && jinaRouter.Dimensions == 512 && jinaRouter.IsConfigured, "router switches embeddings to Jina while Gemini stays for chat");
 Console.WriteLine("All grounding, ingestion and session unit checks passed.");
 
+var embedCalls = 0;
+var flaky = await ChatEngine.EmbedWithRetryAsync(() => ++embedCalls < 3 ? Task.FromException<float[][]>(new AiProviderException("provider_rate_limit")) : Task.FromResult(new[] { new[] { 1f } }), TimeSpan.Zero, CancellationToken.None);
+Check(flaky.Length == 1 && embedCalls == 3, "query embedding retries a brief rate limit and then succeeds");
+embedCalls = 0;
+try { await ChatEngine.EmbedWithRetryAsync(() => { embedCalls++; return Task.FromException<float[][]>(new AiProviderException("provider_unavailable")); }, TimeSpan.Zero, CancellationToken.None); Check(false, "persistent embedding outage still fails"); }
+catch (AiProviderException) { Check(embedCalls == 4, "persistent embedding outage fails after 4 attempts"); }
+embedCalls = 0;
+try { await ChatEngine.EmbedWithRetryAsync(() => { embedCalls++; return Task.FromException<float[][]>(new AiProviderException("provider_auth")); }, TimeSpan.Zero, CancellationToken.None); Check(false, "auth error fails"); }
+catch (AiProviderException) { Check(embedCalls == 1, "non-transient embedding errors are not retried"); }
+
 void Check(bool condition, string name)
 {
     if (!condition) throw new Exception(name);
