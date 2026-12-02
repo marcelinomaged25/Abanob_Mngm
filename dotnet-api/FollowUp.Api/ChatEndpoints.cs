@@ -64,8 +64,10 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                         embedding = (await provider.EmbedAsync([contextualQuestion], true, cancellationToken))[0];
                         cache.Set(embeddingKey, embedding, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12) });
                     }
+                    // The two lookups are independent, so run them together instead of one after the other.
+                    var keywordTask = KeywordHitsAsync(contextualQuestion, cancellationToken);
                     var hits = await vectors.SearchAsync(embedding, provider.EmbeddingProfile, 24, cancellationToken);
-                    var relevant = await AddKeywordHitsAsync(contextualQuestion, SelectHits(contextualQuestion, hits), cancellationToken);
+                    var relevant = AddKeywordHits(SelectHits(contextualQuestion, hits), await keywordTask);
                     if (relevant.Length == 0)
                         answer = new ChatAnswer(Absent, [], 0, conversationId);
                     else
@@ -141,15 +143,16 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
     }
 
     // Vector search can miss exact names (saints, hymns, Coptic terms), so add up to 3 full-text matches it did not return.
-    private async Task<KnowledgeHit[]> AddKeywordHitsAsync(string question, KnowledgeHit[] relevant, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<KnowledgeHit>> KeywordHitsAsync(string question, CancellationToken cancellationToken)
     {
-        try
-        {
-            var keyword = await vectors.KeywordSearchAsync(QueryTerms(question), provider.EmbeddingProfile, 5, cancellationToken);
-            var extra = keyword.Where(hit => relevant.All(existing => existing.Id != hit.Id)).Take(3);
-            return [.. relevant, .. extra];
-        }
-        catch (NpgsqlException) { return relevant; }
+        try { return await vectors.KeywordSearchAsync(QueryTerms(question), provider.EmbeddingProfile, 5, cancellationToken); }
+        catch (NpgsqlException) { return []; }
+    }
+
+    internal static KnowledgeHit[] AddKeywordHits(KnowledgeHit[] relevant, IReadOnlyList<KnowledgeHit> keyword)
+    {
+        var extra = keyword.Where(hit => relevant.All(existing => existing.Id != hit.Id)).Take(3);
+        return [.. relevant, .. extra];
     }
 
     internal static string[] QueryTerms(string question)
