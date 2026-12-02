@@ -189,6 +189,25 @@ internal sealed class GeminiAiProvider : IChatCompletion, IEmbeddingProvider
             .Select(part => part.GetProperty("text").GetString()));
     }
 
+    public async Task<string> GenerateJsonAsync(string instruction, string payload, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(chatModel, "generateContent", new
+        {
+            systemInstruction = new { parts = new[] { new { text = instruction } } },
+            contents = new[] { new { role = "user", parts = new[] { new { text = payload } } } },
+            generationConfig = new { temperature = 0.4, maxOutputTokens = 6000, responseMimeType = "application/json" }
+        }, cancellationToken, requireChat: true);
+        if (!response.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
+            throw new AiProviderException("invalid_provider_response");
+        var candidate = candidates[0];
+        if (!candidate.TryGetProperty("finishReason", out var finish) || finish.GetString() != "STOP")
+            throw new AiProviderException("invalid_provider_response");
+        var text = string.Concat(candidate.GetProperty("content").GetProperty("parts").EnumerateArray()
+            .Where(part => part.TryGetProperty("text", out _) && !(part.TryGetProperty("thought", out var thought) && thought.GetBoolean()))
+            .Select(part => part.GetProperty("text").GetString()));
+        return ChatPrompts.ExtractJson(text);
+    }
+
     public async Task<bool> CheckAsync(CancellationToken cancellationToken)
     {
         if (!IsConfigured) return false;

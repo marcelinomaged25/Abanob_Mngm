@@ -89,6 +89,7 @@ await ChatSecurity.InitializeAsync(dataSource);
 await ChatStore.InitializeAsync(dataSource);
 await RefusedQuestionStore.InitializeAsync(dataSource);
 ChatEndpoints.Map(app);
+ReadingQuizEndpoints.MapPublic(app);
 app.MapGet("/health", async (NpgsqlDataSource db, CancellationToken cancellationToken) =>
 {
     await using var connection = await db.OpenConnectionAsync(cancellationToken);
@@ -269,6 +270,10 @@ app.MapGet("/api/public/league", async (string? month, NpgsqlDataSource db) =>
                    count(*) filter(where attendance_type='choir' and attendance_date >= $1 and attendance_date < $2) as month_choir,
                    count(*) filter(where attendance_type='mass' and attendance_date >= $1 and attendance_date < $2) as month_mass
             from attendance_records group by person_id
+        ), quiz as (
+            select person_id, sum(points) as points,
+                   sum(points) filter(where (completed_at at time zone 'Africa/Cairo')::date >= $1 and (completed_at at time zone 'Africa/Cairo')::date < $2) as month_points
+            from reading_quiz_attempts group by person_id
         ), evaluations as (
             select e.person_id, sum(e.points) as points,
                    sum(e.points) filter(where e.attendance_date >= $1 and e.attendance_date < $2) as month_points
@@ -277,13 +282,13 @@ app.MapGet("/api/public/league", async (string? month, NpgsqlDataSource db) =>
             group by e.person_id
         )
         select p.record_key,p.name,p.photo_url,
-               coalesce(a.choir_count,0)+coalesce(a.mass_count,0)+coalesce(e.points,0) as points,
+               coalesce(a.choir_count,0)+coalesce(a.mass_count,0)+coalesce(e.points,0)+coalesce(q.points,0) as points,
                coalesce(a.choir_count,0)+coalesce(a.mass_count,0) as attendance,
                coalesce(e.points,0) as evaluations,
-               coalesce(a.month_choir,0)+coalesce(a.month_mass,0)+coalesce(e.month_points,0) as month_points,
+               coalesce(a.month_choir,0)+coalesce(a.month_mass,0)+coalesce(e.month_points,0)+coalesce(q.month_points,0) as month_points,
                coalesce(a.month_choir,0)+coalesce(a.month_mass,0) as month_attendance,
                coalesce(e.month_points,0) as month_evaluations
-        from people p left join attendance a on a.person_id=p.id left join evaluations e on e.person_id=p.id
+        from people p left join attendance a on a.person_id=p.id left join evaluations e on e.person_id=p.id left join quiz q on q.person_id=p.id
         where p.is_active=true and p.role='boy'", connection);
     command.Parameters.AddWithValue(selectedMonth);
     command.Parameters.AddWithValue(monthEnd);
@@ -322,6 +327,7 @@ api.AddEndpointFilter(async (context, next) =>
 api.MapGet("/session", () => Results.Ok(new { role = "user" }));
 KnowledgeEndpoints.Map(api);
 ChatInsightsEndpoints.Map(api);
+ReadingQuizEndpoints.Map(api);
 api.MapGet("/notifications", async (NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
