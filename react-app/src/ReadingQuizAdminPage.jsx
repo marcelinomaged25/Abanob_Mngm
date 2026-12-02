@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   Check,
@@ -125,13 +125,18 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState(null);
   const [genCount, setGenCount] = useState(5);
+  // The plan form initializes from the server once; later reloads must not wipe edits in progress.
+  const planInit = useRef(false);
 
   const loadOverview = useCallback(async () => {
     const body = await request("/api/reading-quiz/overview");
     setOverview(body);
-    setStartDate((current) => current || body.startDate || "");
-    setStartBook((current) => (body.startBook && current === 1 ? body.startBook : current));
-    setStartChapter((current) => (body.startChapter && current === 1 ? body.startChapter : current));
+    if (!planInit.current) {
+      planInit.current = true;
+      setStartDate(body.startDate || "");
+      if (body.startBook) setStartBook(body.startBook);
+      if (body.startChapter) setStartChapter(body.startChapter);
+    }
   }, [request]);
 
   const loadQuestions = useCallback(async () => {
@@ -184,6 +189,30 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
       () => request(`/api/reading-quiz/plan/${overview?.paused ? "resume" : "pause"}`, { method: "POST" }),
       overview?.paused ? "الأسئلة رجعت شغالة" : "الأسئلة واقفة مؤقتاً",
     );
+  const cancelCompetition = () => {
+    const attempts = Number(overview?.attempts || 0);
+    const points = Number(overview?.attemptPoints || 0);
+    const lines = [
+      "إلغاء المسابقة الحالية والبدء من جديد؟",
+      "",
+      "اللي هيحصل بالظبط:",
+      "• خطة القراءة الحالية (البداية والتاريخ) هتتلغي.",
+      attempts > 0
+        ? `• ${num(attempts)} محاولة أسئلة هتتمسح، و${num(points)} نقطة هتتشال من دوري أبانوب.`
+        : "• مفيش محاولات لسه، فمفيش نقط هتتشال من الدوري.",
+      "• بوابة عد الآيات هتتراجع من الأول لكل ولد.",
+      "• الأسئلة المعتمدة والمسودات بتفضل موجودة زي ما هي.",
+      "",
+      "بعد الإلغاء الأولاد هيشوفوا «المسابقة هتبدأ قريب» لحد ما تحفظ بداية جديدة.",
+      "متأكد إنك عايز تكمل؟",
+    ];
+    if (!window.confirm(lines.join("\n"))) return;
+    run(
+      "cancel",
+      () => request("/api/reading-quiz/plan/cancel", { method: "POST" }),
+      "اتلغت المسابقة. حدد بداية جديدة وقت ما تكون جاهز.",
+    );
+  };
   const generate = () =>
     run(
       "generate",
@@ -328,6 +357,15 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
               <Pause size={17} />
             )}
             {overview?.paused ? "استئناف" : "إيقاف مؤقت"}
+          </button>
+          <button
+            type="button"
+            className="reading-ghost rq-cancel"
+            disabled={!overview?.startDate || busy === "cancel"}
+            onClick={cancelCompetition}
+          >
+            {busy === "cancel" ? <LoaderCircle size={17} className="spin" /> : <Trash2 size={17} />}
+            إلغاء المسابقة
           </button>
         </div>
       </div>
