@@ -574,17 +574,19 @@ api.MapGet("/export/full-reports", async (NpgsqlDataSource db) =>
             union all select 'الزيارات',count(*)::text from visit_records v join people p on p.id=v.person_id where p.is_active=true and p.role='boy'
             union all select 'الاتصالات',count(*)::text from call_records c join people p on p.id=c.person_id where p.is_active=true and p.role='boy'");
         await AddCsv("02-الأولاد.csv", "رقم السجل,الاسم,المجموعة,الهاتف 1,الهاتف 2,العنوان,حضور الخورس,حضور القداس,الزيارات,الاتصالات", @"
+            with att as (select person_id,count(distinct attendance_date) filter(where attendance_type='choir') choir,count(distinct attendance_date) filter(where attendance_type='mass') mass from attendance_records group by person_id),
+                 vis as (select person_id,count(distinct visit_date) n from visit_records group by person_id),
+                 cl as (select person_id,count(*) n from call_records group by person_id)
             select p.record_key,p.name,coalesce(p.group_number,''),p.phone1,p.phone2,p.address,
-                   count(distinct a.attendance_date) filter(where a.attendance_type='choir'),count(distinct a.attendance_date) filter(where a.attendance_type='mass'),
-                   count(distinct v.visit_date),count(distinct (c.person_id,c.week_start))
-            from people p left join attendance_records a on a.person_id=p.id left join visit_records v on v.person_id=p.id left join call_records c on c.person_id=p.id
-            where p.is_active=true and p.role='boy' group by p.id order by p.record_key");
+                   coalesce(att.choir,0),coalesce(att.mass,0),coalesce(vis.n,0),coalesce(cl.n,0)
+            from people p left join att on att.person_id=p.id left join vis on vis.person_id=p.id left join cl on cl.person_id=p.id
+            where p.is_active=true and p.role='boy' order by p.record_key");
         await AddCsv("03-الخدام.csv", "الاسم,الهاتف 1,الهاتف 2,حضور الخورس,حضور القداس,الأولاد الذين تم الاتصال بهم", @"
-            select p.name,p.phone1,p.phone2,
-                   count(distinct a.attendance_date) filter(where a.attendance_type='choir'),count(distinct a.attendance_date) filter(where a.attendance_type='mass'),
-                   count(distinct c.person_id)
-            from people p left join attendance_records a on a.person_id=p.id left join call_records c on regexp_replace(translate(c.servant,'إأآ','ااا'),'\\s+','','g')=regexp_replace(translate(p.name,'إأآ','ااا'),'\\s+','','g')
-            where p.is_active=true and p.role='servant' group by p.id order by p.name");
+            with att as (select person_id,count(distinct attendance_date) filter(where attendance_type='choir') choir,count(distinct attendance_date) filter(where attendance_type='mass') mass from attendance_records group by person_id),
+                 sc as (select regexp_replace(translate(servant,'إأآ','ااا'),'\s+','','g') k,count(distinct person_id) boys from call_records group by 1)
+            select p.name,p.phone1,p.phone2,coalesce(att.choir,0),coalesce(att.mass,0),coalesce(sc.boys,0)
+            from people p left join att on att.person_id=p.id left join sc on sc.k=regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g')
+            where p.is_active=true and p.role='servant' order by p.name");
         await AddCsv("04-الحضور.csv", "التاريخ,النوع,رقم السجل,الاسم,المجموعة", @"
             select a.attendance_date::text,case when a.attendance_type='choir' then 'خورس' else 'قداس' end,p.record_key,p.name,coalesce(p.group_number,'')
             from attendance_records a join people p on p.id=a.person_id where p.is_active=true order by a.attendance_date desc,p.record_key");
@@ -629,14 +631,19 @@ api.MapGet("/export/full-reports.xlsx", async (NpgsqlDataSource db) =>
         union all select 'الزيارات',count(*)::text from visit_records v join people p on p.id=v.person_id where p.is_active=true and p.role='boy'
         union all select 'الاتصالات',count(*)::text from call_records c join people p on p.id=c.person_id where p.is_active=true and p.role='boy'");
     await AddSection("الأولاد", new[] { "رقم السجل", "الاسم", "الهاتف 1", "الهاتف 2", "العنوان", "حضور الخورس", "حضور القداس", "الزيارات", "الاتصالات" }, @"
+        with att as (select person_id,count(distinct attendance_date) filter(where attendance_type='choir') choir,count(distinct attendance_date) filter(where attendance_type='mass') mass from attendance_records group by person_id),
+        vis as (select person_id,count(distinct visit_date) n from visit_records group by person_id),
+        cl as (select person_id,count(*) n from call_records group by person_id)
         select p.record_key,p.name,p.phone1,p.phone2,p.address,
-               count(distinct a.attendance_date) filter(where a.attendance_type='choir'),count(distinct a.attendance_date) filter(where a.attendance_type='mass'),count(distinct v.visit_date),count(distinct (c.person_id,c.week_start))
-        from people p left join attendance_records a on a.person_id=p.id left join visit_records v on v.person_id=p.id left join call_records c on c.person_id=p.id
-        where p.is_active=true and p.role='boy' group by p.id order by p.record_key");
+               coalesce(att.choir,0),coalesce(att.mass,0),coalesce(vis.n,0),coalesce(cl.n,0)
+        from people p left join att on att.person_id=p.id left join vis on vis.person_id=p.id left join cl on cl.person_id=p.id
+        where p.is_active=true and p.role='boy' order by p.record_key");
     await AddSection("تحليلات الخدام", new[] { "اسم الخادم", "الهاتف الأول", "الهاتف الثاني", "حضور الخورس", "حضور القداس", "عدد الاتصالات", "الأولاد الذين تم الاتصال بهم" }, @"
-        select p.name,p.phone1,p.phone2,count(distinct a.attendance_date) filter(where a.attendance_type='choir'),count(distinct a.attendance_date) filter(where a.attendance_type='mass'),count(c.person_id),count(distinct c.person_id)
-        from people p left join attendance_records a on a.person_id=p.id left join call_records c on regexp_replace(translate(c.servant,'إأآ','ااا'),'\\s+','','g')=regexp_replace(translate(p.name,'إأآ','ااا'),'\\s+','','g')
-        where p.is_active=true and p.role='servant' group by p.id order by p.name");
+        with att as (select person_id,count(distinct attendance_date) filter(where attendance_type='choir') choir,count(distinct attendance_date) filter(where attendance_type='mass') mass from attendance_records group by person_id),
+             sc as (select regexp_replace(translate(servant,'إأآ','ااا'),'\s+','','g') k,count(*) calls,count(distinct person_id) boys from call_records group by 1)
+        select p.name,p.phone1,p.phone2,coalesce(att.choir,0),coalesce(att.mass,0),coalesce(sc.calls,0),coalesce(sc.boys,0)
+        from people p left join att on att.person_id=p.id left join sc on sc.k=regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g')
+        where p.is_active=true and p.role='servant' order by p.name");
     await AddSection("الحضور", new[] { "التاريخ", "النوع", "رقم السجل", "الاسم" }, @"
         select a.attendance_date::text,case when a.attendance_type='choir' then 'خورس' else 'قداس' end,p.record_key,p.name
         from attendance_records a join people p on p.id=a.person_id where p.is_active=true order by a.attendance_date desc,p.record_key");
@@ -817,7 +824,14 @@ api.MapGet("/dashboard", async (string? date, string? month, NpgsqlDataSource db
     await dailyReader.ReadAsync();
     var dailySummary = new { total = dailyReader.GetInt64(0), choirPresent = dailyReader.GetInt64(1), massPresent = dailyReader.GetInt64(2) };
     await dailyReader.CloseAsync();
-    await using var peopleCommand = new NpgsqlCommand("select p.id,p.record_key,p.name,p.group_number,p.role,p.phone1,p.phone2,p.photo_url,count(distinct a.attendance_date) filter(where a.attendance_type='choir'),count(distinct a.attendance_date) filter(where a.attendance_type='mass'),count(distinct v.visit_date) filter(where p.role<>'servant'),count(distinct (c.person_id,c.week_start)) filter(where c.person_id is not null),max(v.visit_date)::text,(max(a.attendance_date) filter(where a.attendance_type='choir'))::text,(max(a.attendance_date) filter(where a.attendance_type='mass'))::text from people p left join attendance_records a on a.person_id=p.id left join visit_records v on v.person_id=p.id left join call_records c on (p.role='servant' and regexp_replace(translate(c.servant,'إأآ','ااا'),'\\s+','','g') = regexp_replace(translate(p.name,'إأآ','ااا'),'\\s+','','g')) or (p.role<>'servant' and c.person_id=p.id) where p.is_active=true group by p.id order by count(distinct a.attendance_date) filter(where a.attendance_type='choir') + count(distinct a.attendance_date) filter(where a.attendance_type='mass'), count(distinct (c.person_id,c.week_start)) filter(where c.person_id is not null), p.name", connection);
+    await using var peopleCommand = new NpgsqlCommand(@"
+        with att as (select person_id,count(distinct attendance_date) filter(where attendance_type='choir') choir,count(distinct attendance_date) filter(where attendance_type='mass') mass,max(attendance_date) filter(where attendance_type='choir') last_choir,max(attendance_date) filter(where attendance_type='mass') last_mass from attendance_records group by person_id),
+        vis as (select person_id,count(distinct visit_date) n,max(visit_date) last_visit from visit_records group by person_id),
+        cp as (select person_id,count(*) n from call_records group by person_id),
+        cs as (select regexp_replace(translate(servant,'إأآ','ااا'),'\s+','','g') k,count(*) n from call_records group by 1)
+        select p.id,p.record_key,p.name,p.group_number,p.role,p.phone1,p.phone2,p.photo_url,coalesce(att.choir,0),coalesce(att.mass,0),case when p.role<>'servant' then coalesce(vis.n,0) else 0 end,case when p.role='servant' then coalesce(cs.n,0) else coalesce(cp.n,0) end,vis.last_visit::text,att.last_choir::text,att.last_mass::text
+        from people p left join att on att.person_id=p.id left join vis on vis.person_id=p.id left join cp on p.role<>'servant' and cp.person_id=p.id left join cs on p.role='servant' and cs.k=regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g')
+        where p.is_active=true order by coalesce(att.choir,0)+coalesce(att.mass,0),case when p.role='servant' then coalesce(cs.n,0) else coalesce(cp.n,0) end,p.name", connection);
     await using var peopleReader = await peopleCommand.ExecuteReaderAsync();
     var people = new List<object>();
     while (await peopleReader.ReadAsync()) people.Add(new { id = peopleReader.GetInt64(0), recordKey = peopleReader.GetInt32(1), name = peopleReader.GetString(2), group = peopleReader.IsDBNull(3) ? "" : peopleReader.GetString(3), role = peopleReader.GetString(4), phone1 = peopleReader.GetString(5), phone2 = peopleReader.GetString(6), photoUrl = peopleReader.IsDBNull(7) ? "" : peopleReader.GetString(7), choirCount = peopleReader.GetInt64(8), massCount = peopleReader.GetInt64(9), visitCount = peopleReader.GetInt64(10), callCount = peopleReader.GetInt64(11), lastVisit = peopleReader.IsDBNull(12) ? "" : peopleReader.GetString(12), lastChoir = peopleReader.IsDBNull(13) ? "" : peopleReader.GetString(13), lastMass = peopleReader.IsDBNull(14) ? "" : peopleReader.GetString(14) });
@@ -857,15 +871,22 @@ api.MapGet("/servant-stats", async (int? year, NpgsqlDataSource db) =>
         await startCommand.ExecuteNonQueryAsync();
     }
     var stats = new List<object>();
-    await using (var command = new NpgsqlCommand(@"select p.id,p.name,
-        (select count(distinct a.attendance_date) from attendance_records a where a.person_id=p.id and a.attendance_type='choir'),
-        (select count(distinct a.attendance_date) from attendance_records a where a.person_id=p.id and a.attendance_type='mass'),
-        (select count(*) from call_records c where regexp_replace(translate(c.servant,'إأآ','ااا'),'\s+','','g') = regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g') or exists (select 1 from people called_person where called_person.id=c.person_id and called_person.group_number in (select ca.group_number from call_assignments ca where ca.week_start=c.week_start and regexp_replace(translate(ca.servant,'إأآ','ااا'),'\s+','','g') = regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g')))),
-        (select count(distinct c.week_start) from call_records c where regexp_replace(translate(c.servant,'إأآ','ااا'),'\s+','','g') = regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g') or exists (select 1 from people called_person where called_person.id=c.person_id and called_person.group_number in (select ca.group_number from call_assignments ca where ca.week_start=c.week_start and regexp_replace(translate(ca.servant,'إأآ','ااا'),'\s+','','g') = regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g'))))
-        from people p
-        where p.is_active=true and p.role='servant'
-        order by (select count(*) from call_records c where c.week_start >= $1 and (regexp_replace(translate(c.servant,'إأآ','ااا'),'\s+','','g') = regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g') or exists (select 1 from people called_person join call_assignments ca on ca.week_start=c.week_start and ca.group_number=called_person.group_number where called_person.id=c.person_id and regexp_replace(translate(ca.servant,'إأآ','ااا'),'\s+','','g') = regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g')))) desc,p.name", connection))
+    await using (var command = new NpgsqlCommand(@"
+        with sv as (select id,name,regexp_replace(translate(name,'إأآ','ااا'),'\s+','','g') k from people where is_active=true and role='servant'),
+        att as (select person_id,count(distinct attendance_date) filter(where attendance_type='choir') choir,count(distinct attendance_date) filter(where attendance_type='mass') mass from attendance_records group by person_id),
+        callkey as (select regexp_replace(translate(servant,'إأآ','ااا'),'\s+','','g') k,person_id,week_start from call_records),
+        assigned as (select regexp_replace(translate(servant,'إأآ','ااا'),'\s+','','g') k,group_number,week_start from call_assignments),
+        rel as (
+            select sv.id servant_id,c.person_id,c.week_start from sv join callkey c on c.k=sv.k
+            union
+            select sv.id,c.person_id,c.week_start from sv join assigned ca on ca.k=sv.k join people cp on cp.group_number=ca.group_number join call_records c on c.person_id=cp.id and c.week_start=ca.week_start
+        ),
+        agg as (select servant_id,count(*) calls,count(distinct week_start) call_weeks,count(*) filter(where week_start >= $1) recent from rel group by servant_id)
+        select sv.id,sv.name,coalesce(att.choir,0),coalesce(att.mass,0),coalesce(agg.calls,0),coalesce(agg.call_weeks,0)
+        from sv left join att on att.person_id=sv.id left join agg on agg.servant_id=sv.id
+        order by coalesce(agg.recent,0) desc,sv.name", connection))
     {
+        command.Parameters.AddWithValue(activityStart);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync()) stats.Add(new { id = reader.GetInt64(0), name = reader.GetString(1), choir = reader.GetInt64(2), mass = reader.GetInt64(3), calls = reader.GetInt64(4), callWeeks = reader.GetInt64(5) });
     }
