@@ -281,6 +281,60 @@
   color: #fff;
 }
 
+.reading-verse {
+  display: grid;
+  gap: 14px;
+}
+.reading-verse h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--navy-700, #103259);
+}
+.reading-verse-lead {
+  margin: 0;
+  color: var(--ink-soft, #2b3b54);
+  line-height: 1.8;
+}
+.reading-verse-form {
+  display: flex;
+  gap: 10px;
+}
+.reading-verse-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line-strong, rgba(18, 33, 56, 0.16));
+  border-radius: 13px;
+  background: #fff;
+  color: var(--ink, #122138);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+.reading-verse-form input:focus-visible {
+  outline: 2px solid var(--gold, #d3a63a);
+  outline-offset: 1px;
+  border-color: var(--gold, #d3a63a);
+}
+.rq-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft, #2b3b54);
+  font-size: 14px;
+}
+.rq-count select {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong, rgba(18, 33, 56, 0.14));
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink, #122138);
+  font: inherit;
+}
+
 /* Buttons */
 .reading-primary,
 .reading-ghost {
@@ -676,6 +730,7 @@
   color: var(--gold-deep, #a4791f);
 }
 .rq-plan input[type="date"],
+.rq-plan select,
 .rq-picker select,
 .rq-form input,
 .rq-form select,
@@ -690,6 +745,36 @@
 }
 .rq-plan input[type="date"] {
   width: 170px;
+}
+.rq-plan-body {
+  flex: 1;
+  min-width: 260px;
+}
+.rq-plan-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.rq-plan-controls label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted, #6a768c);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.rq-plan-controls select {
+  min-width: 120px;
+}
+.rq-plan-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.rq-plan-actions .reading-ghost.resume {
+  color: var(--gold-deep, #a4791f);
+  border-color: var(--gold, #d3a63a);
 }
 .rq-layout {
   display: grid;
@@ -1008,10 +1093,26 @@
   background: rgba(255, 255, 255, 0.07);
   color: #dbe5f3;
 }
+.dark-mode .reading-verse h2 {
+  color: #e8eef7;
+}
+.dark-mode .reading-verse-lead {
+  color: #c4d2e6;
+}
+.dark-mode .reading-verse-form input,
+.dark-mode .rq-count select {
+  background: rgba(255, 255, 255, 0.07);
+  color: #e8eef7;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.dark-mode .rq-count {
+  color: #c4d2e6;
+}
 .dark-mode .rq-form input,
 .dark-mode .rq-form select,
 .dark-mode .rq-form textarea,
 .dark-mode .rq-plan input[type="date"],
+.dark-mode .rq-plan select,
 .dark-mode .rq-picker select {
   background: rgba(255, 255, 255, 0.07);
   color: #e8eef7;
