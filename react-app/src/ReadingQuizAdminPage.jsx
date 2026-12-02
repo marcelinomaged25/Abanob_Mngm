@@ -1,0 +1,436 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Sparkles,
+  Star,
+  Trash2,
+  X,
+  XCircle,
+} from "lucide-react";
+import "./reading.css";
+
+const LETTERS = ["أ", "ب", "ج", "د"];
+const STATUS_LABEL = { draft: "مسودة", approved: "معتمد", rejected: "مرفوض" };
+const num = (value) => String(Number(value || 0));
+const blankQuestion = () => ({
+  question: "",
+  options: ["", "", "", ""],
+  correctIndex: 0,
+  points: 1,
+  verseRef: "",
+});
+
+function QuestionForm({ initial, onSave, onCancel, saving }) {
+  const [draft, setDraft] = useState(initial);
+  const setOption = (index, value) =>
+    setDraft((current) => ({
+      ...current,
+      options: current.options.map((option, i) => (i === index ? value : option)),
+    }));
+  return (
+    <form
+      className="rq-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(draft);
+      }}
+    >
+      <label>
+        السؤال
+        <textarea
+          value={draft.question}
+          rows={2}
+          maxLength={400}
+          required
+          onChange={(event) => setDraft({ ...draft, question: event.target.value })}
+        />
+      </label>
+      <div className="rq-form-options">
+        {draft.options.map((option, index) => (
+          <label key={index} className={draft.correctIndex === index ? "correct" : ""}>
+            <span className="rq-letter">{LETTERS[index]}</span>
+            <input
+              value={option}
+              maxLength={200}
+              required
+              onChange={(event) => setOption(index, event.target.value)}
+              aria-label={`الاختيار ${LETTERS[index]}`}
+            />
+            <input
+              type="radio"
+              name="correct"
+              checked={draft.correctIndex === index}
+              onChange={() => setDraft({ ...draft, correctIndex: index })}
+              aria-label={`الإجابة الصحيحة ${LETTERS[index]}`}
+              title="الإجابة الصحيحة"
+            />
+          </label>
+        ))}
+      </div>
+      <div className="rq-form-row">
+        <label>
+          درجة السؤال
+          <select
+            value={draft.points}
+            onChange={(event) => setDraft({ ...draft, points: Number(event.target.value) })}
+          >
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => (
+              <option key={value} value={value}>
+                {num(value)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          الآية (اختياري)
+          <input
+            value={draft.verseRef}
+            maxLength={40}
+            placeholder="مثال: ١٣-١٧"
+            onChange={(event) => setDraft({ ...draft, verseRef: event.target.value })}
+          />
+        </label>
+      </div>
+      <p className="rq-note">علّم دايرة الإجابة الصحيحة. بعد الحفظ السؤال بيرجع مسودة لحد ما تعتمده.</p>
+      <div className="rq-form-actions">
+        <button type="submit" className="reading-primary" disabled={saving}>
+          {saving ? <LoaderCircle size={17} className="spin" /> : <Check size={17} />} حفظ
+        </button>
+        <button type="button" className="reading-ghost" onClick={onCancel}>
+          إلغاء
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default function ReadingQuizAdminPage({ request, onBack }) {
+  const [overview, setOverview] = useState(null);
+  const [book, setBook] = useState(1);
+  const [chapter, setChapter] = useState(1);
+  const [questions, setQuestions] = useState([]);
+  const [startDate, setStartDate] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState(null);
+
+  const loadOverview = useCallback(async () => {
+    const body = await request("/api/reading-quiz/overview");
+    setOverview(body);
+    setStartDate((current) => current || body.startDate || "");
+  }, [request]);
+
+  const loadQuestions = useCallback(async () => {
+    setQuestions(await request(`/api/reading-quiz/questions?book=${book}&chapter=${chapter}`));
+  }, [request, book, chapter]);
+
+  useEffect(() => {
+    loadOverview().catch((loadError) => setError(loadError.message));
+  }, [loadOverview]);
+  useEffect(() => {
+    setEditing(null);
+    loadQuestions().catch((loadError) => setError(loadError.message));
+  }, [loadQuestions]);
+
+  const countsFor = useMemo(() => {
+    const map = new Map();
+    (overview?.counts || []).forEach((item) => map.set(`${item.book}-${item.chapter}`, item));
+    return map;
+  }, [overview]);
+  const bookInfo = overview?.books.find((item) => item.no === book);
+
+  async function run(label, action, success) {
+    setBusy(label);
+    setError("");
+    setNotice("");
+    try {
+      await action();
+      if (success) setNotice(success);
+      await Promise.all([loadOverview(), loadQuestions()]);
+    } catch (actionError) {
+      setError(actionError.message || "حصلت مشكلة");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const savePlan = () =>
+    run(
+      "plan",
+      () => request("/api/reading-quiz/plan", { method: "PUT", body: JSON.stringify({ startDate }) }),
+      "تم حفظ تاريخ بداية القراءة",
+    );
+  const generate = () =>
+    run(
+      "generate",
+      () =>
+        request("/api/reading-quiz/generate", { method: "POST", body: JSON.stringify({ book, chapter }) }),
+      "تم توليد المسودات. راجعها واعتمد المناسب.",
+    );
+  const setStatus = (id, status) =>
+    run(`s${id}`, () =>
+      request(`/api/reading-quiz/questions/${id}/status`, {
+        method: "POST",
+        body: JSON.stringify({ status }),
+      }),
+    );
+  const approveAll = () =>
+    run(
+      "all",
+      () =>
+        request("/api/reading-quiz/approve-chapter", {
+          method: "POST",
+          body: JSON.stringify({ book, chapter }),
+        }),
+      "تم اعتماد كل المسودات",
+    );
+  const remove = (item) => {
+    if (!window.confirm("حذف السؤال ده؟")) return;
+    run(`d${item.id}`, () => request(`/api/reading-quiz/questions/${item.id}`, { method: "DELETE" }));
+  };
+  const saveQuestion = (draft) =>
+    run(
+      "save",
+      async () => {
+        const body = JSON.stringify({ ...draft, book, chapter });
+        if (editing === "new") await request("/api/reading-quiz/questions", { method: "POST", body });
+        else await request(`/api/reading-quiz/questions/${editing}`, { method: "PUT", body });
+        setEditing(null);
+      },
+      "تم حفظ السؤال كمسودة",
+    );
+
+  const drafts = questions.filter((item) => item.status === "draft").length;
+  const approved = questions.filter((item) => item.status === "approved");
+  const approvedPoints = approved.reduce((sum, item) => sum + item.points, 0);
+
+  return (
+    <section className="rq-admin">
+      <header className="section-title-row">
+        <div>
+          <p className="section-kicker">إدارة المحتوى</p>
+          <h1>إدارة الأسئلة</h1>
+          <p>الذكاء الاصطناعي يولّد مسودات أسئلة لكل إصحاح، وأنت تراجع وتعتمد قبل ما تظهر للأولاد.</p>
+        </div>
+        <button type="button" className="secondary-button" onClick={onBack}>
+          <ChevronRight size={17} /> العودة لإدارة المحتوى
+        </button>
+      </header>
+
+      {error && <p className="rq-alert error">{error}</p>}
+      {notice && <p className="rq-alert ok">{notice}</p>}
+
+      <div className="rq-plan">
+        <span className="rq-plan-icon">
+          <CalendarDays size={22} />
+        </span>
+        <div>
+          <strong>بداية القراءة اليومية</strong>
+          <p>
+            إصحاح متى ١ يظهر في التاريخ ده، وبعده إصحاح جديد كل يوم.
+            {!overview?.startDate && " لحد ما تحدد تاريخ، الأولاد مش هيشوفوا حاجة."}
+          </p>
+        </div>
+        <input
+          type="date"
+          value={startDate}
+          onChange={(event) => setStartDate(event.target.value)}
+          aria-label="تاريخ بداية القراءة"
+        />
+        <button
+          type="button"
+          className="reading-primary"
+          disabled={!startDate || busy === "plan"}
+          onClick={savePlan}
+        >
+          {busy === "plan" ? <LoaderCircle size={17} className="spin" /> : <Check size={17} />} حفظ
+        </button>
+      </div>
+
+      <div className="rq-layout">
+        <aside className="rq-picker">
+          <label>
+            السفر
+            <select
+              value={book}
+              onChange={(event) => {
+                setBook(Number(event.target.value));
+                setChapter(1);
+              }}
+            >
+              {(overview?.books || []).map((item) => (
+                <option key={item.no} value={item.no}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="rq-legend">
+            <i className="approved" /> معتمد <i className="draft" /> مسودة <i /> مفيش
+          </p>
+          <div className="rq-chapters">
+            {Array.from({ length: bookInfo?.chapters || 0 }, (_, i) => i + 1).map((value) => {
+              const info = countsFor.get(`${book}-${value}`);
+              const tone = info?.approved ? "approved" : info?.draft ? "draft" : "";
+              return (
+                <button
+                  type="button"
+                  key={value}
+                  className={`${tone} ${chapter === value ? "active" : ""}`}
+                  onClick={() => setChapter(value)}
+                  aria-label={`إصحاح ${value}`}
+                >
+                  {num(value)}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        <div className="rq-panel">
+          <div className="rq-panel-head">
+            <div>
+              <h2>
+                {bookInfo?.name} - الإصحاح {num(chapter)}
+              </h2>
+              <p>
+                {num(approved.length)} معتمد ({num(approvedPoints)} نقطة) · {num(drafts)} مسودة
+              </p>
+            </div>
+            <div className="rq-panel-actions">
+              <button
+                type="button"
+                className="reading-primary"
+                disabled={busy === "generate"}
+                onClick={generate}
+              >
+                {busy === "generate" ? <LoaderCircle size={17} className="spin" /> : <Sparkles size={17} />}
+                {questions.length ? "ولّد مسودات جديدة" : "ولّد أسئلة بالذكاء الاصطناعي"}
+              </button>
+              {drafts > 0 && (
+                <button
+                  type="button"
+                  className="reading-ghost"
+                  disabled={busy === "all"}
+                  onClick={approveAll}
+                >
+                  <CheckCircle2 size={17} /> اعتماد كل المسودات
+                </button>
+              )}
+              <button type="button" className="reading-ghost" onClick={() => setEditing("new")}>
+                <Plus size={17} /> سؤال يدوي
+              </button>
+            </div>
+          </div>
+          {busy === "generate" && <p className="rq-note">جاري التوليد، ممكن ياخد دقيقة…</p>}
+          {drafts > 0 && (
+            <p className="rq-note">التوليد الجديد بيستبدل المسودات بس. المعتمد والمرفوض بيفضلوا زي ما هم.</p>
+          )}
+
+          {editing === "new" && (
+            <QuestionForm
+              initial={blankQuestion()}
+              saving={busy === "save"}
+              onSave={saveQuestion}
+              onCancel={() => setEditing(null)}
+            />
+          )}
+
+          {!questions.length && editing !== "new" && (
+            <div className="rq-empty">
+              <Sparkles size={28} />
+              <strong>مفيش أسئلة للإصحاح ده لسه</strong>
+              <span>دوس «ولّد أسئلة» عشان تحصل على مسودة من 5 أسئلة تراجعها.</span>
+            </div>
+          )}
+
+          <ol className="rq-list">
+            {questions.map((item, index) =>
+              editing === item.id ? (
+                <li key={item.id}>
+                  <QuestionForm
+                    initial={{
+                      question: item.question,
+                      options: item.options,
+                      correctIndex: item.correctIndex,
+                      points: item.points,
+                      verseRef: item.verseRef,
+                    }}
+                    saving={busy === "save"}
+                    onSave={saveQuestion}
+                    onCancel={() => setEditing(null)}
+                  />
+                </li>
+              ) : (
+                <li key={item.id} className={`rq-item ${item.status}`}>
+                  <div className="rq-item-head">
+                    <span className={`rq-status ${item.status}`}>{STATUS_LABEL[item.status]}</span>
+                    <span className="rq-pts">
+                      <Star size={14} /> {num(item.points)}
+                    </span>
+                    {item.verseRef && <span className="rq-verse">آية {item.verseRef}</span>}
+                  </div>
+                  <h3>
+                    {num(index + 1)}. {item.question}
+                  </h3>
+                  <ul className="rq-options">
+                    {item.options.map((option, optionIndex) => (
+                      <li key={optionIndex} className={optionIndex === item.correctIndex ? "correct" : ""}>
+                        <b>{LETTERS[optionIndex]}</b> {option}
+                        {optionIndex === item.correctIndex && <CheckCircle2 size={16} />}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="rq-item-actions">
+                    {item.status !== "approved" && (
+                      <button
+                        type="button"
+                        className="rq-approve"
+                        disabled={busy === `s${item.id}`}
+                        onClick={() => setStatus(item.id, "approved")}
+                      >
+                        <Check size={16} /> اعتماد
+                      </button>
+                    )}
+                    {item.status !== "rejected" && (
+                      <button
+                        type="button"
+                        className="rq-reject"
+                        disabled={busy === `s${item.id}`}
+                        onClick={() => setStatus(item.id, "rejected")}
+                      >
+                        <X size={16} /> رفض
+                      </button>
+                    )}
+                    {item.status === "rejected" && (
+                      <button
+                        type="button"
+                        className="reading-ghost"
+                        onClick={() => setStatus(item.id, "draft")}
+                      >
+                        <XCircle size={16} /> رجّعه مسودة
+                      </button>
+                    )}
+                    <button type="button" className="reading-ghost" onClick={() => setEditing(item.id)}>
+                      <Pencil size={16} /> تعديل
+                    </button>
+                    <button type="button" className="rq-delete" onClick={() => remove(item)} aria-label="حذف">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </li>
+              ),
+            )}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
