@@ -330,6 +330,18 @@ Check(ReadingQuiz.ResumeStart(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 10
 Check(ReadingQuiz.ResumeStart(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 10), new DateOnly(2026, 1, 5)) == new DateOnly(2026, 1, 1), "resume never moves the start backwards");
 Console.WriteLine("All grounding, ingestion and session unit checks passed.");
 
+var q1 = ChatEngine.RetrievalQueries("كم عدد رسائل بولس الرسول؟", "طب هما كلهم كام", "ما هي رسائل بولس الرسول؟", true);
+Check(q1.Length == 3 && q1[0] == "كم عدد رسائل بولس الرسول؟" && q1[1] == "طب هما كلهم كام" && q1[2].StartsWith("ما هي رسائل بولس"), "follow-up searches with the rewrite, own words and previous question");
+var q2 = ChatEngine.RetrievalQueries("ما هي رتب الشمامسة؟", "ما هي رتب الشمامسة؟", null, false);
+Check(q2.Length == 1, "first question in a chat uses a single search query");
+var q3 = ChatEngine.RetrievalQueries("ما معنى الإبصالتس؟", "ما معنى الإبصالتس؟", "ما هي رتب الشمامسة؟", true);
+Check(q3.Length == 1, "standalone follow-on question does not add duplicate or unrelated queries");
+var mergeA = hit with { Id = Guid.NewGuid(), Similarity = 0.40 };
+var mergeB = hit with { Id = Guid.NewGuid(), Similarity = 0.50 };
+var merged = ChatEngine.MergeHits([[mergeA], [mergeA with { Similarity = 0.70 }, mergeB]]);
+Check(merged.Length == 2 && merged.Single(value => value.Id == mergeA.Id).Similarity == 0.70, "merged searches keep each chunk once with its best similarity");
+Check(ChatPrompts.EvidenceInstruction.Contains("سؤال عن عدد") && ChatPrompts.RewriteInstruction.Contains("مش 14 يعني"), "prompts cover count and confirmation questions");
+
 var embedCalls = 0;
 var flaky = await ChatEngine.EmbedWithRetryAsync(() => ++embedCalls < 3 ? Task.FromException<float[][]>(new AiProviderException("provider_rate_limit")) : Task.FromResult(new[] { new[] { 1f } }), TimeSpan.Zero, CancellationToken.None);
 Check(flaky.Length == 1 && embedCalls == 3, "query embedding retries a brief rate limit and then succeeds");

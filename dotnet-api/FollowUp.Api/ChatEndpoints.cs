@@ -58,15 +58,19 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                     answer = cached with { ConversationId = conversationId };
                 else
                 {
-                    var embeddingKey = $"embedding:{provider.EmbeddingProfile}:{ChatSecurity.Hash(contextualQuestion)}";
-                    if (!cache.TryGetValue<float[]>(embeddingKey, out var embedding) || embedding is null)
+                    // Follow-ups and rewrites can lose the words that matter, so search with the rewritten question and
+                    // with the child's own words plus the last question; one batched embedding call covers all of them.
+                    var queries = RetrievalQueries(contextualQuestion, question, lastUser?.Text, history.Count > 0);
+                    var embeddingKey = $"embedding:{provider.EmbeddingProfile}:{ChatSecurity.Hash(string.Join("\u0001", queries))}";
+                    if (!cache.TryGetValue<float[][]>(embeddingKey, out var embeddings) || embeddings is null || embeddings.Length != queries.Length)
                     {
-                        embedding = await EmbedWithRetryAsync(() => provider.EmbedAsync([contextualQuestion], true, cancellationToken), TimeSpan.FromSeconds(2), cancellationToken);
-                        cache.Set(embeddingKey, embedding, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12) });
+                        embeddings = await EmbedWithRetryAsync(() => provider.EmbedAsync(queries, true, cancellationToken), TimeSpan.FromSeconds(2), cancellationToken);
+                        cache.Set(embeddingKey, embeddings, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12) });
                     }
-                    // The two lookups are independent, so run them together instead of one after the other.
+                    // The lookups are independent, so run them together instead of one after the other.
                     var keywordTask = KeywordHitsAsync(contextualQuestion, cancellationToken);
-                    var hits = await vectors.SearchAsync(embedding, provider.EmbeddingProfile, 24, cancellationToken);
+                    var searches = await Task.WhenAll(embeddings.Select(embedding => vectors.SearchAsync(embedding, provider.EmbeddingProfile, 24, cancellationToken)));
+                    var hits = MergeHits(searches);
                     var relevant = AddKeywordHits(SelectHits(contextualQuestion, hits), await keywordTask);
                     if (relevant.Length == 0)
                         answer = new ChatAnswer(Absent, [], 0, conversationId);
@@ -126,6 +130,24 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
     private static int ReadInt(string name, int fallback, int min, int max) =>
         int.TryParse(Environment.GetEnvironmentVariable(name), out var value) ? Math.Clamp(value, min, max) : fallback;
 
+    // Up to three search queries: the standalone (rewritten) question, the child's own wording, and for a follow-up the
+    // previous question joined to it (the older fallback). Distinct only, so a standalone question costs no extra search.
+    internal static string[] RetrievalQueries(string standalone, string original, string? previousQuestion, bool hasHistory)
+    {
+        var queries = new List<string> { standalone };
+        if (hasHistory)
+        {
+            queries.Add(original);
+            if (!string.IsNullOrWhiteSpace(previousQuestion) && IsFollowUp(original))
+                queries.Add(Normalize(previousQuestion) + " " + original);
+        }
+        return queries.Select(Normalize).Where(value => value.Length > 0).Distinct(StringComparer.Ordinal).Take(3).ToArray();
+    }
+
+    // The same chunk can come back from several searches: keep it once, with its best similarity.
+    internal static KnowledgeHit[] MergeHits(IEnumerable<IReadOnlyList<KnowledgeHit>> searches) =>
+        searches.SelectMany(list => list).GroupBy(hit => hit.Id).Select(group => group.MaxBy(hit => hit.Similarity)!).ToArray();
+
     internal static bool IsFollowUp(string question) => FollowUp.IsMatch(question) || PronounOnly.IsMatch(question);
 
     private async Task<string> RewriteAsync(string summary, IReadOnlyList<ChatMessageDto> history, string question, string fallback, CancellationToken cancellationToken)
@@ -157,11 +179,11 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
 
     // The embedding key is shared with indexing and the free tier throttles it per minute, so a question can hit a
     // brief 429/5xx/timeout. Retry those a few times (2 s, 4 s, 6 s) before showing "answer unavailable".
-    internal static async Task<float[]> EmbedWithRetryAsync(Func<Task<float[][]>> embed, TimeSpan step, CancellationToken cancellationToken)
+    internal static async Task<float[][]> EmbedWithRetryAsync(Func<Task<float[][]>> embed, TimeSpan step, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
-            try { return (await embed())[0]; }
+            try { return await embed(); }
             catch (AiProviderException error) when ((error.Code is "provider_rate_limit" or "provider_unavailable" or "provider_timeout") && attempt < 4)
             {
                 await Task.Delay(step * attempt, cancellationToken);
