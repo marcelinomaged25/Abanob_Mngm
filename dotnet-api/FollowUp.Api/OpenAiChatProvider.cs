@@ -62,6 +62,12 @@ internal sealed class OpenAiChatProvider : IChatCompletion
         return ChatPrompts.ExtractJson(content);
     }
 
+    public async Task<string> GenerateJsonAsync(string instruction, string payload, CancellationToken cancellationToken)
+    {
+        var content = await CompleteAsync(chatModel, 0.4, 4000, instruction, payload, cancellationToken, 90);
+        return ChatPrompts.ExtractJson(content);
+    }
+
     public async Task<bool> CheckAsync(CancellationToken cancellationToken)
     {
         if (!IsConfigured) return false;
