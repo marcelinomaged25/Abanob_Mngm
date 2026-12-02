@@ -39,9 +39,12 @@ internal static class ReadingPlan
         return day + chapter - 1;
     }
 
-    // Verses per chapter in plan order (all 260 chapters). Van Dyke / Textus Receptus numbering,
-    // the numbering of the Arabic Bible read in church: cross-checked against two independent
-    // Bible databases and wordproject.org's Arabic Van Dyke text.
+    // Verses per chapter in plan order (all 260 chapters). Van Dyke numbering, the numbering
+    // of the Arabic Bible read in church: verified chapter by chapter against four datasets
+    // (two KJV databases, eBible.org's arb-vd USFM, bolls.life's SVD) and wordproject.org's
+    // Arabic Van Dyke text. All 260 agree except 1 Timothy 6 and 3 John 1, where editions
+    // differ on whether the closing greeting is its own verse; the counts here follow the
+    // eBible.org numbering (22 and 15) per the church's decision.
     internal static readonly byte[] VerseCounts =
     [
         25, 23, 17, 25, 48, 34, 29, 34, 38, 42, 30, 50, 58, 36, 39, 28, 27, 35, 30, 34, 46, 46, 39, 51, 46, 75, 66, 20,
@@ -58,7 +61,7 @@ internal static class ReadingPlan
         29, 23, 25, 18,
         10, 20, 13, 18, 28,
         12, 17, 18,
-        20, 15, 16, 16, 25, 21,
+        20, 15, 16, 16, 25, 22,
         18, 26, 17, 22,
         16, 15, 15,
         25,
@@ -68,7 +71,7 @@ internal static class ReadingPlan
         21, 22, 18,
         10, 29, 24, 21, 21,
         13,
-        14,
+        15,
         25,
         20, 29, 22, 11, 14, 17, 17, 13, 21, 11, 19, 17, 18, 20, 8, 21, 18, 24, 21, 15, 27, 21
     ];
