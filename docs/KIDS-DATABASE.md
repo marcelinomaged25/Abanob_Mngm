@@ -9,7 +9,7 @@
 4. لما القاعدة القديمة ترجع (بعد الريسيت الشهري): انسخ البيانات مرة واحدة من جهازك:
 
 ```
-OLD_DATABASE_URL='...' NEW_DATABASE_URL='...' ./scripts/copy-kids-db.sh
+OLD_DATABASE_URL='...' NEW_DATABASE_URL='...' bash scripts/copy-kids-db.sh
 ```
 
 محتاج `psql` و `pg_dump` على جهازك. السكربت بيطبع عدد الصفوف قديم -> جديد لكل جدول، ولازم كله OK. بيرفض يشتغل لو القاعدة الجديدة فيها أطفال بالفعل.
