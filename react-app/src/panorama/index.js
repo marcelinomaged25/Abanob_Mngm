@@ -8,6 +8,7 @@ const PANORAMAS = [
   { book: "إنجيل يوحنا", chapters: 21 },
   { book: "أعمال الرسل", chapters: 28 },
   { book: "رسالة رومية", chapters: 16 },
+  { book: "رسالة كورنثوس الأولى", chapters: 16 },
 ];
 
 // عنوان اليوم بيرجع من الـ API بشكل "إنجيل متى - الإصحاح 5"
