@@ -1534,3 +1534,27 @@
   stroke-width: 1.4 !important;
   opacity: 0.55;
 }
+
+/* زرار الرجوع لشاشة اختيار الاسم */
+.reading-topbar {
+  display: flex;
+  justify-content: flex-start;
+}
+.reading-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 14px;
+  border: 1px solid var(--line, rgba(18, 33, 56, 0.09));
+  border-radius: 999px;
+  background: #fff;
+  color: #5a4320;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reading-back:hover {
+  border-color: var(--gold, #d3a63a);
+  background: #fdf6e3;
+}
