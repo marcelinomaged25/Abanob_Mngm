@@ -312,6 +312,25 @@ export default function ReadingPage({ apiUrl }) {
   const [verseChecking, setVerseChecking] = useState(false);
   const [verseError, setVerseError] = useState("");
 
+  // رجوع لشاشة البحث عن الاسم: بنمسح الاختيار المحفوظ (المتصفح + اللينك)
+  // ونرجّع الواجهة لحالة ما قبل الاختيار، فتظهر شاشة البحث من تلقاء نفسها.
+  const backToPicker = useCallback(() => {
+    TOKEN_KEYS.forEach((key) => {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    });
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("token")) {
+      url.searchParams.delete("token");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+    setData(null);
+    setError("");
+    setResult(null);
+    setStep("read");
+    setToken("");
+  }, []);
+
   const load = useCallback(
     async (day) => {
       if (!token) return;
@@ -462,8 +481,19 @@ export default function ReadingPage({ apiUrl }) {
       </main>
     );
 
+  // زرار ثابت فوق: يرجّع لشاشة البحث عشان يتختار اسم تاني
+  const backBar = (
+    <div className="reading-topbar">
+      <button type="button" className="reading-back" onClick={backToPicker} aria-label="رجوع لاختيار اسم تاني">
+        <ChevronRight size={17} />
+        <span>رجوع</span>
+      </button>
+    </div>
+  );
+
   const notice = (icon, title, text) => (
     <main className="reading-page" dir="rtl">
+      {backBar}
       {header}
       <section className="reading-card reading-empty">
         {icon}
@@ -501,6 +531,7 @@ export default function ReadingPage({ apiUrl }) {
 
   return (
     <main className="reading-page" dir="rtl">
+      {backBar}
       {header}
       {data.days?.length > 1 && (
         <nav className="reading-days" aria-label="إصحاحات الأسبوع">
