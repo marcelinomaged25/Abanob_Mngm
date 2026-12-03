@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Map } from "lucide-react";
+import { Map, MapPin } from "lucide-react";
 
 // كارت بانوراما السفر: خريطة توضيحية لرحلة السفر بتظهر في صفحة القراءة
 // اليومية طول فترة قراءة السفر، وإصحاح النهارده متعلّم عليها.
-// الخريطة عبارة عن طريق متعرّج بيربط أماكن الأحداث بترتيب السفر، كل إصحاح
-// ليه نقطة على الطريق، ولافتات لأقسام السفر وأعلام لأحداثه الرئيسية.
+// الخريطة طريق متعرّج على جغرافيا تقريبية واقعية (الجليل شمالاً وأورشليم
+// جنوباً)، كل إصحاح ليه نقطة على الطريق، وضغطة على أي نقطة بتعرض كارت
+// الإصحاح: حدثه بصياغة بسيطة ومكانه وقسمه.
 // الداتا كلها جاية من src/panorama/ وكل سفر بيتضاف كداتا مش كود.
 // الرسم توضيحي وتقريبي، مش خريطة جغرافية دقيقة.
 
@@ -31,6 +32,9 @@ export default function PanoramaCard({ book, chapter }) {
   const routeRef = useRef(null);
   const todayRef = useRef(null);
   const [layout, setLayout] = useState(null);
+  // الإصحاح اللي كارته معروض - الافتراضي إصحاح النهارده، وأي نقطة تتضغط بتغيّره
+  const [selected, setSelected] = useState(chapter);
+  useEffect(() => setSelected(chapter), [chapter]);
 
   // قياس الطريق وتوزيع الإصحاحات واللافتات والأعلام عليه
   useLayoutEffect(() => {
@@ -66,20 +70,18 @@ export default function PanoramaCard({ book, chapter }) {
       milestones.push({ c, x: p.x, y: p.y });
     }
     const signposts = map.signposts.map((s) => {
-      const p = pt(s.chapter);
+      const anchor = pt(s.chapter);
       const lines = splitTitle(s.title);
-      const width = Math.max(...lines.map((l) => l.length)) * 8.6 + 20;
-      const height = 26 + (lines.length - 1) * 13 + 12;
-      const boardY = p.y + s.side * 56 - (s.side < 0 ? height : 0);
-      return { ...s, lines, width, height, x: p.x, y: p.y, boardY };
+      const width = Math.max(...lines.map((l) => l.length * 0.98), Math.ceil(s.plain.length * 1.02)) * 9.4 + 24;
+      const height = 26 + lines.length * 13 + 12 + 11;
+      return { ...s, lines, width, height, anchorX: anchor.x, anchorY: anchor.y };
     });
     const flags = map.flags.map((f) => {
       const p = pt(f.chapter);
       return { ...f, x: p.x, y: p.y };
     });
     const today = pt(chapter);
-    const hasSignUp = signposts.some((s) => s.chapter === chapter && s.side === -1);
-    const bannerDir = map.bannerSide?.[chapter] || (hasSignUp ? 1 : -1);
+    const bannerDir = map.bannerSide?.[chapter] || -1;
     setLayout({ milestones, signposts, flags, today, bannerDir });
   }, [map, book.chapters, chapter]);
 
@@ -89,7 +91,13 @@ export default function PanoramaCard({ book, chapter }) {
   }, [layout, chapter]);
 
   if (!map) return null;
-  const todayMilestone = layout?.milestones.find((m) => m.c === chapter);
+  const card = book.chapterCards?.[selected - 1];
+  const section = book.sections.find((s) => {
+    const from = s.tickFrom ?? s.from.ch;
+    const to = s.tickTo ?? s.to.ch;
+    return selected >= from && selected <= to;
+  });
+  const sectionSign = map.signposts.find((s) => s.title === section?.title);
 
   return (
     <section className="reading-card panorama-card" aria-label={`خريطة ${book.book}`}>
@@ -152,15 +160,10 @@ export default function PanoramaCard({ book, chapter }) {
               {/* لافتات أقسام السفر */}
               {layout.signposts.map((s) => (
                 <g key={s.title} className="map-signpost">
-                  <line
-                    x1={s.x}
-                    y1={s.y + s.side * 12}
-                    x2={s.x}
-                    y2={s.boardY + (s.side < 0 ? s.height : 0)}
-                  />
+                  <line className="map-signpost-leader" x1={s.x} y1={s.y} x2={s.anchorX} y2={s.anchorY} />
                   <rect
                     x={s.x - s.width / 2}
-                    y={s.boardY}
+                    y={s.y - s.height / 2}
                     width={s.width}
                     height={s.height}
                     rx={5}
@@ -170,12 +173,19 @@ export default function PanoramaCard({ book, chapter }) {
                       key={line}
                       className="map-signpost-title"
                       x={s.x}
-                      y={s.boardY + 16 + i * 13}
+                      y={s.y - s.height / 2 + 16 + i * 13}
                     >
                       {line}
                     </text>
                   ))}
-                  <text className="map-signpost-range" x={s.x} y={s.boardY + s.height - 6}>
+                  <text
+                    className="map-signpost-plain"
+                    x={s.x}
+                    y={s.y - s.height / 2 + 16 + s.lines.length * 13 + 11}
+                  >
+                    {s.plain}
+                  </text>
+                  <text className="map-signpost-range" x={s.x} y={s.y + s.height / 2 - 6}>
                     إصحاح {s.range}
                   </text>
                 </g>
@@ -189,24 +199,32 @@ export default function PanoramaCard({ book, chapter }) {
                   <g key={`${f.chapter}-${f.title}`} className="map-flag">
                     <line x1={f.x} y1={f.y + f.side * 14} x2={f.x} y2={fy2} />
                     <path d={`M ${f.x} ${pennantY} l 26 7.5 l -26 7.5 z`} />
-                    <text x={f.x} y={fy2 + f.side * 14}>
+                    <text x={f.x + (f.dx || 0)} y={fy2 + f.side * 14 + (f.dy || 0)}>
                       {f.title}
                     </text>
                   </g>
                 );
               })}
 
-              {/* نقاط الإصحاحات على الطريق */}
+              {/* نقاط الإصحاحات على الطريق - دوس على أي رقم يعرض كارت الإصحاح */}
               {layout.milestones.map((m) => {
                 const current = m.c === chapter;
+                const picked = m.c === selected;
                 return (
                   <g
                     key={m.c}
                     ref={current ? todayRef : null}
-                    className={`map-ms${current ? " current" : ""}`}
+                    className={`map-ms${current ? " current" : ""}${picked ? " picked" : ""}`}
+                    onClick={() => setSelected(m.c)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`إصحاح ${m.c}: ${book.chapterCards?.[m.c - 1]?.title ?? ""}`}
                   >
-                    <title>{book.chapterTitles?.[m.c - 1]}</title>
+                    <title>{book.chapterCards?.[m.c - 1]?.title}</title>
                     {current && <circle className="map-ms-halo" cx={m.x} cy={m.y} r={19} />}
+                    {picked && !current && (
+                      <circle className="map-ms-pick" cx={m.x} cy={m.y} r={15} />
+                    )}
                     <circle className="map-ms-circle" cx={m.x} cy={m.y} r={current ? 13 : 10} />
                     <text className="map-ms-num" x={m.x} y={m.y + 3.5}>
                       {m.c}
@@ -216,37 +234,57 @@ export default function PanoramaCard({ book, chapter }) {
               })}
 
               {/* لافتة "إنت هنا" */}
-              {todayMilestone && (
-                <g className="map-here">
-                  <line
-                    x1={layout.today.x}
-                    y1={layout.today.y + layout.bannerDir * 14}
-                    x2={layout.today.x}
-                    y2={layout.bannerDir < 0 ? layout.today.y - 26 : layout.today.y + 26}
-                  />
-                  <rect
-                    x={layout.today.x - 37}
-                    y={layout.bannerDir < 0 ? layout.today.y - 46 : layout.today.y + 26}
-                    width={74}
-                    height={20}
-                    rx={4}
-                  />
-                  <text
-                    x={layout.today.x}
-                    y={(layout.bannerDir < 0 ? layout.today.y - 46 : layout.today.y + 26) + 14}
-                  >
-                    إنت هنا
-                  </text>
-                </g>
-              )}
+              <g className="map-here">
+                <line
+                  x1={layout.today.x}
+                  y1={layout.today.y + layout.bannerDir * 14}
+                  x2={layout.today.x}
+                  y2={layout.bannerDir < 0 ? layout.today.y - 26 : layout.today.y + 26}
+                />
+                <rect
+                  x={layout.today.x - 37}
+                  y={layout.bannerDir < 0 ? layout.today.y - 46 : layout.today.y + 26}
+                  width={74}
+                  height={20}
+                  rx={4}
+                />
+                <text
+                  x={layout.today.x}
+                  y={(layout.bannerDir < 0 ? layout.today.y - 46 : layout.today.y + 26) + 14}
+                >
+                  إنت هنا
+                </text>
+              </g>
             </>
           )}
         </svg>
       </div>
 
+      {/* كارت الإصحاح: الحدث بصياغة بسيطة + المكان + القسم */}
+      {card && (
+        <div className="map-chapter-card" key={selected}>
+          <p className="map-chapter-head">
+            إصحاح {selected} · {card.title}
+            {selected === chapter && <span className="map-chapter-today">إصحاح النهارده</span>}
+          </p>
+          <p className="map-chapter-plain">{card.plain}</p>
+          <p className="map-chapter-meta">
+            <MapPin size={13} aria-hidden="true" /> {card.place}
+            {section && (
+              <>
+                {" · "}
+                {section.title}
+                {sectionSign ? ` (${sectionSign.plain})` : ""}
+              </>
+            )}
+          </p>
+        </div>
+      )}
+
       <p className="panorama-note">
-        الخريطة رسم توضيحي تقريبي لرحلة السفر، مش خريطة جغرافية دقيقة - والأماكن
-        مأخوذة من نصوص الأصحاحات نفسها.
+        الخريطة رسم توضيحي: أماكنها حقيقية الاتجاهات (الجليل شمالاً وأورشليم
+        جنوباً ومصر في الجنوب الغربي) لكن المقاسات والمسافات تقريبية، مش خريطة
+        جغرافية دقيقة. دوس على أي رقم إصحاح على الطريق تشوف حدثه.
       </p>
       <p className="panorama-source">
         المحتوى من {book.source.name} ·{" "}
