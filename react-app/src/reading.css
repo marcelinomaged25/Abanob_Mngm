@@ -1222,3 +1222,234 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------
+   Panorama card: خريطة السفر — خريطة SVG توضيحية بأسلوب البوستر:
+   طريق متعرّج يربط أماكن الأحداث، لافتات خشبية للأقسام، أعلام للأحداث،
+   ونقاط إصحاحات على الطريق. Warm parchment palette.
+------------------------------------------------------------------- */
+.panorama-card {
+  position: relative;
+  color: #46331b;
+  border: 1px solid #c39a55;
+  border-radius: 16px;
+  background:
+    radial-gradient(140% 90% at 50% 42%, rgba(0, 0, 0, 0) 58%, rgba(120, 72, 22, 0.22) 88%, rgba(96, 55, 14, 0.34) 100%),
+    radial-gradient(210px 130px at 85% 16%, rgba(150, 105, 45, 0.09), transparent 70%),
+    linear-gradient(165deg, #f8edcb, #f2e2b2 55%, #edd9a2);
+  box-shadow:
+    inset 0 0 26px rgba(122, 84, 36, 0.14),
+    var(--shadow-md, 0 18px 38px -18px rgba(16, 32, 58, 0.22));
+  overflow: hidden;
+}
+.panorama-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.33 0 0 0 0 0.16 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.panorama-card > * {
+  position: relative;
+}
+.panorama-card .reading-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a03d2c;
+}
+.panorama-card .reading-kicker::before,
+.panorama-card .reading-kicker::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: #b98a2f;
+  transform: rotate(45deg);
+}
+.panorama-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 3px double rgba(122, 84, 36, 0.45);
+}
+.panorama-head .reading-badge {
+  width: 46px;
+  height: 46px;
+  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 60%, #7e2c1f);
+  border: 1px solid #7e2c1f;
+  color: #f7ead0;
+  box-shadow: 0 3px 8px rgba(80, 40, 16, 0.4);
+}
+.panorama-title {
+  margin: 0;
+  color: #3d2a12;
+  font-family: var(--font-scripture, serif);
+  font-size: clamp(1.35rem, 4.8vw, 1.75rem);
+  line-height: 1.35;
+}
+.panorama-theme {
+  margin: 2px 0 0;
+  color: #8a6414;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-style: italic;
+}
+
+/* الخريطة: طريق متعرّج + أماكن + لافتات + أعلام، تسكرول أفقيًا على الموبايل */
+.map-scroll {
+  overflow-x: auto;
+  border: 1px solid #c39a55;
+  border-radius: 14px;
+  background:
+    radial-gradient(140% 90% at 50% 42%, rgba(0, 0, 0, 0) 58%, rgba(120, 72, 22, 0.20) 88%, rgba(96, 55, 14, 0.32) 100%),
+    linear-gradient(165deg, #f8edcb, #f2e2b2 55%, #edd9a2);
+  box-shadow: inset 0 0 18px rgba(122, 84, 36, 0.12);
+}
+.panorama-map {
+  display: block;
+  max-width: none; /* العرض الثابت 1200 هو اللي بيخليها تسكرول على الموبايل */
+}
+.map-route {
+  stroke: #7a5424;
+  stroke-width: 3.5;
+  fill: none;
+  stroke-dasharray: 10 7;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+.map-caption {
+  text-anchor: middle;
+  font-size: 12px;
+  fill: #8a6414;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+/* الأماكن */
+.map-place circle {
+  fill: #7a5424;
+  stroke: #f4e8c6;
+  stroke-width: 1.5;
+}
+.map-place-name {
+  text-anchor: middle;
+  font-size: 15px;
+  font-weight: 700;
+  fill: #4a2f16;
+  paint-order: stroke;
+  stroke: #f2e2b2;
+  stroke-width: 4;
+  font-family: var(--font-scripture, serif);
+}
+.map-place-note {
+  text-anchor: middle;
+  font-size: 10px;
+  fill: #7a5a33;
+  paint-order: stroke;
+  stroke: #f2e2b2;
+  stroke-width: 3;
+}
+
+/* لافتات الأقسام (لوح خشبي على عامود) */
+.map-signpost line {
+  stroke: #6e4419;
+  stroke-width: 3;
+}
+.map-signpost rect {
+  fill: url(#pano-wood);
+  stroke: #5e3c14;
+  stroke-width: 1.2;
+}
+.map-signpost-title {
+  text-anchor: middle;
+  font-size: 12.5px;
+  font-weight: 700;
+  fill: #f9edcd;
+  font-family: var(--font-scripture, serif);
+}
+.map-signpost-range {
+  text-anchor: middle;
+  font-size: 9px;
+  fill: #e8c98a;
+}
+
+/* أعلام الأحداث */
+.map-flag line {
+  stroke: #6e4419;
+  stroke-width: 2;
+}
+.map-flag path {
+  fill: #a03d2c;
+  stroke: #7e2c1f;
+}
+.map-flag text {
+  text-anchor: middle;
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: #7e2c1f;
+  paint-order: stroke;
+  stroke: #f2e2b2;
+  stroke-width: 3;
+}
+
+/* نقاط الإصحاحات */
+.map-ms-circle {
+  fill: #f7ecc9;
+  stroke: #8a6a35;
+  stroke-width: 1.8;
+}
+.map-ms-num {
+  text-anchor: middle;
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #46331b;
+  pointer-events: none;
+}
+.map-ms.current .map-ms-circle {
+  fill: url(#pano-seal);
+  stroke: #7e2c1f;
+}
+.map-ms.current .map-ms-num {
+  font-size: 11px;
+  fill: #f7ead0;
+}
+.map-ms-halo {
+  fill: none;
+  stroke: #9c3a2b;
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+
+/* لافتة "إنت هنا" */
+.map-here line {
+  stroke: #7e2c1f;
+  stroke-width: 2;
+}
+.map-here rect {
+  fill: #a03d2c;
+  stroke: #7e2c1f;
+}
+.map-here text {
+  text-anchor: middle;
+  font-size: 11.5px;
+  font-weight: 700;
+  fill: #f7ead0;
+}
+
+.panorama-note {
+  margin: 10px 2px 0;
+  font-size: 0.78rem;
+  color: #8a6a35;
+}
+.panorama-source {
+  margin: 6px 2px 0;
+  font-size: 0.78rem;
+  color: #8a6a35;
+}
+.panorama-source a {
+  color: #a03d2c;
+  font-weight: 700;
+}
