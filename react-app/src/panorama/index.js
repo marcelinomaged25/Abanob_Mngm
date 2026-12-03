@@ -1,8 +1,7 @@
-// سجلّ البانوراما: كل سفر ليه بانوراما بيتسجّل هنا كداتا، مش كود.
-// عشان نضيف سفر جديد: ملف داتا جنب matthew.js + سطر import وسطر في PANORAMAS.
-import matthew from "./matthew.js";
-
-const PANORAMAS = [matthew];
+// سجلّ البانوراما الخفيف: أسماء الأسفار وعدد إصحاحاتها بس، من غير داتا الخريطة.
+// داتا كل سفر بتتحمّل مع مكوّن البانوراما نفسه (React.lazy) عشان صفحة القراءة
+// تفتح فورًا وما تستناش الخريطة.
+const PANORAMAS = [{ book: "إنجيل متى", chapters: 28 }];
 
 // عنوان اليوم بيرجع من الـ API بشكل "إنجيل متى - الإصحاح 5"
 // (والأسفار أحادية الإصحاح بيرجع اسمها لوحدها).
@@ -14,5 +13,5 @@ export function panoramaForLabel(label) {
   const book = PANORAMAS.find((entry) => entry.book === bookName);
   if (!book) return null;
   if (!Number.isFinite(chapter) || chapter < 1 || chapter > book.chapters) return null;
-  return { book, chapter };
+  return { bookName: book.book, chapter };
 }
