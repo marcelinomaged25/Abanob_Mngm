@@ -17,9 +17,19 @@ import th2 from "./panorama/th2.js";
 import tim1 from "./panorama/tim1.js";
 import tim2 from "./panorama/tim2.js";
 import tit from "./panorama/tit.js";
+import phm from "./panorama/phm.js";
+import jud from "./panorama/jud.js";
+import jn2 from "./panorama/jn2.js";
+import jn3 from "./panorama/jn3.js";
+import pe2 from "./panorama/pe2.js";
+import jn1 from "./panorama/jn1.js";
+import pe1 from "./panorama/pe1.js";
+import jas from "./panorama/jas.js";
+import heb from "./panorama/heb.js";
+import rev from "./panorama/rev.js";
 
 // داتا الأسفار بتتحمّل مع المكوّن ده (React.lazy في صفحة القراءة)، مش مع الصفحة.
-const BOOKS = { "إنجيل متى": matthew, "إنجيل مرقس": mark, "إنجيل لوقا": luke, "إنجيل يوحنا": john, "أعمال الرسل": acts, "رسالة رومية": romans, "رسالة كورنثوس الأولى": cor1, "رسالة كورنثوس الثانية": cor2, "رسالة غلاطية": gal, "رسالة أفسس": eph, "رسالة فيلبي": phil, "رسالة كولوسي": col, "رسالة تسالونيكي الأولى": th1, "رسالة تسالونيكي الثانية": th2, "رسالة تيموثاوس الأولى": tim1, "رسالة تيموثاوس الثانية": tim2, "رسالة تيطس": tit };
+const BOOKS = { "إنجيل متى": matthew, "إنجيل مرقس": mark, "إنجيل لوقا": luke, "إنجيل يوحنا": john, "أعمال الرسل": acts, "رسالة رومية": romans, "رسالة كورنثوس الأولى": cor1, "رسالة كورنثوس الثانية": cor2, "رسالة غلاطية": gal, "رسالة أفسس": eph, "رسالة فيلبي": phil, "رسالة كولوسي": col, "رسالة تسالونيكي الأولى": th1, "رسالة تسالونيكي الثانية": th2, "رسالة تيموثاوس الأولى": tim1, "رسالة تيموثاوس الثانية": tim2, "رسالة تيطس": tit, "رسالة فليمون": phm, "رسالة يهوذا": jud, "رسالة يوحنا الثانية": jn2, "رسالة يوحنا الثالثة": jn3, "رسالة بطرس الثانية": pe2, "رسالة يوحنا الأولى": jn1, "رسالة بطرس الأولى": pe1, "رسالة يعقوب": jas, "الرسالة إلى العبرانيين": heb, "سفر الرؤيا": rev };
 
 // كارت بانوراما السفر: خريطة توضيحية لرحلة السفر بتظهر في صفحة القراءة
 // اليومية طول فترة قراءة السفر، وإصحاح النهارده متعلّم عليها.
