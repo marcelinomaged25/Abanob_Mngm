@@ -1225,19 +1225,42 @@
 
 /* ------------------------------------------------------------------
    Panorama card: خريطة السفر في صفحة القراءة اليومية (.pano-*)
-   Navy canvas like the hero, with paper scroll panels and gold markers,
-   matching the poster-style panorama inspiration.
+   Historical parchment look (بوستر "رحلة في تاريخ العهد القديم"):
+   aged paper + burnt edges + scroll panels + wax seals + dotted route,
+   warm period colors (parchment, sepia ink, terracotta red, aged gold).
 ------------------------------------------------------------------- */
 .panorama-card {
-  color: #fff;
-  border: none;
+  position: relative;
+  color: #43301c;
+  border: 1px solid #b28a4a;
+  border-radius: 14px;
   background:
-    radial-gradient(360px 160px at 92% 0%, rgba(236, 197, 100, 0.22), transparent 70%),
-    linear-gradient(135deg, var(--navy-800, #0b2344), var(--navy-600, #17416f));
+    /* بقع قديمة خفيفة */
+    radial-gradient(180px 120px at 12% 88%, rgba(150, 105, 45, 0.14), transparent 70%),
+    radial-gradient(220px 150px at 88% 12%, rgba(150, 105, 45, 0.12), transparent 70%),
+    radial-gradient(120px 90px at 78% 78%, rgba(120, 80, 30, 0.1), transparent 70%),
+    /* ورق مصفر */
+    linear-gradient(160deg, #f4e8c6, #eedfae 55%, #e7d29b);
+  box-shadow:
+    inset 0 0 60px rgba(122, 84, 36, 0.28),
+    inset 0 0 14px rgba(122, 84, 36, 0.22),
+    var(--shadow-md, 0 18px 38px -18px rgba(16, 32, 58, 0.22));
   overflow: hidden;
 }
+/* حبيبات الورق */
+.panorama-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.33 0 0 0 0 0.16 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.panorama-card > * {
+  position: relative;
+}
 .panorama-card .reading-kicker {
-  color: var(--gold-bright, #ecc564);
+  color: #a03d2c;
 }
 .panorama-head {
   display: flex;
@@ -1245,28 +1268,29 @@
   gap: 14px;
   padding-bottom: 16px;
   margin-bottom: 16px;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.25);
+  border-bottom: 2px dashed rgba(122, 84, 36, 0.4);
 }
 .panorama-head .reading-badge {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(236, 197, 100, 0.45);
-  color: var(--gold-bright, #ecc564);
+  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 60%, #7e2c1f);
+  border: 1px solid #7e2c1f;
+  color: #f7ead0;
+  box-shadow: 0 3px 8px rgba(80, 40, 16, 0.4);
 }
 .panorama-title {
   margin: 0;
-  color: #fff;
+  color: #43301c;
   font-family: var(--font-scripture, serif);
   font-size: clamp(1.3rem, 4.6vw, 1.7rem);
   line-height: 1.35;
 }
 .panorama-theme {
   margin: 2px 0 0;
-  color: var(--gold-bright, #ecc564);
+  color: #8a6414;
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-/* Sections track */
+/* Sections track: لوحات برواز مزخرف وحواف ملفوفة زي الرقع */
 .panorama-track {
   display: flex;
   gap: 12px;
@@ -1280,22 +1304,29 @@
   flex: none;
   scroll-snap-align: center;
   width: 168px;
-  padding: 34px 12px 12px;
-  border: 1px solid rgba(236, 197, 100, 0.25);
-  border-radius: 18px;
-  background: var(--paper, #fff);
-  color: var(--ink, #122138);
+  padding: 34px 14px 12px;
+  border: 1px solid #b28a4a;
+  outline: 1px dashed rgba(122, 84, 36, 0.45);
+  outline-offset: -5px;
+  border-radius: 8px;
+  background:
+    /* حواف ملفوفة يمين وشمال */
+    linear-gradient(90deg, rgba(122, 84, 36, 0.22), transparent 9%, transparent 91%, rgba(122, 84, 36, 0.22)),
+    linear-gradient(165deg, #faf1d8, #f3e4ba);
+  box-shadow: inset 0 0 18px rgba(122, 84, 36, 0.16), 0 4px 10px rgba(80, 50, 16, 0.18);
+  color: #43301c;
 }
 .pano-section.active {
-  border: 2px solid var(--gold, #d3a63a);
-  box-shadow: 0 12px 26px -12px rgba(236, 197, 100, 0.55);
+  border: 2px solid #9c3a2b;
+  outline-color: rgba(156, 58, 43, 0.5);
+  box-shadow: inset 0 0 18px rgba(122, 84, 36, 0.16), 0 10px 24px -10px rgba(156, 58, 43, 0.55);
 }
 .pano-partof {
   position: absolute;
   top: 8px;
   inset-inline-start: 10px;
   inset-inline-end: 10px;
-  color: var(--gold-deep, #a4791f);
+  color: #8a6414;
   font-size: 0.66rem;
   font-weight: 700;
   line-height: 1.4;
@@ -1308,34 +1339,39 @@
   align-items: center;
   gap: 8px;
 }
+/* ختم شمع */
 .pano-section-num {
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   flex: none;
   border-radius: 50%;
-  background: var(--navy, #0b2344);
-  color: var(--gold-bright, #ecc564);
-  font-size: 0.78rem;
+  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 60%, #7e2c1f);
+  color: #f7ead0;
+  font-size: 0.8rem;
   font-weight: 700;
+  box-shadow: 0 2px 5px rgba(80, 40, 16, 0.4);
 }
 .pano-section-top h4 {
   margin: 0;
-  color: var(--navy-800, #0b2344);
-  font-size: 0.95rem;
+  color: #4a2f16;
+  font-family: var(--font-scripture, serif);
+  font-size: 1.02rem;
   font-weight: 700;
   line-height: 1.4;
 }
+/* راية حمرا زي البوستر */
 .pano-range {
   display: inline-block;
   margin: 6px 0 10px;
-  padding: 2px 10px;
-  border-radius: 99px;
-  background: var(--gold-soft, rgba(211, 166, 58, 0.14));
-  color: var(--gold-deep, #a4791f);
+  padding: 2px 12px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #b04432, #93352a);
+  color: #f7ead0;
   font-size: 0.74rem;
   font-weight: 700;
+  box-shadow: 0 2px 4px rgba(80, 40, 16, 0.3);
 }
 .pano-chapters {
   display: flex;
@@ -1348,23 +1384,26 @@
   min-width: 26px;
   height: 26px;
   padding: 0 4px;
-  border: 1px solid var(--line-strong, rgba(18, 33, 56, 0.14));
-  border-radius: 9px;
-  background: var(--canvas, #edf0f5);
-  color: var(--ink-soft, #2b3b54);
+  border: 1px solid rgba(122, 84, 36, 0.55);
+  border-radius: 7px;
+  background: #fbf4de;
+  color: #5a4022;
   font-size: 0.76rem;
   font-weight: 700;
 }
 .pano-ch.current {
-  background: var(--gold, #d3a63a);
-  border-color: var(--gold-deep, #a4791f);
-  color: var(--navy-900, #071a33);
-  box-shadow: 0 0 0 3px rgba(211, 166, 58, 0.35);
+  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 62%, #7e2c1f);
+  border-color: #7e2c1f;
+  color: #f7ead0;
+  box-shadow: 0 0 0 3px rgba(156, 58, 43, 0.3), 0 2px 5px rgba(80, 40, 16, 0.35);
 }
 .pano-here {
-  display: block;
+  display: inline-block;
   margin-top: 10px;
-  color: var(--gold-deep, #a4791f);
+  padding: 1px 10px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #b04432, #93352a);
+  color: #f7ead0;
   font-size: 0.74rem;
   font-weight: 700;
 }
@@ -1378,9 +1417,15 @@
   align-items: center;
   gap: 6px;
   margin: 0 0 10px;
-  color: var(--gold-bright, #ecc564);
-  font-size: 0.9rem;
+  color: #7e2c1f;
+  font-family: var(--font-scripture, serif);
+  font-size: 1.02rem;
   font-weight: 700;
+}
+.panorama-block-title::after {
+  content: "";
+  flex: 1;
+  border-top: 2px dashed rgba(122, 84, 36, 0.35);
 }
 .panorama-events {
   display: flex;
@@ -1395,12 +1440,12 @@
   gap: 8px;
   flex: none;
   padding: 7px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(122, 84, 36, 0.55);
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.07);
-  color: #fff;
+  background: #fbf4de;
+  color: #4a2f16;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 .pano-event b {
   display: inline-grid;
@@ -1409,21 +1454,21 @@
   height: 22px;
   padding: 0 4px;
   border-radius: 50%;
-  background: var(--gold, #d3a63a);
-  color: var(--navy-900, #071a33);
+  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 62%, #7e2c1f);
+  color: #f7ead0;
   font-size: 0.74rem;
 }
 .pano-event.current {
-  background: var(--gold, #d3a63a);
-  border-color: var(--gold-bright, #ecc564);
-  color: var(--navy-900, #071a33);
+  background: linear-gradient(180deg, #b04432, #93352a);
+  border-color: #7e2c1f;
+  color: #f7ead0;
 }
 .pano-event.current b {
-  background: var(--navy-800, #0b2344);
-  color: var(--gold-bright, #ecc564);
+  background: #fbf4de;
+  color: #7e2c1f;
 }
 
-/* Places strip */
+/* Places strip: خط طريق منقّط زي الخرايت القديمة */
 .panorama-places {
   display: flex;
   gap: 4px;
@@ -1440,7 +1485,7 @@
   min-width: 86px;
   padding-top: 14px;
   text-align: center;
-  color: #fff;
+  color: #43301c;
 }
 .pano-place::before {
   content: "";
@@ -1448,7 +1493,7 @@
   top: 4px;
   inset-inline-start: -50%;
   width: 100%;
-  border-top: 2px dashed rgba(236, 197, 100, 0.35);
+  border-top: 2px dashed rgba(122, 84, 36, 0.55);
 }
 .pano-place:first-child::before {
   display: none;
@@ -1458,40 +1503,42 @@
   top: 0;
   width: 10px;
   height: 10px;
-  border: 2px solid var(--gold-bright, #ecc564);
+  border: 2px solid #7a5424;
   border-radius: 50%;
-  background: var(--navy-800, #0b2344);
+  background: #f4e8c6;
 }
 .pano-place b {
+  color: #4a2f16;
   font-size: 0.8rem;
   font-weight: 700;
 }
 .pano-place small {
-  color: rgba(255, 255, 255, 0.72);
+  color: #7a5a33;
   font-size: 0.68rem;
   line-height: 1.5;
 }
 .pano-place.current i {
-  background: var(--gold, #d3a63a);
-  box-shadow: 0 0 0 4px rgba(211, 166, 58, 0.35);
+  border-color: #7e2c1f;
+  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 62%, #7e2c1f);
+  box-shadow: 0 0 0 4px rgba(156, 58, 43, 0.25);
 }
 .pano-place.current b {
-  color: var(--gold-bright, #ecc564);
+  color: #7e2c1f;
 }
 .panorama-note {
   margin: 2px 0 0;
-  color: rgba(255, 255, 255, 0.6);
+  color: #7a5a33;
   font-size: 0.72rem;
 }
 .panorama-source {
   margin: 14px 0 0;
   padding-top: 12px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.25);
-  color: rgba(255, 255, 255, 0.66);
+  border-top: 2px dashed rgba(122, 84, 36, 0.4);
+  color: #6d4f2a;
   font-size: 0.72rem;
   line-height: 1.7;
 }
 .panorama-source a {
-  color: var(--gold-bright, #ecc564);
+  color: #a03d2c;
   font-weight: 700;
 }
