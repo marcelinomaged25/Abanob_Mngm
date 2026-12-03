@@ -1676,3 +1676,32 @@
 .map-zoom-overlay .map-caption { font-size: 14px; }
 
 
+
+/* زرار «رجوع»: نفس شكل الأزرار البيل المستخدم في التطبيق (زي زرار «تكبير») */
+.reading-topbar {
+  display: flex;
+  justify-content: flex-start;
+  padding: 6px 2px 0;
+}
+.reading-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 7px 16px;
+  border: 1px solid #c39a55;
+  border-radius: 999px;
+  background: #fdf6e3;
+  color: #6b4d1f;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reading-back:hover {
+  background: #f6e8c4;
+}
+.reading-back:focus-visible {
+  outline: 3px solid #8a2e1f;
+  outline-offset: 2px;
+}
