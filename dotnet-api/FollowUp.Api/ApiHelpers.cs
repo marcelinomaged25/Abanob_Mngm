@@ -3,6 +3,10 @@ using Npgsql;
 
 internal static class ApiHelpers
 {
+    // The chat, knowledge sources and embeddings live in the "heavy" database (DATABASE_URL). Everything else (children,
+    // attendance, calls, quiz, settings) uses the plain NpgsqlDataSource, which is KIDS_DATABASE_URL when it is set.
+    internal const string HeavyDatabaseKey = "heavy";
+
     internal static async Task<object> BuildState(NpgsqlDataSource db, string mode, string? selectedDate, string? selectedWeek)
     {
         await using var connection = await db.OpenConnectionAsync();
