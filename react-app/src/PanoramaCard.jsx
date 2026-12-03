@@ -46,20 +46,31 @@ export default function PanoramaCard({ bookName, chapter }) {
     const path = routeRef.current;
     if (!path || !map) return undefined;
     const total = path.getTotalLength();
-    const nearestFrac = (x, y) => {
-      let best = 0;
-      let bestDist = Infinity;
-      for (let i = 0; i <= 3000; i += 1) {
-        const p = path.getPointAtLength((total * i) / 3000);
-        const d = (p.x - x) ** 2 + (p.y - y) ** 2;
-        if (d < bestDist) {
-          bestDist = d;
-          best = i / 3000;
-        }
+    // anchorFracs بتيجي محسوبة جاهزة في الداتا (اتحسبت مرة واحدة وقت الكتابة).
+    // احتسابها على التليفون كان بيعلّق الصفحة كلها (30,000 استدعاء getPointAtLength).
+    // لو سفر جديد لسه مفيهوش الكسور المحسوبة، بنحسبها هنا من عيّنة واحدة مخزّنة.
+    let anchorFracs = map.anchorFracs;
+    if (!anchorFracs) {
+      const SAMPLES = 600;
+      const sampled = [];
+      for (let i = 0; i <= SAMPLES; i += 1) {
+        sampled.push(path.getPointAtLength((total * i) / SAMPLES));
       }
-      return best;
-    };
-    const anchorFracs = map.anchors.map(([c, x, y]) => [c, nearestFrac(x, y)]);
+      const nearestFrac = (x, y) => {
+        let best = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i <= SAMPLES; i += 1) {
+          const sp = sampled[i];
+          const d = (sp.x - x) ** 2 + (sp.y - y) ** 2;
+          if (d < bestDist) {
+            bestDist = d;
+            best = i / SAMPLES;
+          }
+        }
+        return best;
+      };
+      anchorFracs = map.anchors.map(([c, x, y]) => [c, nearestFrac(x, y)]);
+    }
     const fracOf = (c) => {
       for (let i = 0; i < anchorFracs.length - 1; i += 1) {
         const [c1, f1] = anchorFracs[i];

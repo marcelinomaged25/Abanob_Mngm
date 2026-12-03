@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
@@ -17,6 +17,56 @@ import { panoramaForLabel } from "./panorama";
 // البانوراما (الخريطة + داتا السفر) بتتحمّل لوحدها بعد ما الصفحة تفتح،
 // عشان الصفحة تظهر فورًا والخريطة تنزل بهدوء مكانها.
 const PanoramaCard = lazy(() => import("./PanoramaCard.jsx"));
+
+// تأجيل البانوراما: المكوّن (وتنزيل ملفه وحساباته) ميبدأش غير لما مكان الكارت
+// يقرب من الشاشة + المتصفح يكون فاضي. قبل كده مكان ثابت بحجم الخريطة.
+function DeferredPanorama({ children }) {
+  const holderRef = useRef(null);
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (show) return undefined;
+    const el = holderRef.current;
+    if (!el) return undefined;
+    let idleId = 0;
+    let timerId = 0;
+    const reveal = () => {
+      if ("requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(() => setShow(true), { timeout: 2000 });
+      } else {
+        timerId = window.setTimeout(() => setShow(true), 400);
+      }
+    };
+    const cancel = () => {
+      if (idleId && "cancelIdleCallback" in window) window.cancelIdleCallback(idleId);
+      if (timerId) window.clearTimeout(timerId);
+    };
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer.disconnect();
+            reveal();
+          }
+        },
+        { rootMargin: "150px 0px" },
+      );
+      observer.observe(el);
+      return () => {
+        observer.disconnect();
+        cancel();
+      };
+    }
+    reveal();
+    return cancel;
+  }, [show]);
+  if (show) return children;
+  return (
+    <section ref={holderRef} className="reading-card panorama-card map-lazy" aria-label="الخريطة هتجهز لما توصل لها">
+      <div className="map-lazy-box" />
+      <p className="map-lazy-text">خريطة السفر هتظهر هنا لما تنزل لها…</p>
+    </section>
+  );
+}
 import "./reading.css";
 
 const TOKEN_KEYS = ["reading-child-token", "parent-notification-child-token"];
@@ -638,16 +688,18 @@ export default function ReadingPage({ apiUrl }) {
         )}
       </section>
       {panorama && (
-        <Suspense
-          fallback={
-            <section className="reading-card panorama-card map-lazy" aria-label="جاري تحميل الخريطة…">
-              <div className="map-lazy-box" />
-              <p className="map-lazy-text">بنجهّز خريطة السفر…</p>
-            </section>
-          }
-        >
-          <PanoramaCard bookName={panorama.bookName} chapter={panorama.chapter} />
-        </Suspense>
+        <DeferredPanorama>
+          <Suspense
+            fallback={
+              <section className="reading-card panorama-card map-lazy" aria-label="جاري تحميل الخريطة…">
+                <div className="map-lazy-box" />
+                <p className="map-lazy-text">بنجهّز خريطة السفر…</p>
+              </section>
+            }
+          >
+            <PanoramaCard bookName={panorama.bookName} chapter={panorama.chapter} />
+          </Suspense>
+        </DeferredPanorama>
       )}
       <p className="reading-hint reading-center">
         <a href="/league">شوف ترتيبك في دوري أبانوب</a>
