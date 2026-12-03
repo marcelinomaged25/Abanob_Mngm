@@ -1453,3 +1453,100 @@
   color: #a03d2c;
   font-weight: 700;
 }
+
+/* لافتة القسم: سطر التوضيح البسيط */
+.map-signpost-plain {
+  text-anchor: middle;
+  font-size: 9.5px;
+  fill: #f2dca8;
+  font-style: italic;
+}
+
+/* نقطة إصحاح متضغوطة (مش إصحاح النهارده) */
+.map-ms {
+  cursor: pointer;
+}
+.map-ms-pick {
+  fill: none;
+  stroke: #a03d2c;
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+}
+
+/* كارت الإصحاح تحت الخريطة */
+.map-chapter-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #c39a55;
+  border-radius: 12px;
+  background:
+    linear-gradient(170deg, rgba(255, 250, 232, 0.85), rgba(244, 230, 192, 0.9));
+  box-shadow: inset 0 0 12px rgba(122, 84, 36, 0.08);
+}
+.map-chapter-head {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #a03d2c;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.map-chapter-today {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #f7ead0;
+  background: #a03d2c;
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.map-chapter-plain {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #3d2a12;
+  line-height: 1.75;
+}
+.map-chapter-meta {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: #8a6a35;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* هيكل تحميل صفحة القراءة - نفس شكل الصفحة عشان مفيش قفزة في الشكل */
+.reading-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.reading-skeleton .sk {
+  border-radius: 14px;
+  background: linear-gradient(100deg, #e8e2d2 40%, #f4efe0 50%, #e8e2d2 60%);
+  background-size: 200% 100%;
+  animation: sk-pulse 1.3s linear infinite;
+}
+.reading-skeleton .sk-header { height: 118px; }
+.reading-skeleton .sk-stats { height: 64px; }
+.reading-skeleton .sk-days { height: 54px; }
+.reading-skeleton .sk-chapter { height: 240px; }
+.reading-skeleton .sk-map { height: 420px; }
+@keyframes sk-pulse {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.reading-skeleton .sk-text {
+  text-align: center;
+  color: #8a6a35;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.map-signpost-leader {
+  stroke: #6e4419 !important;
+  stroke-width: 1.4 !important;
+  opacity: 0.55;
+}
