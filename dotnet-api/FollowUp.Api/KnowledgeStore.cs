@@ -427,7 +427,16 @@ internal sealed partial class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVe
             try
             {
                 // A late-installed extension or interrupted optional backfill must not hide real[] chunks.
-                if (await VectorCoverageAsync(connection, profile, embedding.Length, cancellationToken))
+                var covered = await VectorCoverageAsync(connection, profile, embedding.Length, cancellationToken);
+                // Missing vectors (indexing in progress, or a model switch) used to push every question onto the paths that
+                // read ALL embeddings out of the database (hundreds of MB each, which exhausted the Neon transfer quota).
+                // Fill a small batch inside the database instead and search the chunks that already have a vector.
+                if (!covered && strategy is null)
+                {
+                    await BackfillVectorsAsync(connection, vectorSchema, profile, embedding.Length, cancellationToken);
+                    covered = true;
+                }
+                if (covered)
                 {
                     if (strategy is null or SearchStrategy.Hnsw && embedding.Length <= MaxHnswDimensions
                         && await HnswReadyAsync(connection, vectorSchema, embedding.Length, cancellationToken))
@@ -475,6 +484,17 @@ internal sealed partial class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVe
         // Keyword hits have no cosine score; 0.25 is the retrieval floor, so they never outrank real vector hits in confidence.
         while (await reader.ReadAsync(cancellationToken)) result.Add(ReadHit(reader, 0.25));
         return result;
+    }
+
+    // Runs entirely in the database (no rows come back). SKIP LOCKED lets concurrent questions each take their own batch.
+    internal static async Task BackfillVectorsAsync(NpgsqlConnection connection, string vectorSchema, string profile, int dimensions, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand($"""
+            UPDATE knowledge_chunks c SET embedding_vector=('[' || array_to_string(c.embedding, ',') || ']')::{Quote(vectorSchema)}.vector
+            WHERE c.id IN (SELECT id FROM knowledge_chunks WHERE profile=$1 AND embedding_vector IS NULL AND cardinality(embedding)=$2 LIMIT 500 FOR UPDATE SKIP LOCKED)
+            """, connection);
+        command.Parameters.AddWithValue(profile); command.Parameters.AddWithValue(dimensions);
+        await command.ExecuteNonQueryAsync(ct);
     }
 
     // True when every chunk of this profile and size has its pgvector copy. Served by the partial index on
