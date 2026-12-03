@@ -19,6 +19,16 @@ const PANORAMAS = [
   { book: "رسالة تيموثاوس الأولى", chapters: 6 },
   { book: "رسالة تيموثاوس الثانية", chapters: 4 },
   { book: "رسالة تيطس", chapters: 3 },
+  { book: "رسالة فليمون", chapters: 1 },
+  { book: "رسالة يهوذا", chapters: 1 },
+  { book: "رسالة يوحنا الثانية", chapters: 1 },
+  { book: "رسالة يوحنا الثالثة", chapters: 1 },
+  { book: "رسالة بطرس الثانية", chapters: 3 },
+  { book: "رسالة يوحنا الأولى", chapters: 5 },
+  { book: "رسالة بطرس الأولى", chapters: 5 },
+  { book: "رسالة يعقوب", chapters: 5 },
+  { book: "الرسالة إلى العبرانيين", chapters: 13 },
+  { book: "سفر الرؤيا", chapters: 22 },
 ];
 
 // عنوان اليوم بيرجع من الـ API بشكل "إنجيل متى - الإصحاح 5"
