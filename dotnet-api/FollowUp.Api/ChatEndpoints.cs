@@ -2,13 +2,14 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Caching.Memory;
+using System.Text.Json.Serialization;
 using Npgsql;
 
 internal sealed record ChatRequest(string? Question, string? ConversationId = null, bool Advanced = false);
 internal sealed record ChatCitation(string Title, int Page, string Snippet);
-internal sealed record ChatAnswer(string Answer, IReadOnlyList<ChatCitation> Sources, double Confidence, string ConversationId, string Summary = "");
+internal sealed record ChatAnswer(string Answer, IReadOnlyList<ChatCitation> Sources, double Confidence, string ConversationId, string Summary = "", [property: JsonIgnore] string Trace = "");
 
-internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowledgeVectorStore vectors, IAiProvider provider) : IDisposable
+internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowledgeVectorStore vectors, IAiProvider provider, ILogger<ChatEngine>? logger = null) : IDisposable
 {
     internal const string Absent = "المعلومة غير موجودة في المصادر المتاحة حاليًا.";
     private const int SummaryEveryMessages = 4;
@@ -44,6 +45,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                 : question;
             var contextKey = ChatSecurity.Hash(summary + "\u0001" + string.Join("\u0001", history.TakeLast(2).Select(message => message.Text)));
             ChatAnswer answer;
+            var rewriteStatus = "none";
             var smallTalk = SmallTalk(question);
             if (smallTalk is not null)
                 answer = new ChatAnswer(smallTalk, [], 0, conversationId);
@@ -51,7 +53,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
             {
                 // Short questions in an ongoing chat are usually follow-ups: ask the model for a standalone version first.
                 if (history.Count > 0 && question.Length <= 80)
-                    contextualQuestion = await RewriteAsync(summary, history, question, contextualQuestion, cancellationToken);
+                    (contextualQuestion, rewriteStatus) = await RewriteAsync(summary, history, question, contextualQuestion, cancellationToken);
                 var revision = await store.RevisionAsync(cancellationToken);
                 var answerKey = $"answer:{revision}:{provider.EmbeddingProfile}:{modelKey}:{input.Advanced}:{contextKey}:{ChatSecurity.Hash(contextualQuestion)}";
                 if (cache.TryGetValue<ChatAnswer>(answerKey, out var cached) && cached is not null)
@@ -71,19 +73,24 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                     var keywordTask = KeywordHitsAsync(contextualQuestion, cancellationToken);
                     var searches = await Task.WhenAll(embeddings.Select(embedding => vectors.SearchAsync(embedding, provider.EmbeddingProfile, 24, cancellationToken)));
                     var hits = MergeHits(searches);
-                    var relevant = AddKeywordHits(SelectHits(contextualQuestion, hits), await keywordTask);
+                    var keywordHits = await keywordTask;
+                    var selected = SelectHits(contextualQuestion, hits);
+                    var relevant = AddKeywordHits(selected, keywordHits);
+                    var trace = $"rewrite={rewriteStatus};queries={queries.Length};vector={hits.Length};top={(hits.Length == 0 ? 0 : hits.Max(hit => hit.Similarity)):0.00};selected={selected.Length};keyword={keywordHits.Count};relevant={relevant.Length}";
                     if (relevant.Length == 0)
-                        answer = new ChatAnswer(Absent, [], 0, conversationId);
+                        answer = new ChatAnswer(Absent, [], 0, conversationId, Trace: $"no_relevant_hits;{trace}");
                     else
                     {
                         var json = await provider.SelectEvidenceAsync(contextualQuestion, relevant, input.Advanced, ConversationContext(summary, history), cancellationToken);
                         answer = Ground(json, relevant, conversationId);
+                        answer = answer with { Trace = $"{(answer.Answer == Absent ? "selector_empty" : "answered")};{trace}" };
                         if (answer.Answer != Absent) answer = await VerifiedAsync(contextualQuestion, answer, cancellationToken);
                     }
                     cache.Set(answerKey, answer, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) });
                 }
                 if (revision != await store.RevisionAsync(cancellationToken)) throw new AiProviderException("sources_changed");
             }
+            if (answer.Answer == Absent && answer.Trace.Length > 0) logger?.LogInformation("Chat answered absent: {Trace}", answer.Trace);
             var id = Guid.Parse(conversationId);
             await chats.SaveTurnAsync(id, session, title, question, answer.Answer, answer.Sources, answer.Confidence, cancellationToken);
             // The summary only feeds later turns, so refresh it after replying instead of making the user wait for a third model call.
@@ -122,7 +129,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
         try
         {
             var verdict = await provider.VerifyAsync(question, answer.Answer, answer.Sources, cancellationToken);
-            return ChatPrompts.IsSupported(verdict) ? answer : new ChatAnswer(Absent, [], 0, answer.ConversationId);
+            return ChatPrompts.IsSupported(verdict) ? answer : new ChatAnswer(Absent, [], 0, answer.ConversationId, Trace: "verify_rejected;" + answer.Trace);
         }
         catch (AiProviderException) { return answer; }
     }
@@ -150,7 +157,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
 
     internal static bool IsFollowUp(string question) => FollowUp.IsMatch(question) || PronounOnly.IsMatch(question);
 
-    private async Task<string> RewriteAsync(string summary, IReadOnlyList<ChatMessageDto> history, string question, string fallback, CancellationToken cancellationToken)
+    private async Task<(string Question, string Status)> RewriteAsync(string summary, IReadOnlyList<ChatMessageDto> history, string question, string fallback, CancellationToken cancellationToken)
     {
         try
         {
@@ -158,10 +165,10 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
             var rewritten = Normalize(ChatPrompts.ExtractQuestion(await provider.RewriteQuestionAsync(ConversationContext(summary, history), question, timeout.Token)));
             // Anything odd falls back to the older regex-based follow-up handling.
-            return rewritten.Length is >= 3 and <= 300 && rewritten.IndexOfAny(['<', '>', '\0']) < 0 ? rewritten : fallback;
+            return rewritten.Length is >= 3 and <= 300 && rewritten.IndexOfAny(['<', '>', '\0']) < 0 ? (rewritten, rewritten == question ? "same" : "changed") : (fallback, "invalid");
         }
-        catch (AiProviderException) { return fallback; }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return fallback; }
+        catch (AiProviderException) { return (fallback, "failed"); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return (fallback, "timeout"); }
     }
 
     // Vector search can miss exact names (saints, hymns, Coptic terms), so add up to 3 full-text matches it did not return.
@@ -406,6 +413,7 @@ internal static class ChatEndpoints
                         catch (Exception) { /* insights are best effort and must never break the chat */ }
                     });
                 }
+                if (answer.Trace.Length > 0) context.Response.Headers["X-Chat-Trace"] = answer.Trace;
                 return Results.Ok(answer);
             }
             catch (AiProviderException exception)
