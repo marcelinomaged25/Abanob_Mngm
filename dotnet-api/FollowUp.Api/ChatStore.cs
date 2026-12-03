@@ -7,7 +7,7 @@ internal sealed record ChatConversationDto(string ConversationId, string Title, 
 
 internal sealed record ChatConversation(string ConversationId, string Title, string Summary, int SummaryMessageCount, int MessageCount, IReadOnlyList<ChatMessageDto> Messages);
 
-internal sealed class ChatStore(NpgsqlDataSource database)
+internal sealed class ChatStore([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)] NpgsqlDataSource database)
 {
     internal const int MaxConversations = 30;
     internal const int RecentMessages = 40;
