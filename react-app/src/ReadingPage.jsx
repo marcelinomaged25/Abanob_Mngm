@@ -454,7 +454,14 @@ export default function ReadingPage({ apiUrl }) {
             <strong>{error}</strong>
           </section>
         ) : (
-          <p className="reading-hint reading-center">جاري التحميل…</p>
+          <div className="reading-skeleton" aria-label="جاري التحميل…">
+            <div className="sk sk-header" />
+            <div className="sk sk-stats" />
+            <div className="sk sk-days" />
+            <div className="sk sk-chapter" />
+            <div className="sk sk-map" />
+            <p className="sk-text">جاري التحميل…</p>
+          </div>
         )}
       </main>
     );
