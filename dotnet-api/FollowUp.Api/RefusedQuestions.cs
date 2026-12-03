@@ -7,7 +7,7 @@ internal sealed record RefusedQuestionRow(long Id, string Question, int Times, D
 internal sealed record SourceGap(string Title, string Category, int[] FailedPages);
 
 // Stores only the cleaned question text, a count and dates. Never a session, IP, conversation or user identifier.
-internal sealed class RefusedQuestionStore(NpgsqlDataSource database)
+internal sealed class RefusedQuestionStore([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)] NpgsqlDataSource database)
 {
     internal const int MaxLength = 200;
     internal const int MaxRows = 500;
