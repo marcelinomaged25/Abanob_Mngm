@@ -8,6 +8,8 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: KIDS_DATABASE_URL
+        sync: false
       - key: APP_PASSWORD
         sync: false
       - key: APP_USERNAME
