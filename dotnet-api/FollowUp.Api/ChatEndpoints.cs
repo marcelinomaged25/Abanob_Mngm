@@ -71,7 +71,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                     }
                     // The lookups are independent, so run them together instead of one after the other.
                     var keywordTask = KeywordHitsAsync(contextualQuestion, cancellationToken);
-                    var searches = await Task.WhenAll(embeddings.Select(embedding => vectors.SearchAsync(embedding, provider.EmbeddingProfile, 24, cancellationToken)));
+                    var searches = await Task.WhenAll(embeddings.Select((embedding, index) => vectors.SearchAsync(embedding, provider.EmbeddingProfile, index == 0 ? 24 : 12, cancellationToken)));
                     var hits = MergeHits(searches);
                     var keywordHits = await keywordTask;
                     var selected = SelectHits(contextualQuestion, hits);
@@ -86,7 +86,7 @@ internal sealed class ChatEngine(KnowledgeStore store, ChatStore chats, IKnowled
                         answer = answer with { Trace = $"{(answer.Answer == Absent ? "selector_empty" : "answered")};{trace}" };
                         if (answer.Answer != Absent) answer = await VerifiedAsync(contextualQuestion, answer, cancellationToken);
                     }
-                    cache.Set(answerKey, answer, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) });
+                    cache.Set(answerKey, answer, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(60) });
                 }
                 if (revision != await store.RevisionAsync(cancellationToken)) throw new AiProviderException("sources_changed");
             }
