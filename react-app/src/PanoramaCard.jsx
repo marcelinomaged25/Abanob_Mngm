@@ -200,6 +200,10 @@ function ZoomPan({ children, mapWidth, mapHeight, yOffset, center }) {
     if (center) {
       x = vw / 2 - center.x * k;
       y = vh / 2 - (center.y + yOffset) * k;
+      // الخريطة لازم تملا الشاشة في البداية (من غير مساحة فاضية فوق أو جنب) حتى لو إصحاح النهارده على الحرف
+      const fitAxis = (pos, view, size) => (size <= view ? (view - size) / 2 : Math.min(0, Math.max(view - size, pos)));
+      x = fitAxis(x, vw, mapWidth * k);
+      y = fitAxis(y, vh, mapHeight * k);
     }
     apply({ x, y, ...clampPan(x, y, k, vw, vh), k });
     return undefined;
@@ -297,6 +301,10 @@ function ZoomPan({ children, mapWidth, mapHeight, yOffset, center }) {
     if (center) {
       x = vw / 2 - center.x * k;
       y = vh / 2 - (center.y + yOffset) * k;
+      // الخريطة لازم تملا الشاشة في البداية (من غير مساحة فاضية فوق أو جنب) حتى لو إصحاح النهارده على الحرف
+      const fitAxis = (pos, view, size) => (size <= view ? (view - size) / 2 : Math.min(0, Math.max(view - size, pos)));
+      x = fitAxis(x, vw, mapWidth * k);
+      y = fitAxis(y, vh, mapHeight * k);
     }
     apply({ ...clampPan(x, y, k, vw, vh), k });
   };
