@@ -1224,53 +1224,60 @@
 }
 
 /* ------------------------------------------------------------------
-   Panorama card: خريطة السفر في صفحة القراءة اليومية (.pano-*)
-   Historical parchment look (بوستر "رحلة في تاريخ العهد القديم"):
-   aged paper + burnt edges + scroll panels + wax seals + dotted route,
-   warm period colors (parchment, sepia ink, terracotta red, aged gold).
+   Panorama card: خريطة السفر — خريطة SVG توضيحية بأسلوب البوستر:
+   طريق متعرّج يربط أماكن الأحداث، لافتات خشبية للأقسام، أعلام للأحداث،
+   ونقاط إصحاحات على الطريق. Warm parchment palette.
 ------------------------------------------------------------------- */
 .panorama-card {
   position: relative;
-  color: #43301c;
-  border: 1px solid #b28a4a;
-  border-radius: 14px;
+  color: #46331b;
+  border: 1px solid #c39a55;
+  border-radius: 16px;
   background:
-    /* بقع قديمة خفيفة */
-    radial-gradient(180px 120px at 12% 88%, rgba(150, 105, 45, 0.14), transparent 70%),
-    radial-gradient(220px 150px at 88% 12%, rgba(150, 105, 45, 0.12), transparent 70%),
-    radial-gradient(120px 90px at 78% 78%, rgba(120, 80, 30, 0.1), transparent 70%),
-    /* ورق مصفر */
-    linear-gradient(160deg, #f4e8c6, #eedfae 55%, #e7d29b);
+    radial-gradient(140% 90% at 50% 42%, rgba(0, 0, 0, 0) 58%, rgba(120, 72, 22, 0.22) 88%, rgba(96, 55, 14, 0.34) 100%),
+    radial-gradient(210px 130px at 85% 16%, rgba(150, 105, 45, 0.09), transparent 70%),
+    linear-gradient(165deg, #f8edcb, #f2e2b2 55%, #edd9a2);
   box-shadow:
-    inset 0 0 60px rgba(122, 84, 36, 0.28),
-    inset 0 0 14px rgba(122, 84, 36, 0.22),
+    inset 0 0 26px rgba(122, 84, 36, 0.14),
     var(--shadow-md, 0 18px 38px -18px rgba(16, 32, 58, 0.22));
   overflow: hidden;
 }
-/* حبيبات الورق */
 .panorama-card::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.5;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.33 0 0 0 0 0.16 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.33 0 0 0 0 0.16 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .panorama-card > * {
   position: relative;
 }
 .panorama-card .reading-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: #a03d2c;
+}
+.panorama-card .reading-kicker::before,
+.panorama-card .reading-kicker::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: #b98a2f;
+  transform: rotate(45deg);
 }
 .panorama-head {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding-bottom: 16px;
-  margin-bottom: 16px;
-  border-bottom: 2px dashed rgba(122, 84, 36, 0.4);
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 3px double rgba(122, 84, 36, 0.45);
 }
 .panorama-head .reading-badge {
+  width: 46px;
+  height: 46px;
   background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 60%, #7e2c1f);
   border: 1px solid #7e2c1f;
   color: #f7ead0;
@@ -1278,265 +1285,169 @@
 }
 .panorama-title {
   margin: 0;
-  color: #43301c;
+  color: #3d2a12;
   font-family: var(--font-scripture, serif);
-  font-size: clamp(1.3rem, 4.6vw, 1.7rem);
+  font-size: clamp(1.35rem, 4.8vw, 1.75rem);
   line-height: 1.35;
 }
 .panorama-theme {
   margin: 2px 0 0;
   color: #8a6414;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 700;
+  font-style: italic;
 }
 
-/* Sections track: لوحات برواز مزخرف وحواف ملفوفة زي الرقع */
-.panorama-track {
-  display: flex;
-  gap: 12px;
+/* الخريطة: طريق متعرّج + أماكن + لافتات + أعلام، تسكرول أفقيًا على الموبايل */
+.map-scroll {
   overflow-x: auto;
-  padding: 4px 2px 12px;
-  scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
-}
-.pano-section {
-  position: relative;
-  flex: none;
-  scroll-snap-align: center;
-  width: 168px;
-  padding: 34px 14px 12px;
-  border: 1px solid #b28a4a;
-  outline: 1px dashed rgba(122, 84, 36, 0.45);
-  outline-offset: -5px;
-  border-radius: 8px;
+  border: 1px solid #c39a55;
+  border-radius: 14px;
   background:
-    /* حواف ملفوفة يمين وشمال */
-    linear-gradient(90deg, rgba(122, 84, 36, 0.22), transparent 9%, transparent 91%, rgba(122, 84, 36, 0.22)),
-    linear-gradient(165deg, #faf1d8, #f3e4ba);
-  box-shadow: inset 0 0 18px rgba(122, 84, 36, 0.16), 0 4px 10px rgba(80, 50, 16, 0.18);
-  color: #43301c;
+    radial-gradient(140% 90% at 50% 42%, rgba(0, 0, 0, 0) 58%, rgba(120, 72, 22, 0.20) 88%, rgba(96, 55, 14, 0.32) 100%),
+    linear-gradient(165deg, #f8edcb, #f2e2b2 55%, #edd9a2);
+  box-shadow: inset 0 0 18px rgba(122, 84, 36, 0.12);
 }
-.pano-section.active {
-  border: 2px solid #9c3a2b;
-  outline-color: rgba(156, 58, 43, 0.5);
-  box-shadow: inset 0 0 18px rgba(122, 84, 36, 0.16), 0 10px 24px -10px rgba(156, 58, 43, 0.55);
+.panorama-map {
+  display: block;
+  max-width: none; /* العرض الثابت 1200 هو اللي بيخليها تسكرول على الموبايل */
 }
-.pano-partof {
-  position: absolute;
-  top: 8px;
-  inset-inline-start: 10px;
-  inset-inline-end: 10px;
-  color: #8a6414;
-  font-size: 0.66rem;
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.map-route {
+  stroke: #7a5424;
+  stroke-width: 3.5;
+  fill: none;
+  stroke-dasharray: 10 7;
+  stroke-linecap: round;
+  opacity: 0.9;
 }
-.pano-section-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-/* ختم شمع */
-.pano-section-num {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 60%, #7e2c1f);
-  color: #f7ead0;
-  font-size: 0.8rem;
-  font-weight: 700;
-  box-shadow: 0 2px 5px rgba(80, 40, 16, 0.4);
-}
-.pano-section-top h4 {
-  margin: 0;
-  color: #4a2f16;
-  font-family: var(--font-scripture, serif);
-  font-size: 1.02rem;
-  font-weight: 700;
-  line-height: 1.4;
-}
-/* راية حمرا زي البوستر */
-.pano-range {
-  display: inline-block;
-  margin: 6px 0 10px;
-  padding: 2px 12px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #b04432, #93352a);
-  color: #f7ead0;
-  font-size: 0.74rem;
-  font-weight: 700;
-  box-shadow: 0 2px 4px rgba(80, 40, 16, 0.3);
-}
-.pano-chapters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.pano-ch {
-  display: inline-grid;
-  place-items: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 4px;
-  border: 1px solid rgba(122, 84, 36, 0.55);
-  border-radius: 7px;
-  background: #fbf4de;
-  color: #5a4022;
-  font-size: 0.76rem;
-  font-weight: 700;
-}
-.pano-ch.current {
-  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 62%, #7e2c1f);
-  border-color: #7e2c1f;
-  color: #f7ead0;
-  box-shadow: 0 0 0 3px rgba(156, 58, 43, 0.3), 0 2px 5px rgba(80, 40, 16, 0.35);
-}
-.pano-here {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 1px 10px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #b04432, #93352a);
-  color: #f7ead0;
-  font-size: 0.74rem;
-  font-weight: 700;
+.map-caption {
+  text-anchor: middle;
+  font-size: 12px;
+  fill: #8a6414;
+  font-style: italic;
+  opacity: 0.85;
 }
 
-/* Events */
-.panorama-block {
-  margin-top: 16px;
+/* الأماكن */
+.map-place circle {
+  fill: #7a5424;
+  stroke: #f4e8c6;
+  stroke-width: 1.5;
 }
-.panorama-block-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 10px;
-  color: #7e2c1f;
+.map-place-name {
+  text-anchor: middle;
+  font-size: 15px;
+  font-weight: 700;
+  fill: #4a2f16;
+  paint-order: stroke;
+  stroke: #f2e2b2;
+  stroke-width: 4;
   font-family: var(--font-scripture, serif);
-  font-size: 1.02rem;
-  font-weight: 700;
 }
-.panorama-block-title::after {
-  content: "";
-  flex: 1;
-  border-top: 2px dashed rgba(122, 84, 36, 0.35);
-}
-.panorama-events {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  -webkit-overflow-scrolling: touch;
-}
-.pano-event {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  padding: 7px 12px;
-  border: 1px solid rgba(122, 84, 36, 0.55);
-  border-radius: 99px;
-  background: #fbf4de;
-  color: #4a2f16;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-.pano-event b {
-  display: inline-grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 4px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 62%, #7e2c1f);
-  color: #f7ead0;
-  font-size: 0.74rem;
-}
-.pano-event.current {
-  background: linear-gradient(180deg, #b04432, #93352a);
-  border-color: #7e2c1f;
-  color: #f7ead0;
-}
-.pano-event.current b {
-  background: #fbf4de;
-  color: #7e2c1f;
+.map-place-note {
+  text-anchor: middle;
+  font-size: 10px;
+  fill: #7a5a33;
+  paint-order: stroke;
+  stroke: #f2e2b2;
+  stroke-width: 3;
 }
 
-/* Places strip: خط طريق منقّط زي الخرايت القديمة */
-.panorama-places {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  padding: 4px 2px 10px;
-  -webkit-overflow-scrolling: touch;
+/* لافتات الأقسام (لوح خشبي على عامود) */
+.map-signpost line {
+  stroke: #6e4419;
+  stroke-width: 3;
 }
-.pano-place {
-  position: relative;
-  flex: none;
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  min-width: 86px;
-  padding-top: 14px;
-  text-align: center;
-  color: #43301c;
+.map-signpost rect {
+  fill: url(#pano-wood);
+  stroke: #5e3c14;
+  stroke-width: 1.2;
 }
-.pano-place::before {
-  content: "";
-  position: absolute;
-  top: 4px;
-  inset-inline-start: -50%;
-  width: 100%;
-  border-top: 2px dashed rgba(122, 84, 36, 0.55);
-}
-.pano-place:first-child::before {
-  display: none;
-}
-.pano-place i {
-  position: absolute;
-  top: 0;
-  width: 10px;
-  height: 10px;
-  border: 2px solid #7a5424;
-  border-radius: 50%;
-  background: #f4e8c6;
-}
-.pano-place b {
-  color: #4a2f16;
-  font-size: 0.8rem;
+.map-signpost-title {
+  text-anchor: middle;
+  font-size: 12.5px;
   font-weight: 700;
+  fill: #f9edcd;
+  font-family: var(--font-scripture, serif);
 }
-.pano-place small {
-  color: #7a5a33;
-  font-size: 0.68rem;
-  line-height: 1.5;
+.map-signpost-range {
+  text-anchor: middle;
+  font-size: 9px;
+  fill: #e8c98a;
 }
-.pano-place.current i {
-  border-color: #7e2c1f;
-  background: radial-gradient(circle at 32% 28%, #c6553f, #9c3a2b 62%, #7e2c1f);
-  box-shadow: 0 0 0 4px rgba(156, 58, 43, 0.25);
+
+/* أعلام الأحداث */
+.map-flag line {
+  stroke: #6e4419;
+  stroke-width: 2;
 }
-.pano-place.current b {
-  color: #7e2c1f;
+.map-flag path {
+  fill: #a03d2c;
+  stroke: #7e2c1f;
 }
+.map-flag text {
+  text-anchor: middle;
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: #7e2c1f;
+  paint-order: stroke;
+  stroke: #f2e2b2;
+  stroke-width: 3;
+}
+
+/* نقاط الإصحاحات */
+.map-ms-circle {
+  fill: #f7ecc9;
+  stroke: #8a6a35;
+  stroke-width: 1.8;
+}
+.map-ms-num {
+  text-anchor: middle;
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #46331b;
+  pointer-events: none;
+}
+.map-ms.current .map-ms-circle {
+  fill: url(#pano-seal);
+  stroke: #7e2c1f;
+}
+.map-ms.current .map-ms-num {
+  font-size: 11px;
+  fill: #f7ead0;
+}
+.map-ms-halo {
+  fill: none;
+  stroke: #9c3a2b;
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+
+/* لافتة "إنت هنا" */
+.map-here line {
+  stroke: #7e2c1f;
+  stroke-width: 2;
+}
+.map-here rect {
+  fill: #a03d2c;
+  stroke: #7e2c1f;
+}
+.map-here text {
+  text-anchor: middle;
+  font-size: 11.5px;
+  font-weight: 700;
+  fill: #f7ead0;
+}
+
 .panorama-note {
-  margin: 2px 0 0;
-  color: #7a5a33;
-  font-size: 0.72rem;
+  margin: 10px 2px 0;
+  font-size: 0.78rem;
+  color: #8a6a35;
 }
 .panorama-source {
-  margin: 14px 0 0;
-  padding-top: 12px;
-  border-top: 2px dashed rgba(122, 84, 36, 0.4);
-  color: #6d4f2a;
-  font-size: 0.72rem;
-  line-height: 1.7;
+  margin: 6px 2px 0;
+  font-size: 0.78rem;
+  color: #8a6a35;
 }
 .panorama-source a {
   color: #a03d2c;
