@@ -12,6 +12,8 @@ import {
   Trophy,
   XCircle,
 } from "lucide-react";
+import PanoramaCard from "./PanoramaCard.jsx";
+import { panoramaForLabel } from "./panorama";
 import "./reading.css";
 
 const TOKEN_KEYS = ["reading-child-token", "parent-notification-child-token"];
@@ -491,6 +493,9 @@ export default function ReadingPage({ apiUrl }) {
   // the main flow without one.
   if (!selected) return notice(<Sparkles size={30} />, "جاري التحميل…", "لحظة كده ونجهز الإصحاح.");
 
+  // بانوراما السفر: بتظهر طول فترة قراءة سفر ليه داتا بانوراما (دلوقتي: إنجيل متى).
+  const panorama = panoramaForLabel(selected.label);
+
   return (
     <main className="reading-page" dir="rtl">
       {header}
@@ -598,6 +603,7 @@ export default function ReadingPage({ apiUrl }) {
           />
         )}
       </section>
+      {panorama && <PanoramaCard book={panorama.book} chapter={panorama.chapter} />}
       <p className="reading-hint reading-center">
         <a href="/league">شوف ترتيبك في دوري أبانوب</a>
       </p>
