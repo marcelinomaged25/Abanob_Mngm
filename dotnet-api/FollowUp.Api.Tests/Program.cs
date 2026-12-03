@@ -304,8 +304,8 @@ Check(ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "ب", "ج",
 Check(ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "ب", "ج"], 0, 1) is not null && ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "أ", "ج", "د"], 0, 1) is not null && ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "ب", "ج", "د"], 4, 1) is not null && ReadingQuiz.ValidateQuestion("سؤال تجريبي؟", ["أ", "ب", "ج", "د"], 0, 11) is not null, "invalid questions rejected");
 var quizRows = new[]
 {
-    new QuizQuestionRow(1, 1, 1, "س1", ["أ", "ب", "ج", "د"], 0, 1, "", "approved"),
-    new QuizQuestionRow(2, 1, 1, "س2", ["أ", "ب", "ج", "د"], 3, 3, "", "approved")
+    new QuizQuestionRow(1, 1, 1, "س1", ["أ", "ب", "ج", "د"], 0, 1, "", "approved", false),
+    new QuizQuestionRow(2, 1, 1, "س2", ["أ", "ب", "ج", "د"], 3, 3, "", "approved", false)
 };
 Check(ReadingQuiz.Grade(quizRows, [new(1, 0), new(2, 3)]) is (2, 4, 4), "all correct earns the sum of question points");
 Check(ReadingQuiz.Grade(quizRows, [new(1, 0), new(2, 1)]) is (1, 1, 4), "points follow each question's own value");
@@ -342,6 +342,9 @@ var mergeB = hit with { Id = Guid.NewGuid(), Similarity = 0.50 };
 var merged = ChatEngine.MergeHits([[mergeA], [mergeA with { Similarity = 0.70 }, mergeB]]);
 Check(merged.Length == 2 && merged.Single(value => value.Id == mergeA.Id).Similarity == 0.70, "merged searches keep each chunk once with its best similarity");
 Check(ChatPrompts.EvidenceInstruction.Contains("سؤال عن عدد") && ChatPrompts.RewriteInstruction.Contains("مش 14 يعني"), "prompts cover count and confirmation questions");
+
+var traced = new ChatAnswer("x", [], 0, "c", Trace: "selector_empty;rewrite=same");
+Check(!System.Text.Json.JsonSerializer.Serialize(traced).Contains("selector_empty") && !System.Text.Json.JsonSerializer.Serialize(traced).Contains("Trace"), "debug trace never appears in the public answer JSON");
 
 var embedCalls = 0;
 var flaky = await ChatEngine.EmbedWithRetryAsync(() => ++embedCalls < 3 ? Task.FromException<float[][]>(new AiProviderException("provider_rate_limit")) : Task.FromResult(new[] { new[] { 1f } }), TimeSpan.Zero, CancellationToken.None);
