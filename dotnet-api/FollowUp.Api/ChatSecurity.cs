@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Npgsql;
 
-internal sealed class ChatSecurity(NpgsqlDataSource database, IConfiguration configuration)
+internal sealed class ChatSecurity([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)] NpgsqlDataSource database, IConfiguration configuration)
 {
     private readonly byte[] signingKey = SHA256.HashData(Encoding.UTF8.GetBytes(!string.IsNullOrWhiteSpace(configuration["CHAT_SESSION_SECRET"]) ? configuration["CHAT_SESSION_SECRET"]! : configuration["APP_PASSWORD"] ?? throw new InvalidOperationException("Chat session secret is required.")));
 
