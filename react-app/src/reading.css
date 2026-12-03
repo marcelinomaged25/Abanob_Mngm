@@ -1298,9 +1298,9 @@
   font-style: italic;
 }
 
-/* الخريطة: طريق متعرّج + أماكن + لافتات + أعلام، تسكرول أفقيًا على الموبايل */
+/* الخريطة جوّه الكارت: نظرة عامة ثابتة بعرض الكارت، من غير أي سكرول أو تحريك (التحريك جوّه «تكبير» بس) */
 .map-scroll {
-  overflow-x: auto;
+  overflow: hidden;
   border: 1px solid #c39a55;
   border-radius: 14px;
   background:
@@ -1310,7 +1310,10 @@
 }
 .panorama-map {
   display: block;
-  max-width: none; /* العرض الثابت 1200 هو اللي بيخليها تسكرول على الموبايل */
+}
+.map-scroll .panorama-map {
+  width: 100%;
+  height: auto;
 }
 .map-route {
   stroke: #7a5424;
@@ -1359,7 +1362,8 @@
   stroke-width: 3;
 }
 .map-signpost rect {
-  fill: url(#pano-wood);
+  /* لون ثابت بدل الجريدينت: مرجع url(#pano-wood) كان مكسور بعد تغيير الـids، وعلى أندرويد كروم الجريدينت بيختفي تحت التكبير */
+  fill: #7c4f1e;
   stroke: #5e3c14;
   stroke-width: 1.2;
 }
@@ -1409,7 +1413,7 @@
   pointer-events: none;
 }
 .map-ms.current .map-ms-circle {
-  fill: url(#pano-seal);
+  fill: #9c3a2b;
   stroke: #7e2c1f;
 }
 .map-ms.current .map-ms-num {
@@ -1670,13 +1674,5 @@
 .map-zoom-overlay .map-signpost-range { font-size: 10.5px; }
 .map-zoom-overlay .map-flag text { font-size: 12px; }
 .map-zoom-overlay .map-caption { font-size: 14px; }
-.map-zoom-overlay .map-signpost rect { fill: url(#pano-wood-zoom); }
-.map-zoom-overlay .map-ms.current .map-ms-circle { fill: url(#pano-seal-zoom); }
 
-/* قراءة أريح جوّه الكارت على الموبايل: الخريطة أعرض 45% مع نفس السكرول الأفقي */
-@media (max-width: 640px) {
-  .map-scroll .panorama-map {
-    width: 1740px;
-    height: auto;
-  }
-}
+
