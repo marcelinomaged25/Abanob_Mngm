@@ -11,14 +11,19 @@ LoadEnvironmentFile(FindEnvironmentFile());
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "http://localhost:5080");
 var connectionString = ConnectionString(Environment.GetEnvironmentVariable("DATABASE_URL") ?? builder.Configuration.GetConnectionString("Database") ?? "");
+var kidsConnectionString = ConnectionString(Environment.GetEnvironmentVariable("KIDS_DATABASE_URL") ?? "");
 var appPassword = Environment.GetEnvironmentVariable("APP_PASSWORD") ?? "";
 var appUsername = Environment.GetEnvironmentVariable("APP_USERNAME") ?? "admin";
 var frontendOrigin = Environment.GetEnvironmentVariable("FRONTEND_ORIGIN") ?? "http://localhost:5173";
 if (string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Set DATABASE_URL before starting the API.");
 if (string.IsNullOrWhiteSpace(appPassword)) throw new InvalidOperationException("Set APP_PASSWORD before starting the API.");
 
-var dataSource = NpgsqlDataSource.Create(connectionString);
+// heavy = chat, knowledge sources, embeddings (DATABASE_URL). kids = everything else; the same database unless KIDS_DATABASE_URL is set.
+var heavySource = NpgsqlDataSource.Create(connectionString);
+var splitDatabases = !string.IsNullOrWhiteSpace(kidsConnectionString) && kidsConnectionString != connectionString;
+var dataSource = splitDatabases ? NpgsqlDataSource.Create(kidsConnectionString) : heavySource;
 builder.Services.AddSingleton(dataSource);
+builder.Services.AddKeyedSingleton(ApiHelpers.HeavyDatabaseKey, heavySource);
 builder.Services.AddHttpClient("knowledge-ai", client => client.Timeout = Timeout.InfiniteTimeSpan);
 builder.Services.AddSingleton<GeminiAiProvider>();
 builder.Services.AddSingleton<IAiProvider, AiProviderRouter>();
@@ -83,11 +88,20 @@ await using (var transaction = await connection.BeginTransactionAsync())
     await transaction.CommitAsync();
 }
 
-await KnowledgeEndpoints.InitializeAsync(dataSource);
-_ = app.Services.GetRequiredService<KnowledgeStore>().EnsureVectorIndexAsync(CancellationToken.None);
-await ChatSecurity.InitializeAsync(dataSource);
-await ChatStore.InitializeAsync(dataSource);
-await RefusedQuestionStore.InitializeAsync(dataSource);
+// The heavy database can be unreachable (for example its transfer quota is used up). That must not take the children,
+// attendance and quiz parts of the app down, so a failure here is logged and the chat simply stays unavailable.
+try
+{
+    await KnowledgeEndpoints.InitializeAsync(heavySource);
+    await ChatSecurity.InitializeAsync(heavySource);
+    await ChatStore.InitializeAsync(heavySource);
+    await RefusedQuestionStore.InitializeAsync(heavySource);
+    _ = app.Services.GetRequiredService<KnowledgeStore>().EnsureVectorIndexAsync(CancellationToken.None);
+}
+catch (Exception error) when (splitDatabases && error is NpgsqlException or TimeoutException or InvalidOperationException)
+{
+    app.Logger.LogError("Chat database unavailable at startup ({Type}); chat is disabled until the next restart.", error.GetType().Name);
+}
 ChatEndpoints.Map(app);
 ReadingQuizEndpoints.MapPublic(app);
 app.MapGet("/health", async (NpgsqlDataSource db, CancellationToken cancellationToken) =>
