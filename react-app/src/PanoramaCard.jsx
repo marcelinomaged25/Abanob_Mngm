@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Map, MapPin } from "lucide-react";
+import matthew from "./panorama/matthew.js";
+
+// داتا الأسفار بتتحمّل مع المكوّن ده (React.lazy في صفحة القراءة)، مش مع الصفحة.
+const BOOKS = { "إنجيل متى": matthew };
 
 // كارت بانوراما السفر: خريطة توضيحية لرحلة السفر بتظهر في صفحة القراءة
 // اليومية طول فترة قراءة السفر، وإصحاح النهارده متعلّم عليها.
@@ -26,8 +30,9 @@ function splitTitle(title) {
   return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
 }
 
-export default function PanoramaCard({ book, chapter }) {
-  const map = book.map;
+export default function PanoramaCard({ bookName, chapter }) {
+  const book = BOOKS[bookName] || null;
+  const map = book ? book.map : null;
   const scrollRef = useRef(null);
   const routeRef = useRef(null);
   const todayRef = useRef(null);
@@ -83,7 +88,7 @@ export default function PanoramaCard({ book, chapter }) {
     const today = pt(chapter);
     const bannerDir = map.bannerSide?.[chapter] || -1;
     setLayout({ milestones, signposts, flags, today, bannerDir });
-  }, [map, book.chapters, chapter]);
+  }, [map, book?.chapters, chapter]);
 
   // لفّ الخريطة عشان إصحاح النهارده يكون في النص
   useEffect(() => {
@@ -281,17 +286,6 @@ export default function PanoramaCard({ book, chapter }) {
         </div>
       )}
 
-      <p className="panorama-note">
-        الخريطة رسم توضيحي: أماكنها حقيقية الاتجاهات (الجليل شمالاً وأورشليم
-        جنوباً ومصر في الجنوب الغربي) لكن المقاسات والمسافات تقريبية، مش خريطة
-        جغرافية دقيقة. دوس على أي رقم إصحاح على الطريق تشوف حدثه.
-      </p>
-      <p className="panorama-source">
-        المحتوى من {book.source.name} ·{" "}
-        <a href={book.source.url} target="_blank" rel="noreferrer">
-          المصدر
-        </a>
-      </p>
     </section>
   );
 }
