@@ -3,9 +3,10 @@ import { Map as MapIcon, MapPin, Maximize2, X } from "lucide-react";
 import matthew from "./panorama/matthew.js";
 import mark from "./panorama/mark.js";
 import luke from "./panorama/luke.js";
+import john from "./panorama/john.js";
 
 // داتا الأسفار بتتحمّل مع المكوّن ده (React.lazy في صفحة القراءة)، مش مع الصفحة.
-const BOOKS = { "إنجيل متى": matthew, "إنجيل مرقس": mark, "إنجيل لوقا": luke };
+const BOOKS = { "إنجيل متى": matthew, "إنجيل مرقس": mark, "إنجيل لوقا": luke, "إنجيل يوحنا": john };
 
 // كارت بانوراما السفر: خريطة توضيحية لرحلة السفر بتظهر في صفحة القراءة
 // اليومية طول فترة قراءة السفر، وإصحاح النهارده متعلّم عليها.
