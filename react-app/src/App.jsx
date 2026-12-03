@@ -10,6 +10,8 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  BookOpenCheck,
+  Brain,
   CalendarDays,
   Camera,
   Check,
@@ -23,6 +25,8 @@ import {
   Home,
   Languages,
   LayoutDashboard,
+  LibraryBig,
+  Lightbulb,
   LoaderCircle,
   LogOut,
   MapPin,
@@ -37,6 +41,7 @@ import {
   Plus,
   QrCode,
   Search,
+  SquarePlay,
   Star,
   Sun,
   Trash2,
@@ -2725,7 +2730,7 @@ function ContentManagementChooser({ onChoose }) {
           className="content-management-option"
           onClick={() => onChoose("learning-admin")}
         >
-          <BookOpen size={27} />
+          <Lightbulb size={27} />
           <strong>إدارة المناهج</strong>
           <span>إضافة مواد وروابط لقاءات الجمعة.</span>
           <ChevronLeft size={19} />
@@ -2737,19 +2742,19 @@ function ContentManagementChooser({ onChoose }) {
           <ChevronLeft size={19} />
         </button>
         <button type="button" className="content-management-option" onClick={() => onChoose("books-admin")}>
-          <BookOpen size={27} />
+          <LibraryBig size={27} />
           <strong>إدارة الكتب</strong>
           <span>إضافة الكتب وأغلفتها وروابطها للأولاد.</span>
           <ChevronLeft size={19} />
         </button>
         <button type="button" className="content-management-option" onClick={() => onChoose("bible-admin")}>
-          <BookOpen size={27} />
+          <SquarePlay size={27} />
           <strong>إدارة فيديوهات الكتاب المقدس</strong>
           <span>أضف التصنيفات وفيديوهات الكتاب المقدس بروابطها.</span>
           <ChevronLeft size={19} />
         </button>
         <button type="button" className="content-management-option" onClick={() => onChoose("quiz-admin")}>
-          <BookOpen size={27} />
+          <BookOpenCheck size={27} />
           <strong>إدارة الأسئلة</strong>
           <span>أسئلة القراءة اليومية للعهد الجديد: توليد ومراجعة واعتماد.</span>
           <ChevronLeft size={19} />
@@ -2759,7 +2764,7 @@ function ContentManagementChooser({ onChoose }) {
           className="content-management-option"
           onClick={() => onChoose("knowledge-admin")}
         >
-          <BookOpen size={27} />
+          <Brain size={27} />
           <strong>قاعدة المعرفة</strong>
           <span>إدارة مصادر التعليم والفهرسة لشات خادم الكنيسة.</span>
           <ChevronLeft size={19} />
@@ -3463,7 +3468,7 @@ function PublicNavigation({ subtitle, homeActions }) {
             <ChevronLeft size={17} />
           </a>
           <a href="/learning">
-            <BookOpen size={18} />
+            <Lightbulb size={18} />
             <span>إحنا اتعلمنا إيه؟</span>
             <ChevronLeft size={17} />
           </a>
@@ -3473,8 +3478,8 @@ function PublicNavigation({ subtitle, homeActions }) {
             <ChevronLeft size={17} />
           </a>
           <a href="/bible">
-            <BookOpen size={18} />
-            <span>الكتاب المقدس</span>
+            <SquarePlay size={18} />
+            <span>فتفوتة</span>
             <ChevronLeft size={17} />
           </a>
         </section>
@@ -3491,7 +3496,7 @@ function PublicNavigation({ subtitle, homeActions }) {
             <ExternalLink size={15} />
           </a>
           <a href="/books">
-            <BookOpen size={18} />
+            <LibraryBig size={18} />
             <span>كتب</span>
             <ChevronLeft size={17} />
           </a>
