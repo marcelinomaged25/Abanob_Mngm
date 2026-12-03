@@ -1571,7 +1571,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: max(10px, env(safe-area-inset-top)) 14px 10px;
 }
 .map-zoom-title {
   margin: 0;
@@ -1583,7 +1583,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 7px 14px;
+  min-height: 44px;
+  padding: 7px 16px;
   border: 1px solid #c39a55;
   border-radius: 999px;
   background: #fffaf0;
@@ -1593,9 +1594,14 @@
   font-weight: 700;
   cursor: pointer;
 }
-.map-zoom-surface {
+.map-zoom-stage {
   flex: 1;
   position: relative;
+  min-height: 0;
+}
+.map-zoom-surface {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   touch-action: none;
   cursor: grab;
@@ -1610,8 +1616,45 @@
   transform-origin: 0 0;
   will-change: transform;
 }
+.map-zoom-controls {
+  position: absolute;
+  inset-inline-start: 12px;
+  bottom: 14px;
+  display: grid;
+  gap: 8px;
+}
+.map-zoom-controls button {
+  width: 48px;
+  height: 48px;
+  border: 1px solid #c39a55;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #5a4320;
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(96, 55, 14, 0.25);
+}
+.map-zoom-controls button:active {
+  background: #f1dfae;
+}
+.map-zoom-open:focus-visible,
+.map-zoom-close:focus-visible,
+.map-zoom-controls button:focus-visible,
+.map-zoom-surface:focus-visible {
+  outline: 3px solid #8a2e1f;
+  outline-offset: 2px;
+}
+.map-zoom-surface:focus-visible {
+  outline-width: 2px;
+  outline-offset: -4px;
+  outline-color: rgba(138, 46, 31, 0.55);
+}
+.map-zoom-open { min-height: 44px; }
 .map-zoom-hint {
-  margin: 6px 0 10px;
+  margin: 6px 0 max(10px, env(safe-area-inset-bottom));
   text-align: center;
   font-size: 0.75rem;
   color: #7a5a33;
