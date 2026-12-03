@@ -15,7 +15,7 @@ internal sealed class KnowledgeLeaseLostException : Exception
     internal KnowledgeLeaseLostException() : base("The knowledge ingestion lease is no longer owned by this worker.") { }
 }
 
-internal sealed partial class KnowledgeStore(NpgsqlDataSource db) : IKnowledgeVectorStore
+internal sealed partial class KnowledgeStore([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)] NpgsqlDataSource db) : IKnowledgeVectorStore
 {
     private const string SourceColumns = "source_id,title,category,author,file_name,permission_note,created_at,is_active,status,page_count,chunk_count,failed_pages,error_message,indexed_at";
 
