@@ -10,9 +10,10 @@ import cor1 from "./panorama/cor1.js";
 import cor2 from "./panorama/cor2.js";
 import gal from "./panorama/gal.js";
 import eph from "./panorama/eph.js";
+import phil from "./panorama/phil.js";
 
 // داتا الأسفار بتتحمّل مع المكوّن ده (React.lazy في صفحة القراءة)، مش مع الصفحة.
-const BOOKS = { "إنجيل متى": matthew, "إنجيل مرقس": mark, "إنجيل لوقا": luke, "إنجيل يوحنا": john, "أعمال الرسل": acts, "رسالة رومية": romans, "رسالة كورنثوس الأولى": cor1, "رسالة كورنثوس الثانية": cor2, "رسالة غلاطية": gal, "رسالة أفسس": eph };
+const BOOKS = { "إنجيل متى": matthew, "إنجيل مرقس": mark, "إنجيل لوقا": luke, "إنجيل يوحنا": john, "أعمال الرسل": acts, "رسالة رومية": romans, "رسالة كورنثوس الأولى": cor1, "رسالة كورنثوس الثانية": cor2, "رسالة غلاطية": gal, "رسالة أفسس": eph, "رسالة فيلبي": phil };
 
 // كارت بانوراما السفر: خريطة توضيحية لرحلة السفر بتظهر في صفحة القراءة
 // اليومية طول فترة قراءة السفر، وإصحاح النهارده متعلّم عليها.
