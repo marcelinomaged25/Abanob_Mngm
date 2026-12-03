@@ -1222,3 +1222,276 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------
+   Panorama card: خريطة السفر في صفحة القراءة اليومية (.pano-*)
+   Navy canvas like the hero, with paper scroll panels and gold markers,
+   matching the poster-style panorama inspiration.
+------------------------------------------------------------------- */
+.panorama-card {
+  color: #fff;
+  border: none;
+  background:
+    radial-gradient(360px 160px at 92% 0%, rgba(236, 197, 100, 0.22), transparent 70%),
+    linear-gradient(135deg, var(--navy-800, #0b2344), var(--navy-600, #17416f));
+  overflow: hidden;
+}
+.panorama-card .reading-kicker {
+  color: var(--gold-bright, #ecc564);
+}
+.panorama-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.25);
+}
+.panorama-head .reading-badge {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(236, 197, 100, 0.45);
+  color: var(--gold-bright, #ecc564);
+}
+.panorama-title {
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-scripture, serif);
+  font-size: clamp(1.3rem, 4.6vw, 1.7rem);
+  line-height: 1.35;
+}
+.panorama-theme {
+  margin: 2px 0 0;
+  color: var(--gold-bright, #ecc564);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* Sections track */
+.panorama-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 2px 12px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+.pano-section {
+  position: relative;
+  flex: none;
+  scroll-snap-align: center;
+  width: 168px;
+  padding: 34px 12px 12px;
+  border: 1px solid rgba(236, 197, 100, 0.25);
+  border-radius: 18px;
+  background: var(--paper, #fff);
+  color: var(--ink, #122138);
+}
+.pano-section.active {
+  border: 2px solid var(--gold, #d3a63a);
+  box-shadow: 0 12px 26px -12px rgba(236, 197, 100, 0.55);
+}
+.pano-partof {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 10px;
+  inset-inline-end: 10px;
+  color: var(--gold-deep, #a4791f);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pano-section-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pano-section-num {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--navy, #0b2344);
+  color: var(--gold-bright, #ecc564);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.pano-section-top h4 {
+  margin: 0;
+  color: var(--navy-800, #0b2344);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.pano-range {
+  display: inline-block;
+  margin: 6px 0 10px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--gold-soft, rgba(211, 166, 58, 0.14));
+  color: var(--gold-deep, #a4791f);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.pano-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.pano-ch {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong, rgba(18, 33, 56, 0.14));
+  border-radius: 9px;
+  background: var(--canvas, #edf0f5);
+  color: var(--ink-soft, #2b3b54);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.pano-ch.current {
+  background: var(--gold, #d3a63a);
+  border-color: var(--gold-deep, #a4791f);
+  color: var(--navy-900, #071a33);
+  box-shadow: 0 0 0 3px rgba(211, 166, 58, 0.35);
+}
+.pano-here {
+  display: block;
+  margin-top: 10px;
+  color: var(--gold-deep, #a4791f);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+/* Events */
+.panorama-block {
+  margin-top: 16px;
+}
+.panorama-block-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  color: var(--gold-bright, #ecc564);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.panorama-events {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  -webkit-overflow-scrolling: touch;
+}
+.pano-event {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.pano-event b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 50%;
+  background: var(--gold, #d3a63a);
+  color: var(--navy-900, #071a33);
+  font-size: 0.74rem;
+}
+.pano-event.current {
+  background: var(--gold, #d3a63a);
+  border-color: var(--gold-bright, #ecc564);
+  color: var(--navy-900, #071a33);
+}
+.pano-event.current b {
+  background: var(--navy-800, #0b2344);
+  color: var(--gold-bright, #ecc564);
+}
+
+/* Places strip */
+.panorama-places {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  -webkit-overflow-scrolling: touch;
+}
+.pano-place {
+  position: relative;
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 86px;
+  padding-top: 14px;
+  text-align: center;
+  color: #fff;
+}
+.pano-place::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  inset-inline-start: -50%;
+  width: 100%;
+  border-top: 2px dashed rgba(236, 197, 100, 0.35);
+}
+.pano-place:first-child::before {
+  display: none;
+}
+.pano-place i {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--gold-bright, #ecc564);
+  border-radius: 50%;
+  background: var(--navy-800, #0b2344);
+}
+.pano-place b {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.pano-place small {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+.pano-place.current i {
+  background: var(--gold, #d3a63a);
+  box-shadow: 0 0 0 4px rgba(211, 166, 58, 0.35);
+}
+.pano-place.current b {
+  color: var(--gold-bright, #ecc564);
+}
+.panorama-note {
+  margin: 2px 0 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.72rem;
+}
+.panorama-source {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 0.72rem;
+  line-height: 1.7;
+}
+.panorama-source a {
+  color: var(--gold-bright, #ecc564);
+  font-weight: 700;
+}
