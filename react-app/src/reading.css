@@ -1535,26 +1535,105 @@
   opacity: 0.55;
 }
 
-/* زرار الرجوع لشاشة اختيار الاسم */
-.reading-topbar {
-  display: flex;
-  justify-content: flex-start;
-}
-.reading-back {
+/* زرار تكبير الخريطة */
+.map-zoom-open {
+  margin-inline-start: auto;
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 14px;
-  border: 1px solid var(--line, rgba(18, 33, 56, 0.09));
+  gap: 5px;
+  padding: 7px 14px;
+  border: 1px solid #c39a55;
   border-radius: 999px;
-  background: #fff;
-  color: #5a4320;
+  background: #fdf6e3;
+  color: #6b4d1f;
   font: inherit;
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
 }
-.reading-back:hover {
-  border-color: var(--gold, #d3a63a);
-  background: #fdf6e3;
+.map-zoom-open:hover {
+  background: #f6e8c4;
+}
+
+/* شاشة التكبير: الخريطة لوحدها على خلفية برشمنت */
+.map-zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(140% 90% at 50% 42%, rgba(0, 0, 0, 0) 60%, rgba(120, 72, 22, 0.16) 90%, rgba(96, 55, 14, 0.26) 100%),
+    linear-gradient(165deg, #f8edcb, #f2e2b2 55%, #edd9a2);
+}
+.map-zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+}
+.map-zoom-title {
+  margin: 0;
+  font-weight: 800;
+  color: #5a4320;
+  font-size: 1rem;
+}
+.map-zoom-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 14px;
+  border: 1px solid #c39a55;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #6b4d1f;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.map-zoom-surface {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.map-zoom-surface:active {
+  cursor: grabbing;
+}
+.map-zoom-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.map-zoom-hint {
+  margin: 6px 0 10px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #7a5a33;
+}
+
+/* خطوط أكبر جوّه شاشة التكبير */
+.map-zoom-overlay .map-place-name { font-size: 18px; }
+.map-zoom-overlay .map-place-note { font-size: 12px; }
+.map-zoom-overlay .map-ms-num { font-size: 11px; }
+.map-zoom-overlay .map-ms.current .map-ms-num { font-size: 12.5px; }
+.map-zoom-overlay .map-signpost-title { font-size: 14px; }
+.map-zoom-overlay .map-signpost-plain { font-size: 11px; }
+.map-zoom-overlay .map-signpost-range { font-size: 10.5px; }
+.map-zoom-overlay .map-flag text { font-size: 12px; }
+.map-zoom-overlay .map-caption { font-size: 14px; }
+.map-zoom-overlay .map-signpost rect { fill: url(#pano-wood-zoom); }
+.map-zoom-overlay .map-ms.current .map-ms-circle { fill: url(#pano-seal-zoom); }
+
+/* قراءة أريح جوّه الكارت على الموبايل: الخريطة أعرض 45% مع نفس السكرول الأفقي */
+@media (max-width: 640px) {
+  .map-scroll .panorama-map {
+    width: 1740px;
+    height: auto;
+  }
 }
