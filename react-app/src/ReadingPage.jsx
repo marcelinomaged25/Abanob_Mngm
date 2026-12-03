@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
@@ -12,8 +12,11 @@ import {
   Trophy,
   XCircle,
 } from "lucide-react";
-import PanoramaCard from "./PanoramaCard.jsx";
 import { panoramaForLabel } from "./panorama";
+
+// البانوراما (الخريطة + داتا السفر) بتتحمّل لوحدها بعد ما الصفحة تفتح،
+// عشان الصفحة تظهر فورًا والخريطة تنزل بهدوء مكانها.
+const PanoramaCard = lazy(() => import("./PanoramaCard.jsx"));
 import "./reading.css";
 
 const TOKEN_KEYS = ["reading-child-token", "parent-notification-child-token"];
@@ -454,14 +457,7 @@ export default function ReadingPage({ apiUrl }) {
             <strong>{error}</strong>
           </section>
         ) : (
-          <div className="reading-skeleton" aria-label="جاري التحميل…">
-            <div className="sk sk-header" />
-            <div className="sk sk-stats" />
-            <div className="sk sk-days" />
-            <div className="sk sk-chapter" />
-            <div className="sk sk-map" />
-            <p className="sk-text">جاري التحميل…</p>
-          </div>
+          <p className="reading-hint reading-center">جاري التحميل…</p>
         )}
       </main>
     );
@@ -610,7 +606,18 @@ export default function ReadingPage({ apiUrl }) {
           />
         )}
       </section>
-      {panorama && <PanoramaCard book={panorama.book} chapter={panorama.chapter} />}
+      {panorama && (
+        <Suspense
+          fallback={
+            <section className="reading-card panorama-card map-lazy" aria-label="جاري تحميل الخريطة…">
+              <div className="map-lazy-box" />
+              <p className="map-lazy-text">بنجهّز خريطة السفر…</p>
+            </section>
+          }
+        >
+          <PanoramaCard bookName={panorama.bookName} chapter={panorama.chapter} />
+        </Suspense>
+      )}
       <p className="reading-hint reading-center">
         <a href="/league">شوف ترتيبك في دوري أبانوب</a>
       </p>
