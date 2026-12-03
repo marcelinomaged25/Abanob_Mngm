@@ -1439,21 +1439,6 @@
   fill: #f7ead0;
 }
 
-.panorama-note {
-  margin: 10px 2px 0;
-  font-size: 0.78rem;
-  color: #8a6a35;
-}
-.panorama-source {
-  margin: 6px 2px 0;
-  font-size: 0.78rem;
-  color: #8a6a35;
-}
-.panorama-source a {
-  color: #a03d2c;
-  font-weight: 700;
-}
-
 /* لافتة القسم: سطر التوضيح البسيط */
 .map-signpost-plain {
   text-anchor: middle;
@@ -1518,32 +1503,31 @@
   flex-wrap: wrap;
 }
 
-/* هيكل تحميل صفحة القراءة - نفس شكل الصفحة عشان مفيش قفزة في الشكل */
-.reading-skeleton {
+/* مكان مؤقت للخريطة لحد ما مكوّن البانوراما يتحمّل (الصفحة نفسها بتفتح فورًا) */
+.map-lazy {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 18px;
 }
-.reading-skeleton .sk {
+.map-lazy-box {
+  width: 100%;
+  height: 150px;
   border-radius: 14px;
-  background: linear-gradient(100deg, #e8e2d2 40%, #f4efe0 50%, #e8e2d2 60%);
+  border: 1px solid #c39a55;
+  background: linear-gradient(100deg, #f2e2b2 40%, #f8edcb 50%, #f2e2b2 60%);
   background-size: 200% 100%;
-  animation: sk-pulse 1.3s linear infinite;
+  animation: map-lazy-pulse 1.3s linear infinite;
 }
-.reading-skeleton .sk-header { height: 118px; }
-.reading-skeleton .sk-stats { height: 64px; }
-.reading-skeleton .sk-days { height: 54px; }
-.reading-skeleton .sk-chapter { height: 240px; }
-.reading-skeleton .sk-map { height: 420px; }
-@keyframes sk-pulse {
+.map-lazy-text {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #8a6a35;
+}
+@keyframes map-lazy-pulse {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
-}
-.reading-skeleton .sk-text {
-  text-align: center;
-  color: #8a6a35;
-  font-size: 0.85rem;
-  font-weight: 700;
 }
 .map-signpost-leader {
   stroke: #6e4419 !important;
