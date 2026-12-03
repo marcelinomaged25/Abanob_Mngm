@@ -264,23 +264,80 @@ function ZoomPan({ children, mapWidth, mapHeight, yOffset, center }) {
     gesture.current = null;
   };
 
+  // أزرار + / − وإعادة الضبط: بديل للمس بصباعين (مرجع ui-ux-pro-max: تنقّل الخريطة من غير سحب)
+  const zoomBy = (factor) => {
+    const el = surfaceRef.current;
+    if (!el || !tf.current) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.width / 2;
+    const cy = rect.height / 2;
+    const k = clampK(tf.current.k * factor);
+    const x = cx - ((cx - tf.current.x) * k) / tf.current.k;
+    const y = cy - ((cy - tf.current.y) * k) / tf.current.k;
+    apply({ x, y, ...clampPan(x, y, k, rect.width, rect.height), k });
+  };
+  const panBy = (dx, dy) => {
+    const el = surfaceRef.current;
+    if (!el || !tf.current) return;
+    const rect = el.getBoundingClientRect();
+    const { k } = tf.current;
+    const x = tf.current.x + dx;
+    const y = tf.current.y + dy;
+    apply({ x, y, ...clampPan(x, y, k, rect.width, rect.height), k });
+  };
+  const resetView = () => {
+    const el = surfaceRef.current;
+    if (!el) return;
+    const vw = el.clientWidth;
+    const vh = el.clientHeight;
+    const k = clampK((vw / mapWidth) * 2.6);
+    let x = (vw - mapWidth * k) / 2;
+    let y = (vh - mapHeight * k) / 2;
+    if (center) {
+      x = vw / 2 - center.x * k;
+      y = vh / 2 - (center.y + yOffset) * k;
+    }
+    apply({ ...clampPan(x, y, k, vw, vh), k });
+  };
+  const onKeyDown = (e) => {
+    const step = 60;
+    if (e.key === "+" || e.key === "=") zoomBy(1.25);
+    else if (e.key === "-" || e.key === "_") zoomBy(1 / 1.25);
+    else if (e.key === "ArrowLeft") panBy(step, 0);
+    else if (e.key === "ArrowRight") panBy(-step, 0);
+    else if (e.key === "ArrowUp") panBy(0, step);
+    else if (e.key === "ArrowDown") panBy(0, -step);
+    else return;
+    e.preventDefault();
+  };
+
   return (
-    <div
-      ref={surfaceRef}
-      className="map-zoom-surface"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-    >
-      <div ref={innerRef} className="map-zoom-inner">
-        {children}
+    <div className="map-zoom-stage">
+      <div
+        ref={surfaceRef}
+        className="map-zoom-surface"
+        tabIndex={0}
+        role="application"
+        aria-label="الخريطة: الأسهم للتحريك وعلامتا + و − للتكبير"
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+      >
+        <div ref={innerRef} className="map-zoom-inner">
+          {children}
+        </div>
+      </div>
+      <div className="map-zoom-controls" dir="ltr">
+        <button type="button" onClick={() => zoomBy(1.3)} aria-label="تكبير">+</button>
+        <button type="button" onClick={() => zoomBy(1 / 1.3)} aria-label="تصغير">−</button>
+        <button type="button" onClick={resetView} aria-label="ارجع لمكان النهارده" className="map-zoom-reset">◎</button>
       </div>
     </div>
   );
 }
 
-// توسيط عنصر أفقيًا جوّه شريط سكرول من غير ما نحرّك سكرول الصفحة نفسها.
 function centerHorizontally(container, element) {
   if (!container || !element) return;
   const cRect = container.getBoundingClientRect();
@@ -375,6 +432,8 @@ export default function PanoramaCard({ bookName, chapter }) {
 
   // شاشة التكبير: فتحها بيضيف خطوة في الهيستوري عشان زرار «رجوع» في الموبايل يقفلها
   const [zoomOpen, setZoomOpen] = useState(false);
+  const openBtnRef = useRef(null);
+  const closeBtnRef = useRef(null);
   const openZoom = useCallback(() => {
     window.history.pushState({ panoZoom: true }, "");
     setZoomOpen(true);
@@ -394,11 +453,14 @@ export default function PanoramaCard({ bookName, chapter }) {
       if (e.key === "Escape") closeZoom();
     };
     document.addEventListener("keydown", onKey);
+    closeBtnRef.current?.focus();
+    const opener = openBtnRef.current;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      opener?.focus();
     };
   }, [zoomOpen, closeZoom]);
 
@@ -422,7 +484,7 @@ export default function PanoramaCard({ bookName, chapter }) {
           <h3 className="panorama-title">{book.book}</h3>
           <p className="panorama-theme">{book.theme}</p>
         </div>
-        <button type="button" className="map-zoom-open" onClick={openZoom} aria-label="تكبير الخريطة ملء الشاشة">
+        <button type="button" ref={openBtnRef} className="map-zoom-open" onClick={openZoom} aria-label="تكبير الخريطة ملء الشاشة">
           <Maximize2 size={17} />
           <span>تكبير</span>
         </button>
@@ -468,7 +530,7 @@ export default function PanoramaCard({ bookName, chapter }) {
         <div className="map-zoom-overlay" role="dialog" aria-modal="true" aria-label={`خريطة ${book.book} مكبّرة`}>
           <div className="map-zoom-bar">
             <p className="map-zoom-title">خريطة {book.book}</p>
-            <button type="button" className="map-zoom-close" onClick={closeZoom} aria-label="قفل التكبير">
+            <button type="button" ref={closeBtnRef} className="map-zoom-close" onClick={closeZoom} aria-label="قفل التكبير">
               <X size={19} />
               <span>قفل</span>
             </button>
