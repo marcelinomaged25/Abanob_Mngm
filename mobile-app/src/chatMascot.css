@@ -121,6 +121,16 @@
   }
 }
 
+html.native-app .chat-mascot {
+  animation: none;
+  filter: none;
+  box-shadow: 0 8px 18px rgba(12, 32, 58, 0.25);
+  will-change: auto;
+}
+html.native-app .chat-mascot-ripple {
+  display: none;
+}
+
 .chat-gate {
   min-height: 100vh;
   display: grid;
