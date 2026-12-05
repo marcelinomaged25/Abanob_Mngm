@@ -349,12 +349,12 @@ internal static class ChatEndpoints
             context.HttpContext.Response.Headers.CacheControl = "no-store";
             return await next(context);
         });
-        chat.MapGet("/health", async ([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)] NpgsqlDataSource database, IAiProvider provider, CancellationToken cancellationToken) =>
+        chat.MapGet("/health", async ([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)] NpgsqlDataSource database, IAiProvider provider, IKnowledgeVectorStore vectors, CancellationToken cancellationToken) =>
         {
             await using var connection = await database.OpenConnectionAsync(cancellationToken);
             await using var command = new NpgsqlCommand("select 1", connection);
             await command.ExecuteScalarAsync(cancellationToken);
-            return Results.Ok(new { ok = true, providerConfigured = provider.IsConfigured, mode = "source-only", embeddingProfile = provider.EmbeddingProfile });
+            return Results.Ok(new { ok = true, providerConfigured = provider.IsConfigured, mode = "source-only", embeddingProfile = provider.EmbeddingProfile, vectorStore = vectors.StoreName });
         });
         chat.MapPost("/session", async (HttpContext context, ChatSecurity security, CancellationToken cancellationToken) =>
         {
