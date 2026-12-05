@@ -2,12 +2,15 @@
 
 html.native-app {
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: contain;
+  scroll-behavior: auto;
 }
 
+/* background-attachment: fixed with multi-layer radial gradients forces full-page
+   software repaints on every scroll frame in Android WebView. Use a normal scrolling
+   background so the compositor handles scrolling at 60fps. */
 html.native-app body {
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
+  background-attachment: scroll !important;
+  background-image: linear-gradient(180deg, #f3f5f9 0%, #eceff5 44%, #f1f0eb 100%) !important;
 }
 
 /* Remove 300ms tap delay on interactive controls. */
@@ -20,19 +23,22 @@ html.native-app [role="button"] {
   touch-action: manipulation;
 }
 
-/* backdrop-filter: blur() is the #1 cause of scroll jank in Android WebView.
+/* backdrop-filter: blur() is a major cause of scroll jank in Android WebView.
    Disable it inside the native app and keep surfaces crisp and legible. */
-html.native-app *,
-html.native-app *::before,
-html.native-app *::after {
+html.native-app * {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-/* Promote fixed/sticky headers & floating mascot to their own compositor layer. */
-html.native-app .global-nav,
-html.native-app .topbar,
+/* Disable continuous 60fps drift/ripple animations and expensive drop-shadow filter
+   on the floating mascot inside Android WebView so the GPU stays idle between scrolls. */
 html.native-app .chat-mascot {
-  will-change: transform;
-  transform: translateZ(0);
+  animation: none !important;
+  filter: none !important;
+  box-shadow: 0 8px 18px rgba(12, 32, 58, 0.25);
+  will-change: auto;
+}
+
+html.native-app .chat-mascot-ripple {
+  display: none !important;
 }

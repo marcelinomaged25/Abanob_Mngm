@@ -103,8 +103,9 @@ export async function setupNative() {
     else App.exitApp();
   });
 
-  // Check for OTA updates on startup and whenever the user returns to the app.
-  void checkForOtaUpdate();
+  // Check for OTA updates shortly after startup (so it never competes with initial render)
+  // and whenever the user returns to the app.
+  setTimeout(() => void checkForOtaUpdate(), 6000);
   App.addListener("appStateChange", ({ isActive }) => {
     if (isActive) void checkForOtaUpdate();
   });
