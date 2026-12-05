@@ -1,9 +1,11 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
+import ChatMascot from "./ChatMascot.jsx";
 import { setupNative } from "./native.js";
 import "./styles.css";
 import "./theme.css";
+import "./mobile-perf.css";
 
 class AppBoundary extends React.Component {
   state = { error: null };
@@ -50,6 +52,7 @@ createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <AppBoundary>
       <App />
+      <ChatMascot />
     </AppBoundary>
   </React.StrictMode>,
 );

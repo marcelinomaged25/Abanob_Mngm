@@ -6,6 +6,9 @@
     "backgroundColor": "#07152f"
   },
   "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false
+    },
     "SystemBars": {
       "insetsHandling": "disable",
       "style": "LIGHT"

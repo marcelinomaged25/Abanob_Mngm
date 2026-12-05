@@ -9,6 +9,11 @@ export const publicSiteUrl = (import.meta.env.VITE_PUBLIC_SITE_URL || "https://a
   "",
 );
 
+// Self-hosted OTA manifest published automatically by GitHub Actions on every push to `mobile-app`.
+const OTA_MANIFEST_URL =
+  import.meta.env.VITE_OTA_MANIFEST_URL ||
+  "https://github.com/marcelinomaged25/Abanob_Mngm/releases/download/mobile-ota/update.json";
+
 const Printer = registerPlugin("Printer");
 
 const blobToBase64 = (blob) =>
@@ -42,8 +47,34 @@ export async function saveBlob(blob, filename) {
   try {
     await Share.share({ title: filename, files: [uri], dialogTitle: "حفظ أو مشاركة الملف" });
   } catch (error) {
-    // Closing the share sheet without choosing an app is not an error for the user.
     if (!/cancel/i.test(String(error?.message || error))) throw error;
+  }
+}
+
+let checkingOta = false;
+async function checkForOtaUpdate() {
+  if (!isNative || checkingOta || !OTA_MANIFEST_URL) return;
+  checkingOta = true;
+  try {
+    const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
+    const response = await fetch(`${OTA_MANIFEST_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!response.ok) return;
+    const manifest = await response.json();
+    if (!manifest?.version || !manifest?.url) return;
+
+    const current = await CapacitorUpdater.current();
+    if (current?.bundle?.version === manifest.version) return;
+
+    const downloaded = await CapacitorUpdater.download({
+      url: manifest.url,
+      version: manifest.version,
+    });
+    // Apply smoothly on the next app launch/background-resume so we never interrupt the user mid-screen.
+    await CapacitorUpdater.next({ id: downloaded.id });
+  } catch {
+    // Offline or no release published yet — silently ignore.
+  } finally {
+    checkingOta = false;
   }
 }
 
@@ -51,8 +82,15 @@ export async function setupNative() {
   if (!isNative) return;
   document.documentElement.classList.add("native-app");
 
-  // window.print() does nothing inside an Android WebView; route it to the system print dialog
-  // (which also offers "Save as PDF").
+  // Tell Capgo the current bundle booted cleanly so it never rolls back.
+  try {
+    const { CapacitorUpdater } = await import("@capgo/capacitor-updater");
+    await CapacitorUpdater.notifyAppReady();
+  } catch {
+    // Ignore if plugin unavailable.
+  }
+
+  // window.print() does nothing inside an Android WebView; route it to the system print dialog.
   if (Capacitor.getPlatform() === "android") {
     window.print = () => {
       Printer.print({ name: document.title || "خورس أبانوب" }).catch(() => {});
@@ -63,6 +101,12 @@ export async function setupNative() {
   App.addListener("backButton", ({ canGoBack }) => {
     if (canGoBack && window.location.pathname !== "/") window.history.back();
     else App.exitApp();
+  });
+
+  // Check for OTA updates on startup and whenever the user returns to the app.
+  void checkForOtaUpdate();
+  App.addListener("appStateChange", ({ isActive }) => {
+    if (isActive) void checkForOtaUpdate();
   });
 
   if (Capacitor.getPlatform() === "android") {

@@ -1,12 +1,18 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ChatPage from "./ChatPage";
+import ChatGate from "./ChatGate";
+import { isChatUnlocked } from "./chatAccess.js";
+import KnowledgeAdminPage from "./KnowledgeAdminPage";
 import ReadingPage from "./ReadingPage";
 import ReadingQuizAdminPage from "./ReadingQuizAdminPage";
+import ChatInsightsPanel from "./ChatInsightsPanel";
 import { publicSiteUrl, saveBlob } from "./native.js";
 import {
   BarChart3,
   Bell,
   BookOpen,
   BookOpenCheck,
+  Brain,
   CalendarDays,
   Camera,
   Check,
@@ -937,8 +943,7 @@ export default function App() {
         headers: { "X-App-Password": password, "X-App-Username": username },
       });
       if (!response.ok) throw new Error("تعذر تصدير التقرير");
-      const blob = await response.blob();
-      await saveBlob(blob, `follow-up-visits-${today()}.csv`);
+      await saveBlob(await response.blob(), `follow-up-visits-${today()}.csv`);
       setNotice("تم تصدير التقرير");
     } catch (exportError) {
       setError(exportError.message);
@@ -969,8 +974,7 @@ export default function App() {
         headers: { "X-App-Password": password, "X-App-Username": username },
       });
       if (!response.ok) throw new Error("تعذر تجهيز التقرير الكامل");
-      const blob = await response.blob();
-      await saveBlob(blob, `choir-reports-${today()}.xlsx`);
+      await saveBlob(await response.blob(), `choir-reports-${today()}.xlsx`);
       setNotice("تم تنزيل ملف Excel الكامل");
     } catch (exportError) {
       setError(exportError.message || "تعذر تنزيل التقرير الكامل");
@@ -1165,6 +1169,8 @@ export default function App() {
   }
 
   if (publicQrToken) return <PublicAttendancePage token={publicQrToken} />;
+  if (["/ask-about-ritual", "/ask-about-ritual/"].includes(window.location.pathname))
+    return isChatUnlocked() ? <ChatPage apiUrl={apiUrl} autoFocus /> : <ChatGate />;
   if (isLearningPage) return <PublicLearningPage />;
   if (isBooksPage) return <PublicBooksPage />;
   if (isBiblePage) return <PublicBiblePage />;
@@ -1557,6 +1563,15 @@ export default function App() {
           />
         )}
         {mode === "content-admin" && <ContentManagementChooser onChoose={switchMode} />}
+        {mode === "knowledge-admin" && (
+          <section>
+            <button type="button" className="secondary-button" onClick={() => switchMode("content-admin")}>
+              <ChevronRight size={17} /> العودة لإدارة الأنشطة
+            </button>
+            <KnowledgeAdminPage apiUrl={apiUrl} username={username} password={password} />
+            <ChatInsightsPanel request={request} />
+          </section>
+        )}
         {mode === "quiz-admin" && (
           <ReadingQuizAdminPage request={request} onBack={() => switchMode("content-admin")} />
         )}
@@ -2724,6 +2739,16 @@ function ContentManagementChooser({ onChoose }) {
           <BookOpenCheck size={27} />
           <strong>إدارة الأسئلة</strong>
           <span>أسئلة القراءة اليومية للعهد الجديد: توليد ومراجعة واعتماد.</span>
+          <ChevronLeft size={19} />
+        </button>
+        <button
+          type="button"
+          className="content-management-option"
+          onClick={() => onChoose("knowledge-admin")}
+        >
+          <Brain size={27} />
+          <strong>قاعدة المعرفة</strong>
+          <span>إدارة مصادر التعليم والفهرسة لشات خادم الكنيسة.</span>
           <ChevronLeft size={19} />
         </button>
       </div>
