@@ -1,0 +1,38 @@
+/* Mobile WebView performance & feel optimizations (only active inside the native app). */
+
+html.native-app {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+html.native-app body {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* Remove 300ms tap delay on interactive controls. */
+html.native-app button,
+html.native-app a,
+html.native-app input,
+html.native-app select,
+html.native-app textarea,
+html.native-app [role="button"] {
+  touch-action: manipulation;
+}
+
+/* backdrop-filter: blur() is the #1 cause of scroll jank in Android WebView.
+   Disable it inside the native app and keep surfaces crisp and legible. */
+html.native-app *,
+html.native-app *::before,
+html.native-app *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Promote fixed/sticky headers & floating mascot to their own compositor layer. */
+html.native-app .global-nav,
+html.native-app .topbar,
+html.native-app .chat-mascot {
+  will-change: transform;
+  transform: translateZ(0);
+}
