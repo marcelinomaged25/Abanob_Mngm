@@ -25,10 +25,23 @@ var dataSource = splitDatabases ? NpgsqlDataSource.Create(kidsConnectionString) 
 builder.Services.AddSingleton(dataSource);
 builder.Services.AddKeyedSingleton(ApiHelpers.HeavyDatabaseKey, heavySource);
 builder.Services.AddHttpClient("knowledge-ai", client => client.Timeout = Timeout.InfiniteTimeSpan);
+builder.Services.AddHttpClient("qdrant", client => client.Timeout = Timeout.InfiniteTimeSpan);
 builder.Services.AddSingleton<GeminiAiProvider>();
 builder.Services.AddSingleton<IAiProvider, AiProviderRouter>();
 builder.Services.AddSingleton<KnowledgeStore>();
-builder.Services.AddSingleton<IKnowledgeVectorStore>(services => services.GetRequiredService<KnowledgeStore>());
+// Qdrant is opt-in: without QDRANT_URL and QDRANT_API_KEY the chat keeps using the Postgres retrieval path unchanged.
+var qdrantOptions = QdrantOptions.FromEnvironment();
+if (qdrantOptions is null)
+    builder.Services.AddSingleton<IKnowledgeVectorStore>(services => services.GetRequiredService<KnowledgeStore>());
+else
+{
+    builder.Services.AddSingleton(qdrantOptions);
+    builder.Services.AddSingleton<QdrantVectorStore>();
+    builder.Services.AddSingleton<IKnowledgeVectorStore>(services => new FallbackVectorStore(
+        services.GetRequiredService<QdrantVectorStore>(),
+        services.GetRequiredService<KnowledgeStore>(),
+        services.GetService<ILogger<FallbackVectorStore>>()));
+}
 builder.Services.AddSingleton<ChatSecurity>();
 builder.Services.AddSingleton<ChatStore>();
 builder.Services.AddSingleton<RefusedQuestionStore>();
@@ -52,6 +65,9 @@ builder.Services.AddCors(options => options.AddPolicy("frontend", policy => poli
     .AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+app.Logger.LogInformation(qdrantOptions is null
+    ? "Vector retrieval: Postgres (QDRANT_URL and QDRANT_API_KEY are not both set)."
+    : "Vector retrieval: Qdrant collection {Collection} with Postgres fallback.", qdrantOptions?.Collection);
 app.UseForwardedHeaders();
 app.UseCors("frontend");
 
