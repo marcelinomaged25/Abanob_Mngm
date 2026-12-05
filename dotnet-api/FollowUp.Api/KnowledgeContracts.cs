@@ -44,6 +44,8 @@ internal interface IEmbeddingProvider
 
 internal interface IKnowledgeVectorStore
 {
+    // Retrieval backend in use, reported by the chat health endpoint.
+    string StoreName => "postgres";
     Task<IReadOnlyList<KnowledgeHit>> SearchAsync(float[] embedding, string profile, int topK, CancellationToken cancellationToken);
     // Keyword (full-text) search over normalized chunk text. Stores without it return nothing.
     Task<IReadOnlyList<KnowledgeHit>> KeywordSearchAsync(string[] terms, string profile, int topK, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<KnowledgeHit>>(Array.Empty<KnowledgeHit>());

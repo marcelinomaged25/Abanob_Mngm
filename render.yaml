@@ -44,6 +44,14 @@ services:
         value: 12
       - key: KNOWLEDGE_OCR_TIMEOUT_SECONDS
         value: 110
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: QDRANT_COLLECTION
+        value: knowledge_chunks
+      - key: QDRANT_TIMEOUT_SECONDS
+        value: 5
   - type: web
     name: abanoub-knowledge-ocr
     runtime: docker

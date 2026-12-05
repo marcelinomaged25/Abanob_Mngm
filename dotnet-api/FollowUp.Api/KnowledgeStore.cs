@@ -26,6 +26,24 @@ internal sealed partial class KnowledgeStore([FromKeyedServices(ApiHelpers.Heavy
         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
     }
 
+    // Every chunk in the heavy database, for the check that the Qdrant copy is still complete.
+    internal async Task<long> TotalChunkCountAsync(CancellationToken ct)
+    {
+        await using var command = db.CreateCommand("SELECT count(*) FROM knowledge_chunks");
+        return Convert.ToInt64(await command.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
+    }
+
+    // Source ids that may be shown to the chat: active, ready, and carrying a permission note. Qdrant filters on this
+    // list so the same rule that guards the Postgres path also guards the vector path.
+    internal async Task<string[]> EligibleSourceIdsAsync(CancellationToken ct)
+    {
+        await using var command = db.CreateCommand("SELECT source_id::text FROM knowledge_sources WHERE is_active AND status='ready' AND length(btrim(permission_note))>0 ORDER BY source_id");
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var ids = new List<string>();
+        while (await reader.ReadAsync(ct)) ids.Add(reader.GetString(0));
+        return ids.ToArray();
+    }
+
     internal async Task<IReadOnlyList<KnowledgeSourceDto>> SourcesAsync(CancellationToken ct)
     {
         await using var command = db.CreateCommand($"SELECT {SourceColumns} FROM knowledge_sources ORDER BY created_at DESC,source_id");
