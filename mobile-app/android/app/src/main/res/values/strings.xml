@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">خورس أبانوب</string>
+    <string name="title_activity_main">خورس أبانوب</string>
+    <string name="package_name">com.abanoub.choir</string>
+    <string name="custom_url_scheme">com.abanoub.choir</string>
+</resources>

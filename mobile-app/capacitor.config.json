@@ -1,0 +1,17 @@
+{
+  "appId": "com.abanoub.choir",
+  "appName": "خورس أبانوب",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#07152f"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "style": "LIGHT"
+    },
+    "EdgeToEdge": {
+      "backgroundColor": "#07152f"
+    }
+  }
+}
