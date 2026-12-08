@@ -1,0 +1,1493 @@
+{
+  "source": "https://www.copticchanter.com/catalog/v1/index.json",
+  "schema": 2,
+  "version": "ae1a4312c8e3c7e8",
+  "catalogUpdated": "2026-12-08T03:19:27Z",
+  "importedAt": "2026-12-08",
+  "hymnUrlTemplate": "https://www.copticchanter.com/hymn/?id=",
+  "shelves": [
+    {
+      "id": "seasons",
+      "titles": {
+        "ar": "المواسم",
+        "en": "Seasons"
+      },
+      "collections": [
+        {
+          "id": "annual",
+          "titles": {
+            "ar": "السنوي",
+            "en": "Regular Tune"
+          },
+          "sections": [
+            {
+              "service": "",
+              "entries": [
+                "ni-ethnos-tero",
+                "ten-thinou",
+                "ten-theeno",
+                "tennav",
+                "first-hoos",
+                "lobsh-first-hoos-hcoc-minor",
+                "second-hoos",
+                "second-hoos-lobsh-hcoc-minor",
+                "third-hoos",
+                "aripalin",
+                "tenoue-n-khok-hcoc-medium",
+                "fourth-hoos",
+                "commemoration-of-saints",
+                "doxology-virgin-midnight",
+                "first-sunday-psali",
+                "second-sunday-psali",
+                "leepon",
+                "sunday-theotokia-1",
+                "sunday-theotokia-2",
+                "sunday-theotokia-3",
+                "sunday-theotokia-4",
+                "sunday-theotokia-5",
+                "sunday-theotokia-6",
+                "shere-ne-maria",
+                "semoti",
+                "shashf-ensop",
+                "sunday-theotokia-9",
+                "teoi-enhekanos",
+                "sunday-theotokia-11",
+                "sunday-theotokia-12",
+                "sunday-theotokia-13",
+                "sunday-theotokia-14",
+                "sunday-theotokia-15",
+                "nim-ghar",
+                "adam-theotokias-conclusion",
+                "conclusion-midnight-praises",
+                "concluding-canon-annual-liturgy",
+                "morning-doxology"
+              ]
+            },
+            {
+              "service": "raising-of-incense",
+              "entries": [
+                "verses-cymbals-annual",
+                "intro-doxologies-annual",
+                "doxology-st-mary-vespers",
+                "doxology-st-mary-matins",
+                "doxology-archangel-michael",
+                "doxology-heavenly-orders",
+                "doxology-john-baptist-1",
+                "doxology-john-baptist-2",
+                "st-mark-doxology-first-one",
+                "conclusion-doxologies-annual-english-chie",
+                "ten-oosht-evol-vespers-matins",
+                "kyrie-eleison-major",
+                "gospel-response-matins-annual",
+                "concluding-canon-annual"
+              ]
+            },
+            {
+              "service": "liturgy",
+              "entries": [
+                "hymn-of-the-blessing",
+                "paralex-shere-maria",
+                "alleluia-offertory",
+                "glory-father-offertory-english-chie",
+                "this-is-the-day",
+                "the-thought-of-man",
+                "sotees-ameen-major",
+                "sotees-ameen-fast",
+                "tai-shouri",
+                "censer-annual",
+                "hetenyat-annual-english-chie-288",
+                "hetenyat-annual",
+                "hetenyat-combined-ibrahim-ayad",
+                "pi-ehmot-ghar-small",
+                "perfect-blessing-annual-english-chie",
+                "praxis-response-annual",
+                "praxis-response-annual-major",
+                "agios-annual",
+                "liturgy-gospel-response-annual",
+                "ten-oosht-evol-basil",
+                "ten-oosht-evol-gregory",
+                "reconciliation-prayer-and-with-your-spirit-english",
+                "reconciliation-prayer-lord-have-mercy-english",
+                "reconciliation-response-basil",
+                "aspasmos-adam-annual",
+                "anaphora-responses-basil",
+                "anaphora-responses-gregory",
+                "aspasmos-watos-annual",
+                "cherubim-response",
+                "anaphora-amen-english",
+                "anaphora-amen-i-believe-english",
+                "anaphora-according-to-your-mercy-english",
+                "institution-narrative-truly-we-believe-english",
+                "institution-narrative-body-we-believe-that-this-is-true-amen-english",
+                "institution-narrative-body-first-amen-english",
+                "institution-narrative-body-second-amen-english",
+                "institution-narrative-body-third-amen-english",
+                "institution-narrative-body-we-believe-we-confess-english",
+                "institution-narrative-body-this-is-true-english",
+                "institution-narrative-blood-again-we-believe-we-confess-english",
+                "institution-narrative-blood-this-is-also-true-amen-english",
+                "amen-ton-thanaton",
+                "we-praise-you-english",
+                "i-believe-amen-english",
+                "again-i-believe-amen-english",
+                "lord-have-mercy-3x-english",
+                "seven-short-litanies-have-mercy-upon-us-english",
+                "eleison-imas",
+                "je-nai-nan",
+                "have-mercy-gregorian-english",
+                "seven-short-litanies-lord-have-mercy-english",
+                "nature-litany-lord-have-mercy-3x-english",
+                "oblations-litany-lord-have-mercy-english",
+                "ere-po-esmo-may-their-holy-blessing",
+                "os-ein-response",
+                "intro-to-fraction-and-with-your-spirit-english",
+                "intro-to-fraction-amen-english",
+                "intro-to-fraction-we-worship-your-holy-body-english",
+                "intro-to-fraction-and-your-precious-blood-english",
+                "intro-to-fraction-lord-have-mercy-english",
+                "intro-to-fraction-and-with-your-spirit-2-english",
+                "fraction-lord-have-mercy-english",
+                "in-christ-jesus-our-lord-english",
+                "before-you-o-lord-english",
+                "and-with-your-spirit-english",
+                "amen-lord-have-mercy-3x-english",
+                "and-with-your-spirit-2-english",
+                "one-is-the-all-holy-father-english",
+                "confession-first-amen-english",
+                "confession-second-amen-english",
+                "confession-amen-i-believe-english",
+                "distribution-annual-psalm-150",
+                "pi-oik"
+              ]
+            },
+            {
+              "service": "special",
+              "entries": [
+                "aspazisti",
+                "ti-galilee",
+                "ti-stoli"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fasts",
+      "titles": {
+        "ar": "الأصوام",
+        "en": "Fasts"
+      },
+      "collections": [
+        {
+          "id": "kiahk",
+          "titles": {
+            "ar": "كيهك",
+            "en": "Kiahk"
+          },
+          "sections": [
+            {
+              "service": "midnight-praises",
+              "entries": [
+                "adam-psali-kiahk-1",
+                "kal-el-rab-lemousa-hcoc",
+                "adam-psali-kiahk-2",
+                "fal-noratel-ma-dawoud-hcoc",
+                "adam-psali-kiahk-3",
+                "tenoueh-ensok-kiahk",
+                "tenen",
+                "psalm-150-kiahk",
+                "aritenthonti",
+                "sunday-theotokia-arabic-explanation-1-hcoc",
+                "sunday-theotokia-arabic-explanation-2-hcoc",
+                "sunday-theotokia-arabic-explanation-3-hcoc",
+                "sunday-theotokia-arabic-explanation-4-hcoc",
+                "sunday-theotokia-arabic-explanation-5-hcoc",
+                "sunday-theotokia-arabic-explanation-6-hcoc",
+                "sunday-theotokia-arabic-explanation-7-hcoc"
+              ]
+            },
+            {
+              "service": "raising-of-incense",
+              "entries": [
+                "verses-cymbals-kiahk",
+                "intro-doxologies-kiahk",
+                "doxology-kiahk-1",
+                "doxology-kiahk-2",
+                "doxology-kiahk-3",
+                "doxology-kiahk-4",
+                "doxology-kiahk-5",
+                "doxology-kiahk-6",
+                "conclusion-kiahk"
+              ]
+            },
+            {
+              "service": "liturgy",
+              "entries": [
+                "hetenyat-kiahk",
+                "praxis-response-gabriel-kiahk",
+                "praxis-response-kiahk",
+                "praxis-mohayar-kiahk",
+                "psalm-kiahk",
+                "gospel-response-kiahk-sunday-2",
+                "gospel-response-kiahk-sunday-3",
+                "aspasmos-adam-kiahk",
+                "distribution-kiahk-psalm-150",
+                "distribution-kiahk-psalm-150-intro",
+                "distribution-kiahk-psalm-150-verses",
+                "distribution-kiahk-psalm-150-conclusion",
+                "distribution-kiahk"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "holy-week",
+          "titles": {
+            "ar": "أسبوع الآلام",
+            "en": "Holy Week"
+          },
+          "sections": [
+            {
+              "service": "",
+              "entries": [
+                "ou-katikisis",
+                "fai-etafenf",
+                "ti-shouri-major"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "apostles-fast",
+          "titles": {
+            "ar": "صوم الرسل",
+            "en": "Apostles' Fast"
+          },
+          "sections": [
+            {
+              "service": "raising-of-incense",
+              "entries": [
+                "second-doxology-apostles"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "feasts",
+      "titles": {
+        "ar": "الأعياد",
+        "en": "Feasts"
+      },
+      "collections": [
+        {
+          "id": "common-hymns",
+          "titles": {
+            "ar": "ألحان عامة",
+            "en": "Common hymns"
+          },
+          "sections": [
+            {
+              "service": "raising-of-incense",
+              "entries": [
+                "verses-cymbals-feasts-intro",
+                "seven-tunes-1",
+                "seven-tunes-2"
+              ]
+            },
+            {
+              "service": "liturgy",
+              "entries": [
+                "joyful-agios-intro"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "feast-of-the-cross",
+          "titles": {
+            "ar": "عيد الصليب",
+            "en": "Feast of the Cross"
+          },
+          "sections": [
+            {
+              "service": "raising-of-incense",
+              "entries": [
+                "concluding-canon-feast-cross",
+                "verse-cymbals-feast-cross"
+              ]
+            },
+            {
+              "service": "liturgy",
+              "entries": [
+                "gospel-response-feast-cross",
+                "praxis-response-feast-cross"
+              ]
+            },
+            {
+              "service": "special",
+              "entries": [
+                "procession-refrain-feast-cross"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nativity",
+          "titles": {
+            "ar": "الميلاد",
+            "en": "Nativity"
+          },
+          "sections": [
+            {
+              "service": "raising-of-incense",
+              "entries": [
+                "verses-cymbals-nativity",
+                "doxology-nativity-1",
+                "matins-gospel-response-nativity"
+              ]
+            },
+            {
+              "service": "liturgy",
+              "entries": [
+                "hetenya-nativity",
+                "praxis-response-nativity",
+                "pi-gen-misi",
+                "mohayar-nativity",
+                "agios-nativity",
+                "sengari-psalm-nativity",
+                "sengari-psalm-nativity-major",
+                "psalm-response-nativity",
+                "gospel-response-nativity",
+                "aspasmos-adam-nativity",
+                "aspasmos-watos-nativity",
+                "distribution-alleluia-nativity",
+                "distribution-response-nativity"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "palm-sunday",
+          "titles": {
+            "ar": "أحد الشعانين",
+            "en": "Palm Sunday"
+          },
+          "sections": [
+            {
+              "service": "raising-of-incense",
+              "entries": [
+                "hossana-intro-doxologies-first-doxology"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "resurrection",
+          "titles": {
+            "ar": "القيامة",
+            "en": "Resurrection"
+          },
+          "sections": [
+            {
+              "service": "raising-of-incense",
+              "entries": [
+                "verse-cymbals-resurrection",
+                "doxology-resurrection",
+                "second-doxology-resurrection",
+                "conclusion-canon-resurrection"
+              ]
+            },
+            {
+              "service": "liturgy",
+              "entries": [
+                "hiten-archangel-michael-feast-resurrection",
+                "praxis-response-resurrection",
+                "onim-nai-symfonia",
+                "all-you-heavenly-orders-english-chie",
+                "christ-is-risen",
+                "ton-syna",
+                "tou-lithou",
+                "pi-christos-aftonf",
+                "paralex-of-resurrection",
+                "joyful-agios-major",
+                "psalm-response-resurrection",
+                "liturgy-gospel-response-resurrection",
+                "aspasmos-adam-resurrection",
+                "distribution-refrain-resurrection",
+                "kata-ni-khoros"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ascension",
+          "titles": {
+            "ar": "الصعود",
+            "en": "Ascension"
+          },
+          "sections": [
+            {
+              "service": "liturgy",
+              "entries": [
+                "christos-analympsis"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pentecost",
+          "titles": {
+            "ar": "العنصرة",
+            "en": "Pentecost"
+          },
+          "sections": [
+            {
+              "service": "liturgy",
+              "entries": [
+                "blessed-pentecost",
+                "pi-pnevma"
+              ]
+            },
+            {
+              "service": "special",
+              "entries": [
+                "refrain-third-hour-pentecost"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "occasions",
+      "titles": {
+        "ar": "مناسبات أخرى",
+        "en": "Other occasions"
+      },
+      "collections": [
+        {
+          "id": "veneration",
+          "titles": {
+            "ar": "تمجيد",
+            "en": "Veneration"
+          },
+          "sections": [
+            {
+              "service": "",
+              "entries": [
+                "ten-strings-english-chie",
+                "ten-strings-zaher-andrawes",
+                "ti-stoli"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "crowning",
+          "titles": {
+            "ar": "الإكليل",
+            "en": "Crowning (Wedding)"
+          },
+          "sections": [
+            {
+              "service": "",
+              "entries": [
+                "ti-stoli"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "programs",
+      "titles": {
+        "ar": "برامج",
+        "en": "Programs"
+      },
+      "collections": [
+        {
+          "id": "mahragan-keraza-2026",
+          "titles": {
+            "ar": "مهرجان الكرازة 2026",
+            "en": "Mahragan Al-Keraza 2026"
+          },
+          "sections": [
+            {
+              "service": "",
+              "entries": [
+                "concluding-canon-feast-cross",
+                "sotees-ameen-fast",
+                "psalm-response-resurrection",
+                "ere-po-esmo-may-their-holy-blessing",
+                "liturgy-gospel-response-annual",
+                "hiten-archangel-michael-feast-resurrection",
+                "procession-refrain-feast-cross",
+                "this-is-the-day",
+                "blessed-pentecost",
+                "the-thought-of-man",
+                "st-mark-doxology-first-one",
+                "liturgy-gospel-response-resurrection",
+                "gospel-response-feast-cross",
+                "censer-annual",
+                "pi-pnevma",
+                "ton-syna",
+                "doxology-st-mary-vespers",
+                "second-doxology-apostles",
+                "psalm-150-4th-hoos",
+                "paralex-of-resurrection",
+                "distribution-refrain-resurrection",
+                "verse-cymbals-feast-cross",
+                "doxology-st-mary-matins",
+                "praxis-response-annual",
+                "doxology-resurrection",
+                "conclusion-midnight-praises",
+                "doxology-heavenly-orders",
+                "anaphora-responses-st-basil-st-gregory-liturgies",
+                "verse-cymbals-resurrection",
+                "praxis-response-resurrection",
+                "refrain-third-hour-pentecost",
+                "praxis-response-feast-cross",
+                "hymn-of-the-blessing",
+                "lobsh-first-hoos",
+                "christ-is-risen",
+                "paralex-shere-maria",
+                "aripalin",
+                "aspasmos-adam-resurrection",
+                "pi-oik",
+                "first-hoos",
+                "second-doxology-resurrection",
+                "pi-christos-aftonf",
+                "tou-lithou",
+                "tenoue-n-khok",
+                "kata-ni-khoros",
+                "joyful-agios-major",
+                "arihouo-chasf-third-hoos",
+                "hossana-intro-doxologies-first-doxology",
+                "christos-analympsis",
+                "ethbe-ti-anastasis",
+                "onim-nai-symfonia",
+                "ten-thinou",
+                "fai-etafenf",
+                "ou-katikisis"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hymns": {
+    "ni-ethnos-tero": {
+      "ar": "لحن ني إثنوس تيرو",
+      "en": "Ni Ethnos Tero"
+    },
+    "ten-thinou": {
+      "ar": "تين ثينو الكبير",
+      "en": "Ten Thino (long)"
+    },
+    "ten-theeno": {
+      "ar": "لحن تين ثينو",
+      "en": "Ten Thino"
+    },
+    "tennav": {
+      "ar": "لحن القيامة - تينناف",
+      "en": "Tennav"
+    },
+    "first-hoos": {
+      "ar": "الهوس الأول",
+      "en": "First Canticle"
+    },
+    "lobsh-first-hoos-hcoc-minor": {
+      "ar": "لبش الهوس الأول",
+      "en": "Lobsh of the First Canticle"
+    },
+    "second-hoos": {
+      "ar": "الهوس الثاني",
+      "en": "Second Canticle"
+    },
+    "second-hoos-lobsh-hcoc-minor": {
+      "ar": "لبش الهوس الثاني",
+      "en": "Lobsh of the Second Canticle"
+    },
+    "third-hoos": {
+      "ar": "الهوس الثالث",
+      "en": "Third Canticle"
+    },
+    "aripalin": {
+      "ar": "اريبصالين",
+      "en": "Aripsalin"
+    },
+    "tenoue-n-khok-hcoc-medium": {
+      "ar": "تين أوويه إنسوك",
+      "en": "Ten Oweh Ensok"
+    },
+    "fourth-hoos": {
+      "ar": "الهوس الرابع",
+      "en": "Fourth Canticle"
+    },
+    "commemoration-of-saints": {
+      "ar": "مجمع القديسين",
+      "en": "Commemoration of the Saints"
+    },
+    "doxology-virgin-midnight": {
+      "ar": "ذكصولوجية للعذراء مريم - تسبحة نصف الليل",
+      "en": "Doxology of St. Mary (Midnight Praises)"
+    },
+    "first-sunday-psali": {
+      "ar": "إبصالية الأحد الأول",
+      "en": "Sunday Psali (1)"
+    },
+    "second-sunday-psali": {
+      "ar": "إبصالية الأحد الثانية",
+      "en": "Sunday Psali (2)"
+    },
+    "leepon": {
+      "ar": "مقدمة الثيؤطوكية - ليبون",
+      "en": "Leepon"
+    },
+    "sunday-theotokia-1": {
+      "ar": "ثيؤطوكية الأحد - القطعة الأولى",
+      "en": "Sunday Theotokia (1)"
+    },
+    "sunday-theotokia-2": {
+      "ar": "ثيؤطوكية الأحد - القطعة الثانية",
+      "en": "Sunday Theotokia (2)"
+    },
+    "sunday-theotokia-3": {
+      "ar": "ثيؤطوكية الأحد - القطعة الثالثة",
+      "en": "Sunday Theotokia (3)"
+    },
+    "sunday-theotokia-4": {
+      "ar": "ثيؤطوكية الأحد - القطعة الرابعة",
+      "en": "Sunday Theotokia (4)"
+    },
+    "sunday-theotokia-5": {
+      "ar": "ثيؤطوكية الأحد - القطعة الخامسة",
+      "en": "Sunday Theotokia (5)"
+    },
+    "sunday-theotokia-6": {
+      "ar": "ثيؤطوكية الأحد - القطعة السادسة",
+      "en": "Sunday Theotokia (6)"
+    },
+    "shere-ne-maria": {
+      "ar": "القطعة السابعة - شيري نيه ماريا",
+      "en": "Shere ne Maria"
+    },
+    "semoti": {
+      "ar": "القطعة السابعة - سيموتي",
+      "en": "Semouti"
+    },
+    "shashf-ensop": {
+      "ar": "القطعة الثامنة - شاشف إنسوب",
+      "en": "Shashf Ensop"
+    },
+    "sunday-theotokia-9": {
+      "ar": "ثيؤطوكية الأحد - القطعة التاسعة",
+      "en": "Sunday Theotokia (9)"
+    },
+    "teoi-enhekanos": {
+      "ar": "القطعة العاشرة - تي اوي إنهيكانوس",
+      "en": "Teoi Enhikanos"
+    },
+    "sunday-theotokia-11": {
+      "ar": "ثيؤطوكية الأحد - القطعة الحادية عشر",
+      "en": "Sunday Theotokia (11)"
+    },
+    "sunday-theotokia-12": {
+      "ar": "ثيؤطوكية الأحد - القطعة الثانية عشر",
+      "en": "Sunday Theotokia (12)"
+    },
+    "sunday-theotokia-13": {
+      "ar": "ثيؤطوكية الأحد - القطعة الثالثة عشر",
+      "en": "Sunday Theotokia (13)"
+    },
+    "sunday-theotokia-14": {
+      "ar": "ثيؤطوكية الأحد - القطعة الرابعة عشر",
+      "en": "Sunday Theotokia (14)"
+    },
+    "sunday-theotokia-15": {
+      "ar": "ثيؤطوكية الأحد - القطعة الخامسة عشر",
+      "en": "Sunday Theotokia (15)"
+    },
+    "nim-ghar": {
+      "ar": "القطع ١٦-١٨ - نيم غار",
+      "en": "Nim Ghar"
+    },
+    "adam-theotokias-conclusion": {
+      "ar": "ختام الثيؤطوكيات الأدام - مراحمك يا إلهي",
+      "en": "Adam Theotokia Conclusion"
+    },
+    "conclusion-midnight-praises": {
+      "ar": "ختام التسبحة",
+      "en": "Conclusion of the Midnight Praises"
+    },
+    "concluding-canon-annual-liturgy": {
+      "ar": "ختام الصلوات الجماعية السنوي",
+      "en": "Closing Canon"
+    },
+    "morning-doxology": {
+      "ar": "ذكصولوجية باكر",
+      "en": "Morning Doxology"
+    },
+    "verses-cymbals-annual": {
+      "ar": "أرباع الناقوس السنوي (آدام وواطس)",
+      "en": "Verses of the Cymbals"
+    },
+    "intro-doxologies-annual": {
+      "ar": "مقدمة الذكصولوجيات",
+      "en": "Introduction to the Doxologies"
+    },
+    "doxology-st-mary-vespers": {
+      "ar": "ذكصولوجية العذراء - عشية",
+      "en": "Doxology of St. Mary (Vespers)"
+    },
+    "doxology-st-mary-matins": {
+      "ar": "ذكصولوجية العذراء - باكر",
+      "en": "Doxology of St. Mary (Matins)"
+    },
+    "doxology-archangel-michael": {
+      "ar": "ذكصولوجية الملاك ميخائيل",
+      "en": "Doxology of Archangel Michael"
+    },
+    "doxology-heavenly-orders": {
+      "ar": "ذكصولوجية السمائين",
+      "en": "Doxology of the Heavenly Orders"
+    },
+    "doxology-john-baptist-1": {
+      "ar": "ذكصولوجية القديس يوحنا المعمدان الأولى",
+      "en": "Doxology of St. John the Baptist (1)"
+    },
+    "doxology-john-baptist-2": {
+      "ar": "ذكصولوجية القديس يوحنا المعمدان الثانية",
+      "en": "Doxology of St. John the Baptist (2)"
+    },
+    "st-mark-doxology-first-one": {
+      "ar": "الذكصولوجية الاولى لمار مرقس",
+      "en": "Doxology of St. Mark (1)"
+    },
+    "conclusion-doxologies-annual-english-chie": {
+      "ar": "ختام الذكصولوجيات",
+      "en": "The Conclusion of the Doxologies"
+    },
+    "ten-oosht-evol-vespers-matins": {
+      "ar": "مرد تين جوشت إيفول",
+      "en": "Conclusion of Creed"
+    },
+    "kyrie-eleison-major": {
+      "ar": "لحن كيرياليسون الكبير",
+      "en": "Kyrie Eleison (long)"
+    },
+    "gospel-response-matins-annual": {
+      "ar": "مرد الإنجيل السنوي (عشية وباكر)",
+      "en": "Gospel Response (Vespers and Matins)"
+    },
+    "concluding-canon-annual": {
+      "ar": "ختام الصلوات الجماعية السنوي",
+      "en": "Closing Canon"
+    },
+    "hymn-of-the-blessing": {
+      "ar": "لحن الثالوث (لحن البركة)",
+      "en": "Hymn of the Blessing"
+    },
+    "paralex-shere-maria": {
+      "ar": "برلكس لحن البركة - شيري ني ماريا",
+      "en": "Paralex: Shere Maria"
+    },
+    "alleluia-offertory": {
+      "ar": "لحن آللي القربان",
+      "en": "Alleluia of the Offertory"
+    },
+    "glory-father-offertory-english-chie": {
+      "ar": "المجد للآب (تقديم الحمل)",
+      "en": "Glory to the Father (Offertory)"
+    },
+    "this-is-the-day": {
+      "ar": "هذا هو اليوم الذي صنعه الرب",
+      "en": "This Is the Day"
+    },
+    "the-thought-of-man": {
+      "ar": "الليلويا ان فكر الانسان",
+      "en": "The Thought of Man"
+    },
+    "sotees-ameen-major": {
+      "ar": "خلصت حقاً",
+      "en": "Sotees Ameen (Long)"
+    },
+    "sotees-ameen-fast": {
+      "ar": "خلصت حقاً",
+      "en": "Sotees Ameen (Fast)"
+    },
+    "tai-shouri": {
+      "ar": "لحن طاي شوري السنوي",
+      "en": "This Censer"
+    },
+    "censer-annual": {
+      "ar": "المجمرة الذهب",
+      "en": "The Golden Censer"
+    },
+    "hetenyat-annual-english-chie-288": {
+      "ar": "مقدمة الهيتنيات",
+      "en": "Introduction to the Intercessions"
+    },
+    "hetenyat-annual": {
+      "ar": "الهيتنيات السنوي",
+      "en": "Intercessions"
+    },
+    "hetenyat-combined-ibrahim-ayad": {
+      "ar": "الهيتنيات المجمعة",
+      "en": "Combined Intercessions"
+    },
+    "pi-ehmot-ghar-small": {
+      "ar": "لحن بي أهموت غار الصغيرة",
+      "en": "Pi Ehmot Ghar (short)"
+    },
+    "perfect-blessing-annual-english-chie": {
+      "ar": "الكامل بركة أبيه",
+      "en": "Perfect is the Blessing"
+    },
+    "praxis-response-annual": {
+      "ar": "مرد الابركسيس - شيري ني ماريا",
+      "en": "Praxis Response"
+    },
+    "praxis-response-annual-major": {
+      "ar": "مرد الابركسيس - شيري ني ماريا",
+      "en": "Praxis Response (Long)"
+    },
+    "agios-annual": {
+      "ar": "الثلاث تقديسات السنوي",
+      "en": "Agios (Trisagion)"
+    },
+    "liturgy-gospel-response-annual": {
+      "ar": "مرد الانجيل - اواونياطو",
+      "en": "Liturgy Gospel Response"
+    },
+    "ten-oosht-evol-basil": {
+      "ar": "مرد تين جوشت إيفول (الباسيلي)",
+      "en": "Conclusion of Creed (St. Basil)"
+    },
+    "ten-oosht-evol-gregory": {
+      "ar": "مرد تين جوشت إيفول (الغريغوري)",
+      "en": "Conclusion of Creed (St. Gregory)"
+    },
+    "reconciliation-prayer-and-with-your-spirit-english": {
+      "ar": "ولروحك أيضاً",
+      "en": "And with Your Spirit"
+    },
+    "reconciliation-prayer-lord-have-mercy-english": {
+      "ar": "يا ربُّ إرحَم",
+      "en": "Lord have mercy"
+    },
+    "reconciliation-response-basil": {
+      "ar": "بشفاعات والدة الاله",
+      "en": "Reconciliation Response (St. Basil)"
+    },
+    "aspasmos-adam-annual": {
+      "ar": "الأسبسمس الآدام السنوي - افرحي يا مريم",
+      "en": "Aspasmos Adam"
+    },
+    "anaphora-responses-basil": {
+      "ar": "مرادات بدء القداس الباسيلي",
+      "en": "Anaphora Responses (St. Basil)"
+    },
+    "anaphora-responses-gregory": {
+      "ar": "مرادات بدء القداس الغريغوري",
+      "en": "Anaphora Responses (St. Gregory)"
+    },
+    "aspasmos-watos-annual": {
+      "ar": "الأسبسمس الواطس السنوي - أيها الرب إاله القوات",
+      "en": "Aspasmos Watos"
+    },
+    "cherubim-response": {
+      "ar": "مرد تسبحة الشاروبيم",
+      "en": "Response of the Cherubim"
+    },
+    "anaphora-amen-english": {
+      "ar": "آمين",
+      "en": "Amen"
+    },
+    "anaphora-amen-i-believe-english": {
+      "ar": "حقاً. أؤمن",
+      "en": "Amen, I believe"
+    },
+    "anaphora-according-to-your-mercy-english": {
+      "ar": "كرحمتك يا رب",
+      "en": "According to Your mercy"
+    },
+    "institution-narrative-truly-we-believe-english": {
+      "ar": "بالحقيقة نؤمن",
+      "en": "Truly, we believe"
+    },
+    "institution-narrative-body-we-believe-that-this-is-true-amen-english": {
+      "ar": "نؤمن أن هذا هو بالحقيقة. آمين",
+      "en": "We believe that this is true. Amen"
+    },
+    "institution-narrative-body-first-amen-english": {
+      "ar": "آمين",
+      "en": "First Amen"
+    },
+    "institution-narrative-body-second-amen-english": {
+      "ar": "آمين",
+      "en": "Second Amen"
+    },
+    "institution-narrative-body-third-amen-english": {
+      "ar": "آمين",
+      "en": "Third Amen"
+    },
+    "institution-narrative-body-we-believe-we-confess-english": {
+      "ar": "نؤمن ونعترف ونمجد",
+      "en": "We believe, we confess, and we glorify"
+    },
+    "institution-narrative-body-this-is-true-english": {
+      "ar": "هذا هو بالحقيقة. آمين",
+      "en": "This is true. Amen"
+    },
+    "institution-narrative-blood-again-we-believe-we-confess-english": {
+      "ar": "وأيضاً نؤمن ونعترف ونمجد",
+      "en": "Again, we believe, we confess"
+    },
+    "institution-narrative-blood-this-is-also-true-amen-english": {
+      "ar": "هذا هو أيضاً بالحقيقة. آمين",
+      "en": "This is also true. Amen"
+    },
+    "amen-ton-thanaton": {
+      "ar": "آمين آمين آمين. بموتك يا رب",
+      "en": "Amen, amen, amen. Your death, O Lord"
+    },
+    "we-praise-you-english": {
+      "ar": "نسبحك",
+      "en": "We praise You"
+    },
+    "i-believe-amen-english": {
+      "ar": "أؤمن.",
+      "en": "I believe. Amen"
+    },
+    "again-i-believe-amen-english": {
+      "ar": "وأيضاً أؤمن",
+      "en": "Again, I believe. Amen"
+    },
+    "lord-have-mercy-3x-english": {
+      "ar": "يا ربُّ إرحَم، يا ربُّ إرحَم، يا ربُّ إرحَم",
+      "en": "Lord have mercy"
+    },
+    "seven-short-litanies-have-mercy-upon-us-english": {
+      "ar": "إرحمنا يا الله الآب ضابط الكل",
+      "en": "Have mercy upon us, O God the Father, the Pantocrator"
+    },
+    "eleison-imas": {
+      "ar": "إليسون إيماس",
+      "en": "Eleison Imas"
+    },
+    "je-nai-nan": {
+      "ar": "جي ناي نان",
+      "en": "Je Nai Nan"
+    },
+    "have-mercy-gregorian-english": {
+      "ar": "إرحمنا (الغريغوري)",
+      "en": "Have Mercy (Gregorian)"
+    },
+    "seven-short-litanies-lord-have-mercy-english": {
+      "ar": "يا ربُّ إرحَم",
+      "en": "Lord have mercy"
+    },
+    "nature-litany-lord-have-mercy-3x-english": {
+      "ar": "يا ربُّ إرحَم، يا ربُّ إرحَم، يا ربُّ إرحَم",
+      "en": "Lord have mercy"
+    },
+    "oblations-litany-lord-have-mercy-english": {
+      "ar": "يا ربُّ إرحَم",
+      "en": "Lord have mercy"
+    },
+    "ere-po-esmo-may-their-holy-blessing": {
+      "ar": "بركتهم المقدسة",
+      "en": "May their holy blessing"
+    },
+    "os-ein-response": {
+      "ar": "كما كان وهكذا يكون",
+      "en": "As it was and shall be"
+    },
+    "intro-to-fraction-and-with-your-spirit-english": {
+      "ar": "ولروحك أيضاً",
+      "en": "And with Your Spirit"
+    },
+    "intro-to-fraction-amen-english": {
+      "ar": "آمين",
+      "en": "Amen"
+    },
+    "intro-to-fraction-we-worship-your-holy-body-english": {
+      "ar": "نسجد لجسدك المقدس",
+      "en": "We worship Your holy Body"
+    },
+    "intro-to-fraction-and-your-precious-blood-english": {
+      "ar": "ودمك الكريم",
+      "en": "And Your precious Blood"
+    },
+    "intro-to-fraction-lord-have-mercy-english": {
+      "ar": "يا ربُّ إرحَم",
+      "en": "Lord have mercy"
+    },
+    "intro-to-fraction-and-with-your-spirit-2-english": {
+      "ar": "ولروحك أيضاً",
+      "en": "And with Your Spirit"
+    },
+    "fraction-lord-have-mercy-english": {
+      "ar": "يا ربُّ إرحَم، يا ربُّ إرحَم، يا ربُّ إرحَم",
+      "en": "Lord have mercy"
+    },
+    "in-christ-jesus-our-lord-english": {
+      "ar": "بالمسيح يسوع ربنا",
+      "en": "In Christ Jesus our Lord"
+    },
+    "before-you-o-lord-english": {
+      "ar": "أمامك يا ربُ",
+      "en": "Before You, O Lord"
+    },
+    "and-with-your-spirit-english": {
+      "ar": "ولروحك أيضاً",
+      "en": "And with Your Spirit"
+    },
+    "amen-lord-have-mercy-3x-english": {
+      "ar": "آمين. يا ربُّ إرحَم، يا ربُّ إرحَم، يا ربُّ إرحَم",
+      "en": "Amen. Lord have mercy"
+    },
+    "and-with-your-spirit-2-english": {
+      "ar": "ولروحك أيضاً",
+      "en": "And with Your Spirit"
+    },
+    "one-is-the-all-holy-father-english": {
+      "ar": "واحد هو الآب القدوس",
+      "en": "One is the All-Holy Father"
+    },
+    "confession-first-amen-english": {
+      "ar": "آمين",
+      "en": "Amen"
+    },
+    "confession-second-amen-english": {
+      "ar": "آمين",
+      "en": "Amen"
+    },
+    "confession-amen-i-believe-english": {
+      "ar": "حقاً. أؤمن",
+      "en": "Amen, I believe"
+    },
+    "distribution-annual-psalm-150": {
+      "ar": "مزمور التوزيع السنوي",
+      "en": "Distribution Psalm 150"
+    },
+    "pi-oik": {
+      "ar": "بي أويك",
+      "en": "The Bread of life"
+    },
+    "aspazisti": {
+      "ar": "أسبازيستي",
+      "en": "Aspazisti"
+    },
+    "ti-galilee": {
+      "ar": "لحن تي جاليلي",
+      "en": "Ti Galilee"
+    },
+    "ti-stoli": {
+      "ar": "لحن تي إستولي",
+      "en": "Ti Stoli"
+    },
+    "adam-psali-kiahk-1": {
+      "ar": "إبصالية آدام كيهكي على الهوس الأول",
+      "en": "Kiahk Adam Psali on the First Hoos (The Lord has reigned)"
+    },
+    "kal-el-rab-lemousa-hcoc": {
+      "ar": "قال الرب لموسى (مديح بعد لبش الهوس الأول)",
+      "en": "The Lord Said to Moses (Hymn after the First Hoos)"
+    },
+    "adam-psali-kiahk-2": {
+      "ar": "إبصالية آدام كيهكي على الهوس الثاني",
+      "en": "Kiahk Adam Psali on the Second Hoos (My heart and my tongue)"
+    },
+    "fal-noratel-ma-dawoud-hcoc": {
+      "ar": "فلنرتل مع داود (مديح بعد لبش الهوس الثاني)",
+      "en": "Let Us Praise with David (Hymn after the Second Hoos)"
+    },
+    "adam-psali-kiahk-3": {
+      "ar": "إبصالية آدام كيهكي على الهوس الثالث",
+      "en": "Kiahk Adam Psali on the Third Hoos (I thank You, O God of Israel)"
+    },
+    "tenoueh-ensok-kiahk": {
+      "ar": "تين أوويه إنسوك",
+      "en": "Ten Oweh Ensok"
+    },
+    "tenen": {
+      "ar": "لحن تينين",
+      "en": "Tenen (The Song of the Three Holy Youth)"
+    },
+    "psalm-150-kiahk": {
+      "ar": "المزمور 150 للهوس الرابع بالطريقة الكيهكي",
+      "en": "Psalm 150 of the Fourth Hoos, Kiahk tune"
+    },
+    "aritenthonti": {
+      "ar": "أريتين ثونتي",
+      "en": "Aritenthonti"
+    },
+    "sunday-theotokia-arabic-explanation-1-hcoc": {
+      "ar": "تفسير عربي للقطعة الأولى من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 1"
+    },
+    "sunday-theotokia-arabic-explanation-2-hcoc": {
+      "ar": "تفسير عربي للقطعة الثانية من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 2"
+    },
+    "sunday-theotokia-arabic-explanation-3-hcoc": {
+      "ar": "تفسير عربي للقطعة الثالثة من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 3"
+    },
+    "sunday-theotokia-arabic-explanation-4-hcoc": {
+      "ar": "تفسير عربي للقطعة الرابعة من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 4"
+    },
+    "sunday-theotokia-arabic-explanation-5-hcoc": {
+      "ar": "تفسير عربي للقطعة الخامسة من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 5"
+    },
+    "sunday-theotokia-arabic-explanation-6-hcoc": {
+      "ar": "تفسير عربي للقطعة السادسة من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 6"
+    },
+    "sunday-theotokia-arabic-explanation-7-hcoc": {
+      "ar": "تفسير عربي للقطعة السابعة من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 7"
+    },
+    "verses-cymbals-kiahk": {
+      "ar": "أرباع الناقوس لشهر كيهك",
+      "en": "Verses of the Cymbals for Kiahk"
+    },
+    "intro-doxologies-kiahk": {
+      "ar": "مقدمة الذكصولوجيات الكيهكي",
+      "en": "Introduction to the Doxologies, Kiahk tune"
+    },
+    "doxology-kiahk-1": {
+      "ar": "ذكصولوجية كيهك الأولى",
+      "en": "First Kiahk Doxology"
+    },
+    "doxology-kiahk-2": {
+      "ar": "ذكصولوجية كيهك الثانية",
+      "en": "Second Kiahk Doxology"
+    },
+    "doxology-kiahk-3": {
+      "ar": "الذكصولوجية الثالثة لشهر كيهك",
+      "en": "Third Kiahk Doxology"
+    },
+    "doxology-kiahk-4": {
+      "ar": "الذكصولوجية الرابعة لشهر كيهك",
+      "en": "Fourth Kiahk Doxology"
+    },
+    "doxology-kiahk-5": {
+      "ar": "الذكصولوجية الخامسة لشهر كيهك",
+      "en": "Fifth Kiahk Doxology"
+    },
+    "doxology-kiahk-6": {
+      "ar": "ذكصولوجية رئيس الملائكة غبريال",
+      "en": "Kiahk Doxology for Archangel Gabriel"
+    },
+    "conclusion-kiahk": {
+      "ar": "جملة ختام الصلوات لشهر كيهك",
+      "en": "Closing Canon for Kiahk"
+    },
+    "hetenyat-kiahk": {
+      "ar": "الهيتنيات الكيهكي",
+      "en": "Kiahk Hetenyat (intercessions)"
+    },
+    "praxis-response-gabriel-kiahk": {
+      "ar": "مرد الإبركسيس لشهر كيهك، الأسبوعين الأول والثالث",
+      "en": "Praxis Response for Kiahk, 1st & 3rd Weeks"
+    },
+    "praxis-response-kiahk": {
+      "ar": "مرد الإبركسيس لشهر كيهك، الأسبوع الرابع",
+      "en": "Praxis Response for Kiahk, 4th Week"
+    },
+    "praxis-mohayar-kiahk": {
+      "ar": "محير باتشويس لشهر كيهك",
+      "en": "Mohayar Pashois for Kiahk"
+    },
+    "psalm-kiahk": {
+      "ar": "مزمور قداس الأحد الثاني من شهر كيهك",
+      "en": "Liturgy Psalm, Second Sunday of Kiahk"
+    },
+    "gospel-response-kiahk-sunday-2": {
+      "ar": "مرد إنجيل الأحدين الأول والثاني من شهر كيهك",
+      "en": "Gospel Response, First and Second Sundays of Kiahk"
+    },
+    "gospel-response-kiahk-sunday-3": {
+      "ar": "مرد إنجيل الأحدين الثالث والرابع من شهر كيهك",
+      "en": "Gospel Response, Third and Fourth Sundays of Kiahk"
+    },
+    "aspasmos-adam-kiahk": {
+      "ar": "أسبسمس آدام لشهر كيهك",
+      "en": "Aspasmos Adam for Kiahk"
+    },
+    "distribution-kiahk-psalm-150": {
+      "ar": "المزمور 150 (كاملاً)",
+      "en": "Psalm 150 (Full hymn)"
+    },
+    "distribution-kiahk-psalm-150-intro": {
+      "ar": "المزمور 150 (المقدمة)",
+      "en": "Psalm 150 (Introduction)"
+    },
+    "distribution-kiahk-psalm-150-verses": {
+      "ar": "المزمور 150 (ارباع المزمور)",
+      "en": "Psalm 150 (Psalm verses)"
+    },
+    "distribution-kiahk-psalm-150-conclusion": {
+      "ar": "المزمور 150 (الختام)",
+      "en": "Psalm 150 (Conclusion)"
+    },
+    "distribution-kiahk": {
+      "ar": "لحن التوزيع الكيهكي للآحاد (جي إفسمارؤوت)",
+      "en": "Kiahk Distribution for Sundays (Je efesmaroout)"
+    },
+    "ou-katikisis": {
+      "ar": "أوكاتي شيسيس",
+      "en": "Ou Katikisis (A Homily)"
+    },
+    "fai-etafenf": {
+      "ar": "فاي إيتاف إنف",
+      "en": "Fai Etaf Enf (This Is He Who Offered Himself)"
+    },
+    "ti-shouri-major": {
+      "ar": "المجمرة الذهب",
+      "en": "The Golden Censer (Holy Week)"
+    },
+    "second-doxology-apostles": {
+      "ar": "",
+      "en": "The Second Doxology of the Apostles"
+    },
+    "verses-cymbals-feasts-intro": {
+      "ar": "أرباع الناقوس للأعياد: تين أو أوشت",
+      "en": "Verses of the Cymbals for the Feasts: We Worship the Father"
+    },
+    "seven-tunes-1": {
+      "ar": "السبع طرائق: الطريقة الأولى",
+      "en": "Seven Tunes: Tune 1"
+    },
+    "seven-tunes-2": {
+      "ar": "السبع طرائق: الطريقة الثانية",
+      "en": "Seven Tunes: Tune 2"
+    },
+    "joyful-agios-intro": {
+      "ar": "أجيوس الفرايحي (المقدمة)",
+      "en": "Joyful Agios (Intro)"
+    },
+    "concluding-canon-feast-cross": {
+      "ar": "",
+      "en": "Concluding Canon for Feast of the Cross"
+    },
+    "verse-cymbals-feast-cross": {
+      "ar": "",
+      "en": "Verse of Cymbals for Feast of the Cross"
+    },
+    "gospel-response-feast-cross": {
+      "ar": "مرد الانجيل لعيد الصليب",
+      "en": "Gospel Response of the Feast of the Cross"
+    },
+    "praxis-response-feast-cross": {
+      "ar": "مرد الابركسيس لعيد الصليب",
+      "en": "Praxis Response, Feast of the Cross"
+    },
+    "procession-refrain-feast-cross": {
+      "ar": "مرد اناجيل دورة عيد الصليب",
+      "en": "Procession Refrain, Feast of the Cross"
+    },
+    "verses-cymbals-nativity": {
+      "ar": "أرباع الناقوس الفرايحي لعيد الميلاد",
+      "en": "Verses of the Cymbals for the Nativity"
+    },
+    "doxology-nativity-1": {
+      "ar": "ذكصولوجية عيد الميلاد الأولى",
+      "en": "First Doxology for the Nativity"
+    },
+    "matins-gospel-response-nativity": {
+      "ar": "مرد إنجيل باكر عيد الميلاد",
+      "en": "Matins Gospel Response for the Nativity"
+    },
+    "hetenya-nativity": {
+      "ar": "هيتينية لعيد الميلاد",
+      "en": "Hetenya for the Nativity"
+    },
+    "praxis-response-nativity": {
+      "ar": "مرد الإبركسيس لعيد الميلاد",
+      "en": "Praxis Response for the Nativity"
+    },
+    "pi-gen-misi": {
+      "ar": "لحن بي جين ميسي",
+      "en": "Pi Gen Misi (The Virginal Birth)"
+    },
+    "mohayar-nativity": {
+      "ar": "المحير لعيد الميلاد",
+      "en": "Mohayar for the Nativity"
+    },
+    "agios-nativity": {
+      "ar": "أجيوس الفرايحي لعيد الميلاد",
+      "en": "Joyful Agios for the Nativity"
+    },
+    "sengari-psalm-nativity": {
+      "ar": "المزمور السنجاري لعيد الميلاد",
+      "en": "Sengari Psalm for the Nativity"
+    },
+    "sengari-psalm-nativity-major": {
+      "ar": "المزمور السنجاري لعيد الميلاد",
+      "en": "Sengari Psalm for the Nativity"
+    },
+    "psalm-response-nativity": {
+      "ar": "مرد مزمور عيد الميلاد",
+      "en": "Psalm Response for the Nativity"
+    },
+    "gospel-response-nativity": {
+      "ar": "مرد إنجيل قداس عيد الميلاد",
+      "en": "Liturgy Gospel Response for the Nativity"
+    },
+    "aspasmos-adam-nativity": {
+      "ar": "أسبسمس آدام لعيد الميلاد",
+      "en": "Aspasmos Adam for the Nativity"
+    },
+    "aspasmos-watos-nativity": {
+      "ar": "أسبسمس واطس لعيد الميلاد",
+      "en": "Aspasmos Watos for the Nativity"
+    },
+    "distribution-alleluia-nativity": {
+      "ar": "آللي التوزيع لعيد الميلاد",
+      "en": "Distribution Alleluia for the Nativity"
+    },
+    "distribution-response-nativity": {
+      "ar": "آللي التوزيع لعيد الميلاد",
+      "en": "Distribution Alleluia for the Nativity"
+    },
+    "hossana-intro-doxologies-first-doxology": {
+      "ar": "مقدمة الذكصولوجيات الشعانيني + الذكصولوجية الاولى",
+      "en": "Hossana Intro to Doxologies & 1st Doxology"
+    },
+    "verse-cymbals-resurrection": {
+      "ar": "",
+      "en": "Verse of Cymbals for Resurrection"
+    },
+    "doxology-resurrection": {
+      "ar": "",
+      "en": "Doxology of Resurrection"
+    },
+    "second-doxology-resurrection": {
+      "ar": "",
+      "en": "Second Doxology of Resurrection"
+    },
+    "conclusion-canon-resurrection": {
+      "ar": "قطعة ختام الصلوات لعيد القيامة",
+      "en": "Conclusion Canon, Resurrection"
+    },
+    "hiten-archangel-michael-feast-resurrection": {
+      "ar": "",
+      "en": "Hiten for Archangel Michael, Feast of Resurrection"
+    },
+    "praxis-response-resurrection": {
+      "ar": "",
+      "en": "Praxis Response for Resurrection"
+    },
+    "onim-nai-symfonia": {
+      "ar": "أونيم ناي سيمفونيا",
+      "en": "Oonim Nai Symphonia (What Are These?)"
+    },
+    "all-you-heavenly-orders-english-chie": {
+      "ar": "يا كل الصفوف",
+      "en": "All You Heavenly Orders"
+    },
+    "christ-is-risen": {
+      "ar": "",
+      "en": "Christ Is Risen"
+    },
+    "ton-syna": {
+      "ar": "طون سينانارخون",
+      "en": "Ton Sinanarkhon (We the Believers)"
+    },
+    "tou-lithou": {
+      "ar": "طو ليثو",
+      "en": "Tou Lithou (When the Stone Was Sealed)"
+    },
+    "pi-christos-aftonf": {
+      "ar": "بي إخرستوس آفتونف",
+      "en": "Pikhristos Aftonf (Christ Is Risen)"
+    },
+    "paralex-of-resurrection": {
+      "ar": "",
+      "en": "Paralex of Resurrection"
+    },
+    "joyful-agios-major": {
+      "ar": "آجيوس الفرايحي (كبير)",
+      "en": "Joyful Agios, Major"
+    },
+    "psalm-response-resurrection": {
+      "ar": "",
+      "en": "Psalm Response, Resurrection"
+    },
+    "liturgy-gospel-response-resurrection": {
+      "ar": "مرد الانجيل لعيد القيامة",
+      "en": "Liturgy Gospel Response, Resurrection"
+    },
+    "aspasmos-adam-resurrection": {
+      "ar": "اسبسمس ادام",
+      "en": "Aspasmos Adam, Resurrection"
+    },
+    "distribution-refrain-resurrection": {
+      "ar": "",
+      "en": "Distribution Refrain for Resurrection"
+    },
+    "kata-ni-khoros": {
+      "ar": "كاطا ني خوروس",
+      "en": "Kata Ni Khoros (All the Choirs)"
+    },
+    "christos-analympsis": {
+      "ar": "اخرستوس أناليم ابسيس",
+      "en": "Christos Analimpsis (Christ Ascended)"
+    },
+    "blessed-pentecost": {
+      "ar": "جي اف اسماوؤت - البنطيقسطي",
+      "en": "Blessed, Pentecost"
+    },
+    "pi-pnevma": {
+      "ar": "بي إبنفما",
+      "en": "Pi Pnevma (The Spirit of Comfort)"
+    },
+    "refrain-third-hour-pentecost": {
+      "ar": "مرد قطع الساعة الثالثة - عيد حلول الروح القدس",
+      "en": "Refrain of Third Hour, Pentecost"
+    },
+    "ten-strings-english-chie": {
+      "ar": "لحن العشرة أوتار",
+      "en": "The Hymn of the Ten Strings (Atai Parthenos)"
+    },
+    "ten-strings-zaher-andrawes": {
+      "ar": "لحن العشرة أوتار",
+      "en": "The Hymn of the Ten Strings (Atai Parthenos)"
+    },
+    "psalm-150-4th-hoos": {
+      "ar": "",
+      "en": "Psalm 150, 4th Hoos"
+    },
+    "anaphora-responses-st-basil-st-gregory-liturgies": {
+      "ar": "مرادات بدء القداس الباسيلي والغريغوري",
+      "en": "Anaphora Responses (St. Basil and St. Gregory)"
+    },
+    "lobsh-first-hoos": {
+      "ar": "لبش الهوس الأول",
+      "en": "Lobsh of the First Canticle"
+    },
+    "tenoue-n-khok": {
+      "ar": "تين أوويه إنسوك",
+      "en": "Ten Oweh Ensok"
+    },
+    "arihouo-chasf-third-hoos": {
+      "ar": "اري هوؤو تشاسف (الهوس الثالث)",
+      "en": "Aree Hoo Ou Chasf (Third Canticle)"
+    },
+    "ethbe-ti-anastasis": {
+      "ar": "إثفي تي أنسطاسيس",
+      "en": "Ethve Ti Anastasis (For the Resurrection of the Dead)"
+    }
+  }
+}

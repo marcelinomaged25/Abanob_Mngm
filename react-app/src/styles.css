@@ -11399,3 +11399,209 @@ textarea {
 .quick-note-form{display:grid;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid #e8dfc9}.quick-note-form textarea{width:100%;padding:11px 12px;border:1px solid #d9d2c2;border-radius:12px;background:#fff;color:#162f57;resize:vertical;font:inherit}.quick-note-form .primary-button{justify-self:start;display:inline-flex;align-items:center;gap:6px}.call-notes-dialog article{padding:11px 0;border-bottom:1px solid #eee6d7}.call-notes-dialog article small{color:#73829a}.call-notes-dialog article p{margin:6px 0 0;color:#172f56;line-height:1.7}
 .call-notes-close{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid #d8c68e;border-radius:50%;background:#fff8df;color:#173b6d;cursor:pointer;transition:background .2s,transform .2s}.call-notes-close:hover{background:#e5b52b;transform:rotate(90deg)}
 .quick-note-error{color:#c94747;font-size:.85rem}.quick-note-success{color:#138b68;font-size:.85rem;font-weight:700}
+
+/* ===== الألحان: قسم مار جرجس + Coptic Chanter ===== */
+.hymns-public-page .learning-public-content {
+  width: min(1000px, calc(100% - 32px));
+}
+.hymns-category-tabs {
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.hymns-church-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid #d9dfdf;
+  border-right: 5px solid #d9aa27;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.hymns-church-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fff4d6;
+  color: #b78816;
+}
+.hymns-church-card h2 {
+  margin: 0 0 6px;
+  color: #0b2f5c;
+  font-size: 19px;
+}
+.hymns-church-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.hymns-church-card .primary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hymns-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border: 1px solid #d9dfdf;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.hymns-search > svg {
+  flex: 0 0 auto;
+  color: #8290a0;
+}
+.hymns-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  appearance: none;
+}
+.hymns-search input:focus {
+  outline: none;
+}
+.hymns-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.hymns-search button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #eef2f4;
+  color: #5d6b7a;
+  cursor: pointer;
+}
+.hymns-shelves {
+  display: grid;
+  gap: 26px;
+}
+.hymns-shelf > h2 {
+  margin: 0 0 10px;
+  color: #0b2f5c;
+  font-size: 20px;
+}
+.hymns-panel {
+  gap: 18px;
+}
+.hymns-section {
+  display: grid;
+  gap: 9px;
+}
+.hymns-section > h3 {
+  margin: 0;
+  color: #9b6b0c;
+  font-size: 14px;
+}
+.hymns-list {
+  display: grid;
+  gap: 8px;
+}
+.hymn-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid #e2e7e7;
+  border-radius: 12px;
+  background: #fff;
+  color: #173b65;
+  text-decoration: none;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    transform 0.16s ease;
+}
+.hymn-link:hover {
+  border-color: #d9aa27;
+  background: #fffdf5;
+  transform: translateY(-1px);
+}
+.hymn-link-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.hymn-link-text strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+.hymn-link-text small {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: start;
+}
+.hymn-link > svg {
+  flex: 0 0 auto;
+  color: #8290a0;
+}
+.hymns-result-count {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hymns-credit {
+  margin: 24px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.hymns-credit a {
+  color: #0b2f5c;
+}
+.dark-mode .hymns-church-card,
+.dark-mode .hymns-search,
+.dark-mode .hymn-link {
+  border-color: #30383d;
+  background: #151a1e;
+}
+.dark-mode .hymns-church-card h2,
+.dark-mode .hymns-shelf > h2,
+.dark-mode .hymns-credit a {
+  color: #e9d28a;
+}
+.dark-mode .hymns-church-icon {
+  background: #252319;
+  color: #e9d28a;
+}
+.dark-mode .hymns-search input,
+.dark-mode .hymn-link {
+  color: #edf1ef;
+}
+.dark-mode .hymns-search button {
+  background: #232a30;
+  color: #c6d0d6;
+}
+.dark-mode .hymn-link:hover {
+  background: #1b2126;
+  border-color: #bc8d17;
+}
+@media (max-width: 700px) {
+  .hymns-church-card {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    padding: 18px;
+  }
+  .hymns-shelf > h2 {
+    font-size: 18px;
+  }
+  .hymns-public-page .learning-public-content {
+    padding-inline: 12px;
+  }
+}

@@ -1,0 +1,65 @@
+name: تحديث ألحان Coptic Chanter / Refresh hymns catalog
+
+# بيحدّث الـsnapshot بتاع ألحان Coptic Chanter من كتالوجهم العام.
+# بيشتغل كل أسبوع، أو يدوي من Actions > Run workflow.
+# لو إصدار الكتالوج ما اتغيرش، بيقف بدري من غير أي commit.
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-hymns
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout / تنزيل الريبو
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compare catalog version / مقارنة إصدار الكتالوج
+        id: version
+        run: |
+          set -euo pipefail
+          remote=$(node -e 'fetch("https://www.copticchanter.com/catalog/v1/index.json").then(r => r.json()).then(d => console.log(`${d.version || ""}|${d.updated || ""}`))')
+          local=$(node -e 'const d = require("./react-app/src/hymnsCatalog.json"); console.log(`${d.version || ""}|${d.catalogUpdated || ""}`)')
+          echo "remote=$remote"
+          echo "local=$local"
+          echo "remote=$remote" >> "$GITHUB_OUTPUT"
+          if [ "$remote" = "$local" ]; then
+            echo "الكتالوج ما اتغيرش — مفيش حاجة نعملها."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "الكتالوج اتغير — بنستورد النسخة الجديدة."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Import snapshot / استيراد الـsnapshot
+        if: steps.version.outputs.changed == 'true'
+        run: node scripts/import-coptic-chanter.mjs
+
+      - name: Commit when the files changed / تسجيل التغيير لو الملفات اتغيرت
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- react-app/src/hymnsCatalog.json mobile-app/src/hymnsCatalog.json; then
+            echo "الملفات زي ما هي — مفيش commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add react-app/src/hymnsCatalog.json mobile-app/src/hymnsCatalog.json
+          git commit -m "Refresh Coptic Chanter hymns snapshot (${{ steps.version.outputs.remote }})"
+          git push

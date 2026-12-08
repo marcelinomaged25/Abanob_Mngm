@@ -4,6 +4,7 @@ import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import KnowledgeAdminPage from "./KnowledgeAdminPage";
 import ReadingPage from "./ReadingPage";
+import hymnsCatalog from "./hymnsCatalog.json";
 import ReadingQuizAdminPage from "./ReadingQuizAdminPage";
 import ChatInsightsPanel from "./ChatInsightsPanel";
 import {
@@ -266,6 +267,7 @@ const publicQrToken = window.location.pathname.match(/^\/qr\/([^/]+)\/?$/)?.[1] 
 const isAdminPage = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
 const isLearningPage = window.location.pathname === "/learning" || window.location.pathname === "/learning/";
 const isBooksPage = window.location.pathname === "/books" || window.location.pathname === "/books/";
+const isHymnsPage = window.location.pathname === "/hymns" || window.location.pathname === "/hymns/";
 const isBiblePage = window.location.pathname === "/bible" || window.location.pathname === "/bible/";
 const isReadingPage = window.location.pathname === "/reading" || window.location.pathname === "/reading/";
 const isMassSchedulePage =
@@ -1191,6 +1193,7 @@ export default function App() {
     return isChatUnlocked() ? <ChatPage apiUrl={apiUrl} autoFocus /> : <ChatGate />;
   if (isLearningPage) return <PublicLearningPage />;
   if (isBooksPage) return <PublicBooksPage />;
+  if (isHymnsPage) return <PublicHymnsPage />;
   if (isBiblePage) return <PublicBiblePage />;
   if (isMassSchedulePage) return <PublicMassSchedulePage />;
   if (isReadingPage)
@@ -2616,6 +2619,332 @@ function PublicBooksPage() {
   );
 }
 
+// الألحان: قسمين — ألحان كنيسة مار جرجس (لينك المكتبة اللي بنستخدمها)،
+// و Coptic Chanter (لستة ألحانهم مقسّمة زي ما هم مقسّمينها، والضغط بيفتح اللحن عندهم).
+// الداتا snapshot جوه الريبو بيتولّد بـ scripts/import-coptic-chanter.mjs، والصفحة بتحاول
+// تجيب أحدث نسخة من الريبو في الخلفية وتقع على النسخة اللي جوه التطبيق لو الـfetch فشل.
+const churchHymnsUrl = "https://stgeorgesaman.com/libraries/hymns-library/";
+const hymnsCatalogUrl =
+  "https://raw.githubusercontent.com/marcelinomaged25/Abanob_Mngm/main/react-app/src/hymnsCatalog.json";
+const bundledHymnsCatalog = hymnsCatalog;
+const chanterHymnUrl =
+  hymnsCatalog.hymnUrlTemplate || "https://www.copticchanter.com/hymn/?id=";
+const chanterServiceLabels = {
+  "midnight-praises": "التسبحة",
+  "raising-of-incense": "رفع البخور",
+  liturgy: "القداس",
+  special: "ألحان خاصة",
+};
+
+function hymnSearchText(value) {
+  return String(value || "")
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .toLocaleLowerCase("ar")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// الشكل اللي بنقبله من الملف البعيد: نفس اللي السكربت بيكتبه. أي حاجة تانية بتترمي
+// وبنكمل بالنسخة اللي جوه التطبيق بدل ما الصفحة تبوظ.
+function isHymnsCatalog(data) {
+  if (!data || !Array.isArray(data.shelves) || !data.shelves.length)
+    return false;
+  if (
+    !data.hymns ||
+    typeof data.hymns !== "object" ||
+    Array.isArray(data.hymns)
+  )
+    return false;
+  return data.shelves.every(
+    (shelf) =>
+      shelf &&
+      shelf.titles &&
+      Array.isArray(shelf.collections) &&
+      shelf.collections.length > 0 &&
+      shelf.collections.every(
+        (collection) =>
+          collection &&
+          collection.titles &&
+          Array.isArray(collection.sections) &&
+          collection.sections.every(
+            (section) => section && Array.isArray(section.entries),
+          ),
+      ),
+  );
+}
+
+// الصفحة بتفتح فورًا بالنسخة المحلية، ولو وصلت نسخة أحدث سليمة من الريبو بتحل مكانها.
+function useHymnsCatalog() {
+  const [catalog, setCatalog] = useState(bundledHymnsCatalog);
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    fetch(hymnsCatalogUrl, { signal: controller.signal, cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (active && isHymnsCatalog(data)) setCatalog(data);
+      })
+      .catch(() => {
+        // الشبكة وقعت أو الملف لسه مش موجود — بنكمل بالنسخة اللي جوه التطبيق.
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+  return catalog;
+}
+
+function HymnLink({ hymn, meta, hymnUrl }) {
+  const arabic = hymn.ar || "";
+  const english = hymn.en || "";
+  return (
+    <a
+      className="hymn-link"
+      href={`${hymnUrl}${encodeURIComponent(hymn.id)}`}
+      target="_blank"
+      rel="noreferrer"
+    >
+      <span className="hymn-link-text">
+        <strong>{arabic || english}</strong>
+        {arabic && english && (
+          <small dir="auto">{meta ? `${english} • ${meta}` : english}</small>
+        )}
+        {!arabic && meta && <small dir="auto">{meta}</small>}
+      </span>
+      <ExternalLink size={14} aria-hidden="true" />
+    </a>
+  );
+}
+
+function PublicHymnsPage() {
+  const catalog = useHymnsCatalog();
+  const [category, setCategory] = useState("church");
+  const [query, setQuery] = useState("");
+  const [openCollection, setOpenCollection] = useState("");
+  const shelves = catalog.shelves || [];
+  const hymnUrl = catalog.hymnUrlTemplate || chanterHymnUrl;
+
+  const { rows, titlesById } = useMemo(() => {
+    const titles = catalog.hymns || {};
+    const flat = [];
+    for (const shelf of shelves) {
+      for (const collection of shelf.collections || []) {
+        for (const section of collection.sections || []) {
+          for (const id of section.entries || []) {
+            const hymnTitles = titles[id] || {};
+            flat.push({
+              id,
+              ar: hymnTitles.ar || "",
+              en: hymnTitles.en || "",
+              shelf: shelf.titles.ar || shelf.titles.en || "",
+              collection: collection.titles.ar || collection.titles.en || "",
+              search: `${hymnSearchText(hymnTitles.ar)} ${hymnSearchText(hymnTitles.en)}`,
+            });
+          }
+        }
+      }
+    }
+    return { rows: flat, titlesById: titles };
+  }, [catalog, shelves]);
+
+  const searching = query.trim().length >= 2;
+  const searchTerms = searching
+    ? hymnSearchText(query).split(" ").filter(Boolean)
+    : [];
+  const results = searching
+    ? rows.filter((row) =>
+        searchTerms.every((term) => row.search.includes(term)),
+      )
+    : [];
+
+  return (
+    <main className="learning-public-page hymns-public-page" dir="rtl">
+      <PublicNavigation subtitle="الألحان" />
+      <section className="learning-public-content">
+        <div className="learning-public-hero">
+          <Music2 size={32} />
+          <p className="section-kicker">التعليم</p>
+          <h1>الألحان</h1>
+          <p>اختار القسم اللي تحب تفتحه.</p>
+        </div>
+        <div
+          className="learning-category-tabs hymns-category-tabs"
+          role="tablist"
+          aria-label="أقسام الألحان"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={category === "church"}
+            className={category === "church" ? "active" : ""}
+            onClick={() => setCategory("church")}
+          >
+            كنيسة مار جرجس
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={category === "chanter"}
+            className={category === "chanter" ? "active" : ""}
+            onClick={() => setCategory("chanter")}
+          >
+            Coptic Chanter
+          </button>
+        </div>
+        {category === "church" ? (
+          <section className="hymns-church-card">
+            <span className="hymns-church-icon" aria-hidden="true">
+              <Music2 size={26} />
+            </span>
+            <div>
+              <h2>مكتبة ألحان كنيسة مار جرجس</h2>
+              <p>نفس المكتبة اللي بنستخدمها في الكنيسة، زي ما هي.</p>
+            </div>
+            <a
+              className="primary-button"
+              href={churchHymnsUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              افتح المكتبة <ExternalLink size={15} />
+            </a>
+          </section>
+        ) : (
+          <>
+            <div className="hymns-search">
+              <Search size={18} aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="دوّر على اسم اللحن بالعربي أو الإنجليزي"
+                aria-label="بحث في ألحان Coptic Chanter"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="مسح البحث"
+                  onClick={() => setQuery("")}
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+            {searching ? (
+              results.length ? (
+                <section className="hymns-list" aria-label="نتايج البحث">
+                  <p className="hymns-result-count">{results.length} نتيجة</p>
+                  {results.map((row) => (
+                    <HymnLink
+                      key={row.id}
+                      hymn={row}
+                      meta={`${row.shelf} • ${row.collection}`}
+                      hymnUrl={hymnUrl}
+                    />
+                  ))}
+                </section>
+              ) : (
+                <section className="learning-empty-card">
+                  <Search size={30} />
+                  <strong>مفيش لحن بالاسم ده</strong>
+                  <span>جرّب جزء من الاسم بالعربي أو بالإنجليزي.</span>
+                </section>
+              )
+            ) : (
+              <div className="hymns-shelves">
+                {shelves.map((shelf) => (
+                  <section className="hymns-shelf" key={shelf.id}>
+                    <h2>{shelf.titles.ar || shelf.titles.en}</h2>
+                    <div className="learning-day-list">
+                      {shelf.collections.map((collection) => {
+                        const key = `${shelf.id}/${collection.id}`;
+                        const expanded = openCollection === key;
+                        const count = collection.sections.reduce(
+                          (total, section) => total + section.entries.length,
+                          0,
+                        );
+                        return (
+                          <div
+                            className={`learning-day-accordion ${expanded ? "expanded" : ""}`}
+                            key={collection.id}
+                          >
+                            <button
+                              type="button"
+                              className={`learning-day-button ${expanded ? "active" : ""}`}
+                              aria-expanded={expanded}
+                              onClick={() =>
+                                setOpenCollection(expanded ? "" : key)
+                              }
+                            >
+                              <Music2 size={19} aria-hidden="true" />
+                              <span>
+                                <strong>
+                                  {collection.titles.ar || collection.titles.en}
+                                </strong>
+                                <small>{count} لحن</small>
+                              </span>
+                              <ChevronLeft size={19} aria-hidden="true" />
+                            </button>
+                            {expanded && (
+                              <div className="learning-day-panel hymns-panel">
+                                {collection.sections.map((section, index) => (
+                                  <div
+                                    className="hymns-section"
+                                    key={section.service || index}
+                                  >
+                                    {collection.sections.length > 1 &&
+                                      section.service && (
+                                        <h3>
+                                          {chanterServiceLabels[
+                                            section.service
+                                          ] || section.service}
+                                        </h3>
+                                      )}
+                                    <div className="hymns-list">
+                                      {section.entries.map((id) => (
+                                        <HymnLink
+                                          key={id}
+                                          hymn={{
+                                            id,
+                                            ...(titlesById[id] || {}),
+                                          }}
+                                          hymnUrl={hymnUrl}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+            <p className="hymns-credit">
+              الألحان والتصنيف من{" "}
+              <a
+                href="https://www.copticchanter.com/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Coptic Chanter
+              </a>
+              ، والضغط على أي لحن بيفتحه عندهم.
+            </p>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
 function PublicMassSchedulePage() {
   const [items, setItems] = useState([]);
   const [selectedMonth, setSelectedMonth] = useState(
@@ -3490,10 +3819,10 @@ function PublicNavigation({ subtitle, homeActions }) {
             <span>اللغة القبطية</span>
             <ExternalLink size={15} />
           </a>
-          <a href="https://stgeorgesaman.com/libraries/hymns-library/" target="_blank" rel="noreferrer">
+          <a href="/hymns">
             <Music2 size={18} />
             <span>الألحان</span>
-            <ExternalLink size={15} />
+            <ChevronLeft size={17} />
           </a>
           <a href="/books">
             <LibraryBig size={18} />
