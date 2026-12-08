@@ -2,7 +2,8 @@ name: Mobile App CI/CD (OTA + APK)
 
 on:
   push:
-    branches: [mobile-app]
+    # main كمان: أي push بيلمس mobile-app/** بينشر OTA + APK.
+    branches: [mobile-app, main]
     paths:
       - "mobile-app/**"
       - ".github/workflows/mobile-ci.yml"

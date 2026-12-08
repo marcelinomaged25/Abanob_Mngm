@@ -19,9 +19,13 @@
             "ar": "السنوي",
             "en": "Regular Tune"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "",
+              "key": "praises",
+              "titles": {
+                "ar": "التسبحة",
+                "en": "Praises"
+              },
               "entries": [
                 "ni-ethnos-tero",
                 "ten-thinou",
@@ -64,7 +68,11 @@
               ]
             },
             {
-              "service": "raising-of-incense",
+              "key": "raising-of-incense",
+              "titles": {
+                "ar": "رفع البخور",
+                "en": "Raising of Incense"
+              },
               "entries": [
                 "verses-cymbals-annual",
                 "intro-doxologies-annual",
@@ -83,7 +91,11 @@
               ]
             },
             {
-              "service": "liturgy",
+              "key": "liturgy",
+              "titles": {
+                "ar": "القداس",
+                "en": "Liturgy"
+              },
               "entries": [
                 "hymn-of-the-blessing",
                 "paralex-shere-maria",
@@ -161,7 +173,11 @@
               ]
             },
             {
-              "service": "special",
+              "key": "special",
+              "titles": {
+                "ar": "ألحان خاصة",
+                "en": "Special hymns"
+              },
               "entries": [
                 "aspazisti",
                 "ti-galilee",
@@ -185,9 +201,13 @@
             "ar": "كيهك",
             "en": "Kiahk"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "midnight-praises",
+              "key": "midnight-praises",
+              "titles": {
+                "ar": "التسبحة",
+                "en": "Midnight Praises"
+              },
               "entries": [
                 "adam-psali-kiahk-1",
                 "kal-el-rab-lemousa-hcoc",
@@ -208,7 +228,11 @@
               ]
             },
             {
-              "service": "raising-of-incense",
+              "key": "raising-of-incense",
+              "titles": {
+                "ar": "رفع البخور",
+                "en": "Raising of Incense"
+              },
               "entries": [
                 "verses-cymbals-kiahk",
                 "intro-doxologies-kiahk",
@@ -222,7 +246,11 @@
               ]
             },
             {
-              "service": "liturgy",
+              "key": "liturgy",
+              "titles": {
+                "ar": "القداس",
+                "en": "Liturgy"
+              },
               "entries": [
                 "hetenyat-kiahk",
                 "praxis-response-gabriel-kiahk",
@@ -247,9 +275,13 @@
             "ar": "أسبوع الآلام",
             "en": "Holy Week"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "",
+              "key": "hymns",
+              "titles": {
+                "ar": "الألحان",
+                "en": "Hymns"
+              },
               "entries": [
                 "ou-katikisis",
                 "fai-etafenf",
@@ -264,9 +296,13 @@
             "ar": "صوم الرسل",
             "en": "Apostles' Fast"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "raising-of-incense",
+              "key": "raising-of-incense",
+              "titles": {
+                "ar": "رفع البخور",
+                "en": "Raising of Incense"
+              },
               "entries": [
                 "second-doxology-apostles"
               ]
@@ -288,9 +324,13 @@
             "ar": "ألحان عامة",
             "en": "Common hymns"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "raising-of-incense",
+              "key": "raising-of-incense",
+              "titles": {
+                "ar": "رفع البخور",
+                "en": "Raising of Incense"
+              },
               "entries": [
                 "verses-cymbals-feasts-intro",
                 "seven-tunes-1",
@@ -298,7 +338,11 @@
               ]
             },
             {
-              "service": "liturgy",
+              "key": "liturgy",
+              "titles": {
+                "ar": "القداس",
+                "en": "Liturgy"
+              },
               "entries": [
                 "joyful-agios-intro"
               ]
@@ -311,23 +355,35 @@
             "ar": "عيد الصليب",
             "en": "Feast of the Cross"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "raising-of-incense",
+              "key": "raising-of-incense",
+              "titles": {
+                "ar": "رفع البخور",
+                "en": "Raising of Incense"
+              },
               "entries": [
                 "concluding-canon-feast-cross",
                 "verse-cymbals-feast-cross"
               ]
             },
             {
-              "service": "liturgy",
+              "key": "liturgy",
+              "titles": {
+                "ar": "القداس",
+                "en": "Liturgy"
+              },
               "entries": [
                 "gospel-response-feast-cross",
                 "praxis-response-feast-cross"
               ]
             },
             {
-              "service": "special",
+              "key": "special",
+              "titles": {
+                "ar": "ألحان خاصة",
+                "en": "Special hymns"
+              },
               "entries": [
                 "procession-refrain-feast-cross"
               ]
@@ -340,9 +396,13 @@
             "ar": "الميلاد",
             "en": "Nativity"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "raising-of-incense",
+              "key": "raising-of-incense",
+              "titles": {
+                "ar": "رفع البخور",
+                "en": "Raising of Incense"
+              },
               "entries": [
                 "verses-cymbals-nativity",
                 "doxology-nativity-1",
@@ -350,7 +410,11 @@
               ]
             },
             {
-              "service": "liturgy",
+              "key": "liturgy",
+              "titles": {
+                "ar": "القداس",
+                "en": "Liturgy"
+              },
               "entries": [
                 "hetenya-nativity",
                 "praxis-response-nativity",
@@ -375,9 +439,13 @@
             "ar": "أحد الشعانين",
             "en": "Palm Sunday"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "raising-of-incense",
+              "key": "raising-of-incense",
+              "titles": {
+                "ar": "رفع البخور",
+                "en": "Raising of Incense"
+              },
               "entries": [
                 "hossana-intro-doxologies-first-doxology"
               ]
@@ -390,9 +458,13 @@
             "ar": "القيامة",
             "en": "Resurrection"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "raising-of-incense",
+              "key": "raising-of-incense",
+              "titles": {
+                "ar": "رفع البخور",
+                "en": "Raising of Incense"
+              },
               "entries": [
                 "verse-cymbals-resurrection",
                 "doxology-resurrection",
@@ -401,7 +473,11 @@
               ]
             },
             {
-              "service": "liturgy",
+              "key": "liturgy",
+              "titles": {
+                "ar": "القداس",
+                "en": "Liturgy"
+              },
               "entries": [
                 "hiten-archangel-michael-feast-resurrection",
                 "praxis-response-resurrection",
@@ -428,9 +504,13 @@
             "ar": "الصعود",
             "en": "Ascension"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "liturgy",
+              "key": "liturgy",
+              "titles": {
+                "ar": "القداس",
+                "en": "Liturgy"
+              },
               "entries": [
                 "christos-analympsis"
               ]
@@ -443,16 +523,24 @@
             "ar": "العنصرة",
             "en": "Pentecost"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "liturgy",
+              "key": "liturgy",
+              "titles": {
+                "ar": "القداس",
+                "en": "Liturgy"
+              },
               "entries": [
                 "blessed-pentecost",
                 "pi-pnevma"
               ]
             },
             {
-              "service": "special",
+              "key": "special",
+              "titles": {
+                "ar": "ألحان خاصة",
+                "en": "Special hymns"
+              },
               "entries": [
                 "refrain-third-hour-pentecost"
               ]
@@ -474,9 +562,13 @@
             "ar": "تمجيد",
             "en": "Veneration"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "",
+              "key": "hymns",
+              "titles": {
+                "ar": "",
+                "en": "Hymns"
+              },
               "entries": [
                 "ten-strings-english-chie",
                 "ten-strings-zaher-andrawes",
@@ -491,9 +583,13 @@
             "ar": "الإكليل",
             "en": "Crowning (Wedding)"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "",
+              "key": "hymns",
+              "titles": {
+                "ar": "",
+                "en": "Hymns"
+              },
               "entries": [
                 "ti-stoli"
               ]
@@ -515,60 +611,181 @@
             "ar": "مهرجان الكرازة 2026",
             "en": "Mahragan Al-Keraza 2026"
           },
-          "sections": [
+          "groups": [
             {
-              "service": "",
+              "key": "kg-level-1",
+              "titles": {
+                "ar": "",
+                "en": "KG · Level 1"
+              },
               "entries": [
                 "concluding-canon-feast-cross",
                 "sotees-ameen-fast",
-                "psalm-response-resurrection",
+                "psalm-response-resurrection"
+              ]
+            },
+            {
+              "key": "kg-level-2",
+              "titles": {
+                "ar": "",
+                "en": "KG · Level 2"
+              },
+              "entries": [
                 "ere-po-esmo-may-their-holy-blessing",
                 "liturgy-gospel-response-annual",
-                "hiten-archangel-michael-feast-resurrection",
+                "hiten-archangel-michael-feast-resurrection"
+              ]
+            },
+            {
+              "key": "grades-1-2-level-1",
+              "titles": {
+                "ar": "",
+                "en": "Grades 1–2 · Level 1"
+              },
+              "entries": [
                 "procession-refrain-feast-cross",
                 "this-is-the-day",
-                "blessed-pentecost",
+                "blessed-pentecost"
+              ]
+            },
+            {
+              "key": "grades-1-2-level-2",
+              "titles": {
+                "ar": "",
+                "en": "Grades 1–2 · Level 2"
+              },
+              "entries": [
                 "the-thought-of-man",
                 "st-mark-doxology-first-one",
-                "liturgy-gospel-response-resurrection",
+                "liturgy-gospel-response-resurrection"
+              ]
+            },
+            {
+              "key": "grades-3-4-level-1",
+              "titles": {
+                "ar": "",
+                "en": "Grades 3–4 · Level 1"
+              },
+              "entries": [
                 "gospel-response-feast-cross",
                 "censer-annual",
                 "pi-pnevma",
                 "ton-syna",
-                "doxology-st-mary-vespers",
+                "doxology-st-mary-vespers"
+              ]
+            },
+            {
+              "key": "grades-3-4-level-2",
+              "titles": {
+                "ar": "",
+                "en": "Grades 3–4 · Level 2"
+              },
+              "entries": [
                 "second-doxology-apostles",
                 "psalm-150-4th-hoos",
                 "paralex-of-resurrection",
-                "distribution-refrain-resurrection",
+                "distribution-refrain-resurrection"
+              ]
+            },
+            {
+              "key": "grades-5-6-level-1",
+              "titles": {
+                "ar": "",
+                "en": "Grades 5–6 · Level 1"
+              },
+              "entries": [
                 "verse-cymbals-feast-cross",
                 "doxology-st-mary-matins",
                 "praxis-response-annual",
                 "doxology-resurrection",
-                "conclusion-midnight-praises",
+                "conclusion-midnight-praises"
+              ]
+            },
+            {
+              "key": "grades-5-6-level-2",
+              "titles": {
+                "ar": "",
+                "en": "Grades 5–6 · Level 2"
+              },
+              "entries": [
                 "doxology-heavenly-orders",
                 "anaphora-responses-st-basil-st-gregory-liturgies",
                 "verse-cymbals-resurrection",
-                "praxis-response-resurrection",
+                "praxis-response-resurrection"
+              ]
+            },
+            {
+              "key": "ms-level-1",
+              "titles": {
+                "ar": "",
+                "en": "Middle School · Level 1"
+              },
+              "entries": [
                 "refrain-third-hour-pentecost",
                 "praxis-response-feast-cross",
                 "hymn-of-the-blessing",
                 "lobsh-first-hoos",
-                "christ-is-risen",
+                "christ-is-risen"
+              ]
+            },
+            {
+              "key": "ms-level-2",
+              "titles": {
+                "ar": "",
+                "en": "Middle School · Level 2"
+              },
+              "entries": [
                 "paralex-shere-maria",
                 "aripalin",
-                "aspasmos-adam-resurrection",
+                "aspasmos-adam-resurrection"
+              ]
+            },
+            {
+              "key": "hs-level-1",
+              "titles": {
+                "ar": "",
+                "en": "High School · Level 1"
+              },
+              "entries": [
                 "pi-oik",
                 "first-hoos",
                 "second-doxology-resurrection",
                 "pi-christos-aftonf",
-                "tou-lithou",
+                "tou-lithou"
+              ]
+            },
+            {
+              "key": "hs-level-2",
+              "titles": {
+                "ar": "",
+                "en": "High School · Level 2"
+              },
+              "entries": [
                 "tenoue-n-khok",
                 "kata-ni-khoros",
-                "joyful-agios-major",
+                "joyful-agios-major"
+              ]
+            },
+            {
+              "key": "college-level-1",
+              "titles": {
+                "ar": "",
+                "en": "College & Up · Level 1"
+              },
+              "entries": [
                 "arihouo-chasf-third-hoos",
                 "hossana-intro-doxologies-first-doxology",
                 "christos-analympsis",
-                "ethbe-ti-anastasis",
+                "ethbe-ti-anastasis"
+              ]
+            },
+            {
+              "key": "college-level-2",
+              "titles": {
+                "ar": "",
+                "en": "College & Up · Level 2"
+              },
+              "entries": [
                 "onim-nai-symfonia",
                 "ten-thinou",
                 "fai-etafenf",

@@ -40,21 +40,50 @@ const titlesOf = (id) => {
 const hymns = {};
 const dropped = new Set();
 
+// أسماء الخدمات (التسبحة، رفع البخور، القداس، ألحان خاصة) من الكتالوج نفسه.
+const serviceTitles = new Map(
+  (catalog.services || []).map((service) => [service.id, service.titles || {}]),
+);
+
+// كل مجموعة جوه الـcollection بتبقى صف واحد في التطبيق، واللي جواه هو الألحان.
+// القسم اللي له service بياخد اسم الخدمة، والقسم اللي من غير service بياخد اسم الـpart
+// اللي هو جواه (زي "التسبحة" اللي بتلم تسبحة عشية ونص الليل وباكر)، وإلا اسمه هو.
+const groupKeyOf = (section, partBySection) => {
+  const sectionKey = section.service || section.id || "";
+  const part = partBySection.get(sectionKey);
+  return section.service || (part && part.id) || sectionKey;
+};
+
+const groupTitlesOf = (section, partBySection) => {
+  if (section.service) return serviceTitles.get(section.service) || {};
+  const part = partBySection.get(section.service || section.id || "");
+  return (part && part.titles) || section.titles || {};
+};
+
 const shelves = [];
 for (const shelf of catalog.library || []) {
   const collections = [];
   for (const collection of shelf.collections || []) {
+    const partBySection = new Map();
+    for (const part of collection.parts || []) {
+      for (const key of part.sections || []) partBySection.set(key, part);
+    }
+
     const seen = new Set();
-    const sections = [];
-    const byService = new Map();
+    const groups = [];
+    const byKey = new Map();
     for (const section of collection.sections || []) {
-      // أقسام الخدمة اللي من غير اسم (service فاضي) بتتجمّع في قسم واحد بدل ما تتفرّق.
-      const service = section.service || "";
-      let bucket = byService.get(service);
+      const key = groupKeyOf(section, partBySection);
+      let bucket = byKey.get(key);
       if (!bucket) {
-        bucket = { service, entries: [] };
-        byService.set(service, bucket);
-        sections.push(bucket);
+        const titles = groupTitlesOf(section, partBySection);
+        bucket = {
+          key,
+          titles: { ar: titles.arabic || "", en: titles.english || "" },
+          entries: [],
+        };
+        byKey.set(key, bucket);
+        groups.push(bucket);
       }
       for (const raw of section.entries || []) {
         const id = entryId(raw);
@@ -69,17 +98,36 @@ for (const shelf of catalog.library || []) {
         bucket.entries.push(id);
       }
     }
-    for (let index = sections.length - 1; index >= 0; index -= 1) {
-      if (!sections[index].entries.length) sections.splice(index, 1);
+
+    for (let index = groups.length - 1; index >= 0; index -= 1) {
+      if (!groups[index].entries.length) groups.splice(index, 1);
     }
-    if (!sections.length) continue;
+    if (!groups.length) continue;
+
+    // لو فيه مجموعة من غير اسم، بنلم الكل في مجموعة واحدة باسم الـcollection نفسها
+    // بدل ما يظهر صف من غير عنوان. (مش بيحصل في الكتالوج الحالي.)
+    if (groups.some((group) => !group.titles.ar && !group.titles.en)) {
+      groups.splice(
+        0,
+        groups.length,
+        {
+          key: collection.id,
+          titles: {
+            ar: collection.titles?.arabic || "",
+            en: collection.titles?.english || "",
+          },
+          entries: groups.flatMap((group) => group.entries),
+        },
+      );
+    }
+
     collections.push({
       id: collection.id,
       titles: {
         ar: collection.titles?.arabic || "",
         en: collection.titles?.english || "",
       },
-      sections,
+      groups,
     });
   }
   if (!collections.length) continue;
@@ -110,8 +158,13 @@ for (const relative of OUTPUTS) {
 
 const hymnCount = Object.keys(hymns).length;
 const collectionCount = shelves.reduce((total, shelf) => total + shelf.collections.length, 0);
+const groupCount = shelves.reduce(
+  (total, shelf) =>
+    total + shelf.collections.reduce((inner, collection) => inner + collection.groups.length, 0),
+  0,
+);
 console.log(
-  `الأقسام: ${shelves.length} • المجموعات: ${collectionCount} • الألحان: ${hymnCount} • ` +
+  `الأقسام: ${shelves.length} • المجموعات: ${collectionCount} • الصفوف: ${groupCount} • الألحان: ${hymnCount} • ` +
     `معرّفات في الشجرة من غير عنوان (اتخطّت): ${dropped.size}`,
 );
 if (dropped.size) console.log([...dropped].sort().join("\n"));

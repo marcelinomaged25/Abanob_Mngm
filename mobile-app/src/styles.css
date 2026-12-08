@@ -11605,3 +11605,69 @@ textarea {
     padding-inline: 12px;
   }
 }
+
+/* الألحان: صفوف الخدمة جوه المجموعة (التسبحة / رفع البخور / القداس / ألحان خاصة) */
+.hymns-service {
+  display: grid;
+  gap: 0;
+}
+.hymns-service-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid #e2e7e7;
+  border-right: 3px solid #d9aa27;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: #173b65;
+  text-align: right;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+.hymns-service-button:hover,
+.hymns-service-button.active {
+  border-color: #d9aa27;
+  background: #fff8e5;
+}
+.hymns-service-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.hymns-service-button small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.hymns-service-button > svg:last-child {
+  margin-right: auto;
+  color: #8290a0;
+  transition: transform 0.16s ease;
+}
+.hymns-service-button[aria-expanded="true"] > svg:last-child {
+  transform: rotate(-90deg);
+}
+.hymns-service-panel {
+  margin: 8px 10px 4px;
+}
+.dark-mode .hymns-service-button {
+  border-color: #30383d;
+  border-right-color: #bc8d17;
+  background: #171d22;
+  color: #e9d28a;
+}
+.dark-mode .hymns-service-button:hover,
+.dark-mode .hymns-service-button.active {
+  background: #252319;
+  border-color: #bc8d17;
+}
+@media (max-width: 700px) {
+  .hymns-service-panel {
+    margin: 8px 0 4px;
+  }
+  .hymns-service-name {
+    font-size: 14px;
+  }
+}

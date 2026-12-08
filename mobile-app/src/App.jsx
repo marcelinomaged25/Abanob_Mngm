@@ -2611,12 +2611,6 @@ const hymnsCatalogUrl =
 const bundledHymnsCatalog = hymnsCatalog;
 const chanterHymnUrl =
   hymnsCatalog.hymnUrlTemplate || "https://www.copticchanter.com/hymn/?id=";
-const chanterServiceLabels = {
-  "midnight-praises": "التسبحة",
-  "raising-of-incense": "رفع البخور",
-  liturgy: "القداس",
-  special: "ألحان خاصة",
-};
 
 function hymnSearchText(value) {
   return String(value || "")
@@ -2650,9 +2644,13 @@ function isHymnsCatalog(data) {
         (collection) =>
           collection &&
           collection.titles &&
-          Array.isArray(collection.sections) &&
-          collection.sections.every(
-            (section) => section && Array.isArray(section.entries),
+          Array.isArray(collection.groups) &&
+          collection.groups.length > 0 &&
+          collection.groups.every(
+            (group) =>
+              group &&
+              Array.isArray(group.entries) &&
+              group.entries.every((id) => typeof id === "string"),
           ),
       ),
   );
@@ -2702,11 +2700,27 @@ function HymnLink({ hymn, meta, hymnUrl }) {
   );
 }
 
+function HymnRows({ entries, titlesById, hymnUrl, meta }) {
+  return (
+    <div className="hymns-list">
+      {entries.map((id) => (
+        <HymnLink
+          key={id}
+          hymn={{ id, ...(titlesById[id] || {}) }}
+          hymnUrl={hymnUrl}
+          meta={meta}
+        />
+      ))}
+    </div>
+  );
+}
+
 function PublicHymnsPage() {
   const catalog = useHymnsCatalog();
   const [category, setCategory] = useState("church");
   const [query, setQuery] = useState("");
   const [openCollection, setOpenCollection] = useState("");
+  const [openGroup, setOpenGroup] = useState("");
   const shelves = catalog.shelves || [];
   const hymnUrl = catalog.hymnUrlTemplate || chanterHymnUrl;
 
@@ -2715,8 +2729,8 @@ function PublicHymnsPage() {
     const flat = [];
     for (const shelf of shelves) {
       for (const collection of shelf.collections || []) {
-        for (const section of collection.sections || []) {
-          for (const id of section.entries || []) {
+        for (const group of collection.groups || []) {
+          for (const id of group.entries || []) {
             const hymnTitles = titles[id] || {};
             flat.push({
               id,
@@ -2742,6 +2756,11 @@ function PublicHymnsPage() {
         searchTerms.every((term) => row.search.includes(term)),
       )
     : [];
+
+  const toggleCollection = (key) => {
+    setOpenGroup("");
+    setOpenCollection((current) => (current === key ? "" : key));
+  };
 
   return (
     <main className="learning-public-page hymns-public-page" dir="rtl">
@@ -2845,10 +2864,12 @@ function PublicHymnsPage() {
                       {shelf.collections.map((collection) => {
                         const key = `${shelf.id}/${collection.id}`;
                         const expanded = openCollection === key;
-                        const count = collection.sections.reduce(
-                          (total, section) => total + section.entries.length,
+                        const groups = collection.groups || [];
+                        const count = groups.reduce(
+                          (total, group) => total + group.entries.length,
                           0,
                         );
+                        const single = groups.length === 1;
                         return (
                           <div
                             className={`learning-day-accordion ${expanded ? "expanded" : ""}`}
@@ -2858,9 +2879,7 @@ function PublicHymnsPage() {
                               type="button"
                               className={`learning-day-button ${expanded ? "active" : ""}`}
                               aria-expanded={expanded}
-                              onClick={() =>
-                                setOpenCollection(expanded ? "" : key)
-                              }
+                              onClick={() => toggleCollection(key)}
                             >
                               <Music2 size={19} aria-hidden="true" />
                               <span>
@@ -2873,33 +2892,55 @@ function PublicHymnsPage() {
                             </button>
                             {expanded && (
                               <div className="learning-day-panel hymns-panel">
-                                {collection.sections.map((section, index) => (
-                                  <div
-                                    className="hymns-section"
-                                    key={section.service || index}
-                                  >
-                                    {collection.sections.length > 1 &&
-                                      section.service && (
-                                        <h3>
-                                          {chanterServiceLabels[
-                                            section.service
-                                          ] || section.service}
-                                        </h3>
-                                      )}
-                                    <div className="hymns-list">
-                                      {section.entries.map((id) => (
-                                        <HymnLink
-                                          key={id}
-                                          hymn={{
-                                            id,
-                                            ...(titlesById[id] || {}),
-                                          }}
-                                          hymnUrl={hymnUrl}
-                                        />
-                                      ))}
-                                    </div>
-                                  </div>
-                                ))}
+                                {single ? (
+                                  <HymnRows
+                                    entries={groups[0].entries}
+                                    titlesById={titlesById}
+                                    hymnUrl={hymnUrl}
+                                  />
+                                ) : (
+                                  groups.map((group) => {
+                                    const groupKey = `${key}/${group.key}`;
+                                    const groupOpen = openGroup === groupKey;
+                                    return (
+                                      <div
+                                        className={`hymns-service ${groupOpen ? "expanded" : ""}`}
+                                        key={group.key}
+                                      >
+                                        <button
+                                          type="button"
+                                          className={`hymns-service-button ${groupOpen ? "active" : ""}`}
+                                          aria-expanded={groupOpen}
+                                          onClick={() =>
+                                            setOpenGroup(
+                                              groupOpen ? "" : groupKey,
+                                            )
+                                          }
+                                        >
+                                          <span className="hymns-service-name">
+                                            {group.titles.ar || group.titles.en}
+                                          </span>
+                                          <small>
+                                            {group.entries.length} لحن
+                                          </small>
+                                          <ChevronLeft
+                                            size={17}
+                                            aria-hidden="true"
+                                          />
+                                        </button>
+                                        {groupOpen && (
+                                          <div className="hymns-service-panel">
+                                            <HymnRows
+                                              entries={group.entries}
+                                              titlesById={titlesById}
+                                              hymnUrl={hymnUrl}
+                                            />
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })
+                                )}
                               </div>
                             )}
                           </div>
