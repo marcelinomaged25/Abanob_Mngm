@@ -406,6 +406,8 @@ internal static class ApiHelpers
     internal static bool ValidPerson(PersonInput payload, out string error)
     {
         if (string.IsNullOrWhiteSpace(payload.Name)) { error = "اكتب اسم الشخص"; return false; }
+        if (!string.IsNullOrWhiteSpace(payload.PhotoUrl) && !ValidHttpsUrl(payload.PhotoUrl))
+        { error = "أدخل رابط صورة صحيح يبدأ بـ https://"; return false; }
         if (!string.IsNullOrWhiteSpace(payload.BirthDate) &&
             (!DateOnly.TryParseExact(payload.BirthDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var birthDate) || birthDate.Year < 1900 || birthDate > CairoToday()))
         { error = "أدخل تاريخ ميلاد صحيحًا غير مستقبلي"; return false; }
@@ -451,7 +453,13 @@ internal static class ApiHelpers
         return memory.ToArray();
     }
 
-    internal static string CsvCell(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+    internal static string CsvCell(string value)
+    {
+        var safe = value ?? "";
+        if (safe.Length > 0 && (safe[0] is '=' or '+' or '-' or '@' or '\t' or '\r'))
+            safe = "'" + safe;
+        return $"\"{safe.Replace("\"", "\"\"")}\"";
+    }
     internal static string NormalizeRole(string? role) => role is "servant" ? "servant" : "boy";
     internal static string NormalizeEgyptianPhone(string? value)
     {
@@ -478,13 +486,14 @@ internal static class ApiHelpers
         return firstWeekStart.AddDays(weeks * 7);
     }
 
-    internal static DateOnly CairoToday()
+    private static readonly TimeZoneInfo CairoTimeZone = ResolveCairoTimeZone();
+    private static TimeZoneInfo ResolveCairoTimeZone()
     {
-        TimeZoneInfo cairo;
-        try { cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo"); }
-        catch (TimeZoneNotFoundException) { cairo = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time"); }
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, cairo));
+        try { return TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo"); }
+        catch (TimeZoneNotFoundException) { return TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time"); }
     }
+    internal static DateOnly CairoToday() =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, CairoTimeZone));
     internal static DateOnly LastFridayOfMonth(DateOnly month)
     {
         var lastDay = month.AddMonths(1).AddDays(-1);

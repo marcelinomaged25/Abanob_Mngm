@@ -5,6 +5,7 @@ import ChatMascot from "./ChatMascot.jsx";
 import { setupNative } from "./native.js";
 import "./styles.css";
 import "./theme.css";
+import "./mobile-perf.css";
 
 class AppBoundary extends React.Component {
   state = { error: null };

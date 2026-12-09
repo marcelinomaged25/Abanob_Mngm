@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.IO.Compression;
 using Npgsql;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
 using System.Net;
 using static ApiHelpers;
 
@@ -17,6 +19,21 @@ var appUsername = Environment.GetEnvironmentVariable("APP_USERNAME") ?? "admin";
 var frontendOrigin = Environment.GetEnvironmentVariable("FRONTEND_ORIGIN") ?? "http://localhost:5173";
 if (string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Set DATABASE_URL before starting the API.");
 if (string.IsNullOrWhiteSpace(appPassword)) throw new InvalidOperationException("Set APP_PASSWORD before starting the API.");
+var expectedUsernameHash = SHA256.HashData(Encoding.UTF8.GetBytes(appUsername));
+var expectedPasswordHash = SHA256.HashData(Encoding.UTF8.GetBytes(appPassword));
+var failedAuthAttempts = new ConcurrentDictionary<string, (int Count, DateTimeOffset WindowStart, DateTimeOffset LockedUntil)>(StringComparer.Ordinal);
+const int maxFailedAuthAttempts = 5;
+var authWindow = TimeSpan.FromMinutes(15);
+var authLockout = TimeSpan.FromMinutes(15);
+
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
 
 // heavy = chat, knowledge sources, embeddings (DATABASE_URL). kids = everything else; the same database unless KIDS_DATABASE_URL is set.
 var heavySource = NpgsqlDataSource.Create(connectionString);
@@ -49,9 +66,9 @@ builder.Services.AddSingleton<ChatEngine>();
 builder.Services.AddHostedService<KnowledgeIngestionWorker>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     foreach (var proxy in (builder.Configuration["CHAT_TRUSTED_PROXIES"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        options.KnownProxies.Add(IPAddress.Parse(proxy));
+        if (IPAddress.TryParse(proxy, out var parsedProxy)) options.KnownProxies.Add(parsedProxy);
 });
 builder.Services.AddCors(options => options.AddPolicy("frontend", policy => policy
     .SetIsOriginAllowed(origin =>
@@ -69,6 +86,7 @@ app.Logger.LogInformation(qdrantOptions is null
     ? "Vector retrieval: Postgres (QDRANT_URL and QDRANT_API_KEY are not both set)."
     : "Vector retrieval: Qdrant collection {Collection} with Postgres fallback.", qdrantOptions?.Collection);
 app.UseForwardedHeaders();
+app.UseResponseCompression();
 app.UseCors("frontend");
 
 await using (var connection = await dataSource.OpenConnectionAsync())
@@ -217,9 +235,10 @@ app.MapGet("/api/public/people", async (string? query, NpgsqlDataSource db) =>
 {
     var search = query?.Trim() ?? "";
     if (search.Length < 2) return Results.Ok(Array.Empty<object>());
+    var escapedSearch = search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
     await using var connection = await db.OpenConnectionAsync();
-    await using var command = new NpgsqlCommand("select name,qr_token from people where is_active=true and role='boy' and name ilike $1 order by name limit 20", connection);
-    command.Parameters.AddWithValue($"%{search}%");
+    await using var command = new NpgsqlCommand("select name,qr_token from people where is_active=true and role='boy' and name ilike $1 escape '\\' order by name limit 20", connection);
+    command.Parameters.AddWithValue($"%{escapedSearch}%");
     await using var reader = await command.ExecuteReaderAsync();
     var people = new List<object>();
     while (await reader.ReadAsync()) people.Add(new { name = reader.GetString(0), token = reader.GetString(1) });
@@ -344,12 +363,45 @@ app.MapGet("/api/public/league", async (string? month, NpgsqlDataSource db) =>
 var api = app.MapGroup("/api");
 api.AddEndpointFilter(async (context, next) =>
 {
+    var clientIp = context.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    var now = DateTimeOffset.UtcNow;
+    if (failedAuthAttempts.TryGetValue(clientIp, out var state) && state.LockedUntil > now)
+    {
+        var retryAfter = Math.Max(1, (int)Math.Ceiling((state.LockedUntil - now).TotalSeconds));
+        context.HttpContext.Response.Headers.RetryAfter = retryAfter.ToString();
+        return Results.Json(new { error = "تم تجاوز عدد محاولات الدخول المسموح بها. حاول مرة أخرى بعد قليل." }, statusCode: StatusCodes.Status429TooManyRequests);
+    }
+
     var suppliedUsername = context.HttpContext.Request.Headers["X-App-Username"].ToString();
     var supplied = context.HttpContext.Request.Headers["X-App-Password"].ToString();
-    if (!string.Equals(suppliedUsername, appUsername, StringComparison.Ordinal)) return Results.Unauthorized();
-    var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(supplied));
-    var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(appPassword));
-    if (!CryptographicOperations.FixedTimeEquals(suppliedHash, expectedHash)) return Results.Unauthorized();
+    var suppliedUsernameHash = SHA256.HashData(Encoding.UTF8.GetBytes(suppliedUsername));
+    var suppliedPasswordHash = SHA256.HashData(Encoding.UTF8.GetBytes(supplied));
+    var usernameOk = CryptographicOperations.FixedTimeEquals(suppliedUsernameHash, expectedUsernameHash);
+    var passwordOk = CryptographicOperations.FixedTimeEquals(suppliedPasswordHash, expectedPasswordHash);
+    if (!(usernameOk & passwordOk))
+    {
+        if (failedAuthAttempts.Count > 4096)
+        {
+            foreach (var kvp in failedAuthAttempts)
+                if (kvp.Value.LockedUntil <= now && now - kvp.Value.WindowStart > authWindow)
+                    failedAuthAttempts.TryRemove(kvp.Key, out _);
+        }
+        failedAuthAttempts.AddOrUpdate(
+            clientIp,
+            _ => (1, now, DateTimeOffset.MinValue),
+            (_, prev) =>
+            {
+                if (now - prev.WindowStart > authWindow && prev.LockedUntil <= now)
+                    return (1, now, DateTimeOffset.MinValue);
+                var count = prev.Count + 1;
+                var lockedUntil = count >= maxFailedAuthAttempts ? now.Add(authLockout) : DateTimeOffset.MinValue;
+                return (count, prev.WindowStart, lockedUntil);
+            });
+        await Task.Delay(RandomNumberGenerator.GetInt32(250, 500));
+        return Results.Unauthorized();
+    }
+
+    failedAuthAttempts.TryRemove(clientIp, out _);
     context.HttpContext.Items["role"] = "user";
     return await next(context);
 });
@@ -498,6 +550,7 @@ api.MapDelete("/bible-videos/{id:long}", async (long id, NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
     await using var command = new NpgsqlCommand("delete from bible_videos where id=$1", connection);
+    command.Parameters.AddWithValue(id);
     return await command.ExecuteNonQueryAsync() == 0 ? Results.NotFound() : Results.NoContent();
 });
 api.MapPost("/bible-videos/{id:long}/move", async (long id, MoveContentRequest payload, NpgsqlDataSource db) =>

@@ -41,6 +41,9 @@ create table if not exists followup_notes (id bigserial primary key, person_id b
 create table if not exists followup_requests (id bigserial primary key, person_id bigint not null references people(id) on delete cascade, request_type text not null check (request_type in ('call','visit')), message text not null default '', status text not null default 'new' check (status in ('new','in_progress','done')), created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 create index if not exists followup_notes_date_idx on followup_notes(note_date desc, person_id);
 create index if not exists people_group_idx on people(group_number, record_key);
+create index if not exists people_active_role_key_idx on people(is_active, role, record_key);
+create index if not exists bible_videos_sort_idx on bible_videos(category, sort_order, id);
+create index if not exists call_records_recorded_idx on call_records(recorded_at);
 drop index if exists visit_records_person_idx;
 create index if not exists visit_records_date_idx on visit_records(visit_date, person_id);
 drop index if exists call_records_person_idx;

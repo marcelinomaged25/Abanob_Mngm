@@ -370,9 +370,17 @@ internal static class ReadingQuizEndpoints
             if (!ReadingQuiz.CanAnswer(payload.Day, todayIndex) || ReadingPlan.ForDay(config.StartDay + payload.Day) is not { } plan)
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح للإجابة دلوقتي" });
             if (payload.Verses is < 1 or > 200) return Results.BadRequest(new { error = "اكتب عدد آيات الإصحاح" });
+            await using var transaction = await connection.BeginTransactionAsync();
+            await using (var init = new NpgsqlCommand("insert into reading_verse_checks(person_id,book_no,chapter,tries,passed) values($1,$2,$3,0,false) on conflict (person_id,book_no,chapter) do nothing", connection, transaction))
+            {
+                init.Parameters.AddWithValue(personId);
+                init.Parameters.AddWithValue(plan.Book.No);
+                init.Parameters.AddWithValue(plan.Chapter);
+                await init.ExecuteNonQueryAsync();
+            }
             int tries = 0;
             bool passed = false;
-            await using (var read = new NpgsqlCommand("select tries,passed from reading_verse_checks where person_id=$1 and book_no=$2 and chapter=$3", connection))
+            await using (var read = new NpgsqlCommand("select tries,passed from reading_verse_checks where person_id=$1 and book_no=$2 and chapter=$3 for update", connection, transaction))
             {
                 read.Parameters.AddWithValue(personId);
                 read.Parameters.AddWithValue(plan.Book.No);
@@ -380,17 +388,23 @@ internal static class ReadingQuizEndpoints
                 await using var reader = await read.ExecuteReaderAsync();
                 if (await reader.ReadAsync()) { tries = reader.GetInt32(0); passed = reader.GetBoolean(1); }
             }
-            if (passed) return Results.Ok(new { passed = true, locked = false, triesLeft = ReadingQuiz.MaxVerseTries - tries });
+            if (passed) { await transaction.CommitAsync(); return Results.Ok(new { passed = true, locked = false, triesLeft = ReadingQuiz.MaxVerseTries - tries }); }
             if (tries >= ReadingQuiz.MaxVerseTries)
+            {
+                await transaction.CommitAsync();
                 return Results.Ok(new { passed = false, locked = true, triesLeft = 0, error = "خلصت محاولاتك لإصحاح النهارده. اقرأه كويس، وهتقدر تجاوب على الإصحاحات الجاية." });
+            }
             var (ok, left) = ReadingQuiz.VerseVerdict(ReadingPlan.Verses(plan.Book.No, plan.Chapter), payload.Verses, tries);
-            await using var save = new NpgsqlCommand("insert into reading_verse_checks(person_id,book_no,chapter,tries,passed) values($1,$2,$3,$4,$5) on conflict (person_id,book_no,chapter) do update set tries=$4,passed=$5,updated_at=now()", connection);
-            save.Parameters.AddWithValue(personId);
-            save.Parameters.AddWithValue(plan.Book.No);
-            save.Parameters.AddWithValue(plan.Chapter);
-            save.Parameters.AddWithValue(ok ? tries : tries + 1);
-            save.Parameters.AddWithValue(ok);
-            await save.ExecuteNonQueryAsync();
+            await using (var save = new NpgsqlCommand("update reading_verse_checks set tries=$4,passed=$5,updated_at=now() where person_id=$1 and book_no=$2 and chapter=$3", connection, transaction))
+            {
+                save.Parameters.AddWithValue(personId);
+                save.Parameters.AddWithValue(plan.Book.No);
+                save.Parameters.AddWithValue(plan.Chapter);
+                save.Parameters.AddWithValue(ok ? tries : tries + 1);
+                save.Parameters.AddWithValue(ok);
+                await save.ExecuteNonQueryAsync();
+            }
+            await transaction.CommitAsync();
             if (ok) return Results.Ok(new { passed = true, locked = false, triesLeft = left });
             return Results.Ok(new
             {

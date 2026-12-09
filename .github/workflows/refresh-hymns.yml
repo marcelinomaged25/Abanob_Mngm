@@ -33,7 +33,7 @@ jobs:
         id: version
         run: |
           set -euo pipefail
-          remote=$(node -e 'fetch("https://www.copticchanter.com/catalog/v1/index.json").then(r => r.json()).then(d => console.log(`${d.version || ""}|${d.updated || ""}`))')
+          remote=$(node -e 'fetch("https://www.copticchanter.com/catalog/v1/index.json", { signal: AbortSignal.timeout(30000) }).then(r => r.json()).then(d => { const clean = v => { const s = String(v || "").trim(); if (!/^[a-zA-Z0-9._:-]{0,64}$/.test(s)) throw new Error("Invalid remote metadata"); return s; }; console.log(`${clean(d.version)}|${clean(d.updated)}`); })')
           local=$(node -e 'const d = require("./react-app/src/hymnsCatalog.json"); console.log(`${d.version || ""}|${d.catalogUpdated || ""}`)')
           echo "remote=$remote"
           echo "local=$local"
@@ -52,6 +52,8 @@ jobs:
 
       - name: Commit when the files changed / تسجيل التغيير لو الملفات اتغيرت
         if: steps.version.outputs.changed == 'true'
+        env:
+          REMOTE_VERSION: ${{ steps.version.outputs.remote }}
         run: |
           set -euo pipefail
           if git diff --quiet -- react-app/src/hymnsCatalog.json mobile-app/src/hymnsCatalog.json; then
@@ -61,5 +63,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add react-app/src/hymnsCatalog.json mobile-app/src/hymnsCatalog.json
-          git commit -m "Refresh Coptic Chanter hymns snapshot (${{ steps.version.outputs.remote }})"
+          git commit -m "Refresh Coptic Chanter hymns snapshot (${REMOTE_VERSION})"
           git push

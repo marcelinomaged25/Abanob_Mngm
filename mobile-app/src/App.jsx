@@ -441,12 +441,16 @@ export default function App() {
         const message =
           response.status === 401
             ? "اسم المستخدم أو كلمة المرور غير صحيحة"
-            : response.status === 400
-              ? "البيانات المدخلة غير صحيحة، راجعها وحاول مرة أخرى"
-              : response.status === 403
-                ? "ليس لديك صلاحية لتنفيذ هذا الطلب"
-                : body.error || "تعذر إكمال الطلب، حاول مرة أخرى";
-        throw new Error(message);
+            : response.status === 429
+              ? body.error || "تم تجاوز عدد محاولات الدخول المسموح بها. حاول مرة أخرى بعد قليل."
+              : response.status === 400
+                ? "البيانات المدخلة غير صحيحة، راجعها وحاول مرة أخرى"
+                : response.status === 403
+                  ? "ليس لديك صلاحية لتنفيذ هذا الطلب"
+                  : body.error || "تعذر إكمال الطلب، حاول مرة أخرى";
+        const err = new Error(message);
+        err.status = response.status;
+        throw err;
       }
       if (cacheable) writeApiCache(path, body);
       if (!isGet && path.startsWith("/api/followup-notes"))
@@ -666,7 +670,7 @@ export default function App() {
         setServantsText((result.servants || []).join("\n"));
       } catch (loadError) {
         setError(loadError.message);
-        if (loadError.message.includes("401")) {
+        if (loadError.status === 401) {
           sessionStorage.removeItem("choir-password");
           sessionStorage.removeItem("choir-username");
           setPassword("");
@@ -758,7 +762,10 @@ export default function App() {
     };
 
     pollRequests();
-    const interval = window.setInterval(pollRequests, 5000);
+    const interval = window.setInterval(() => {
+      if (document.hidden || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+      pollRequests();
+    }, 20000);
     const onVisibilityChange = () => {
       if (!document.hidden) pollRequests();
     };
@@ -806,28 +813,30 @@ export default function App() {
     if (!candidateUsername || !candidate) return;
     setBusy(true);
     setError("");
-    sessionStorage.setItem("choir-username", candidateUsername);
-    sessionStorage.setItem("choir-password", candidate);
-    setUsername(candidateUsername);
-    setPassword(candidate);
-    setNotificationDismissedMap(storedMap(`choir-notification-dismissed-${candidateUsername}`));
     try {
       await request("/api/session", {}, candidate, candidateUsername);
-      const result = await request(
-        `/api/dashboard?date=${today()}&month=${today().slice(0, 7)}`,
-        {},
-        candidate,
-        candidateUsername,
-      );
+      sessionStorage.setItem("choir-username", candidateUsername);
+      sessionStorage.setItem("choir-password", candidate);
+      setUsername(candidateUsername);
+      setPassword(candidate);
+      setNotificationDismissedMap(storedMap(`choir-notification-dismissed-${candidateUsername}`));
+      const [result, followUp] = await Promise.all([
+        request(
+          `/api/dashboard?date=${today()}&month=${today().slice(0, 7)}`,
+          {},
+          candidate,
+          candidateUsername,
+        ),
+        request(
+          `/api/state?mode=visit&date=${today()}`,
+          {},
+          candidate,
+          candidateUsername,
+        ),
+      ]);
       setDashboard(result);
       setDashboardDate(result.selectedDate);
       setTrendMonth(result.trendMonth || today().slice(0, 7));
-      const followUp = await request(
-        `/api/state?mode=visit&date=${today()}`,
-        {},
-        candidate,
-        candidateUsername,
-      );
       setState(followUp);
       setSelectedDate(followUp.selectedDate);
       setRotationStart(followUp.rotationStart || "");

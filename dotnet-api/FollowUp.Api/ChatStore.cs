@@ -16,9 +16,10 @@ internal sealed class ChatStore([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)]
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
         await using var command = new NpgsqlCommand("""
-            select c.conversation_id,c.title,c.summary,coalesce(m.message_count,0)::int,c.updated_at
+            select c.conversation_id,c.title,c.summary,
+                   (select count(*)::int from chat_messages m where m.conversation_id=c.conversation_id),
+                   c.updated_at
             from chat_conversations c
-            left join (select conversation_id,count(*)::int message_count from chat_messages group by conversation_id) m on m.conversation_id=c.conversation_id
             where c.session_hash=$1
             order by c.updated_at desc
             limit $2
