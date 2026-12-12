@@ -10,7 +10,6 @@ import {
   Sparkles,
   Star,
   Trophy,
-  Users,
   XCircle,
 } from "lucide-react";
 import { panoramaForLabel } from "./panorama";
@@ -88,19 +87,6 @@ function ChildPicker({ apiUrl, onPick }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
-  const [servants, setServants] = useState([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const response = await fetch(`${apiUrl}/api/public/reading/servants`, { signal: controller.signal });
-        if (response.ok) setServants(await response.json());
-      } catch {
-        /* aborted or offline */
-      }
-    })();
-    return () => controller.abort();
-  }, [apiUrl]);
   useEffect(() => {
     const search = query.trim();
     if (search.length < 2) {
@@ -157,21 +143,6 @@ function ChildPicker({ apiUrl, onPick }) {
           </button>
         ))}
       </div>
-      {servants.length > 0 && (
-        <div className="reading-servants">
-          <strong>
-            <Users size={17} /> الخدام
-          </strong>
-          <p>لو انت خادم، اختار اسمك من القائمة وابدأ تقرا مع الأولاد.</p>
-          <div className="reading-servants-grid">
-            {servants.map((person) => (
-              <button type="button" key={person.token} onClick={() => onPick(person.token)}>
-                {person.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </section>
   );
 }

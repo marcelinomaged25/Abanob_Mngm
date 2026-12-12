@@ -386,17 +386,6 @@ internal static class ReadingQuizEndpoints
             });
         });
 
-        app.MapGet("/api/public/reading/servants", async (NpgsqlDataSource db) =>
-        {
-            await using var connection = await db.OpenConnectionAsync();
-            // The servants in the database, so a servant picks their own record instead of typing a name.
-            await using var command = new NpgsqlCommand("select name,qr_token from people where is_active=true and role='servant' and nullif(btrim(qr_token),'') is not null order by name", connection);
-            await using var reader = await command.ExecuteReaderAsync();
-            var servants = new List<object>();
-            while (await reader.ReadAsync()) servants.Add(new { name = reader.GetString(0), token = reader.GetString(1) });
-            return Results.Ok(servants);
-        });
-
         app.MapPost("/api/public/reading/verse-check", async (ReadingVerseCheck payload, NpgsqlDataSource db) =>
         {
             await using var connection = await db.OpenConnectionAsync();
