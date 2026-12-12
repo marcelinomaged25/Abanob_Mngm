@@ -231,17 +231,24 @@ app.MapPost("/api/public/qr/{token}/followup-request", async (string token, Foll
     return id is null ? Results.Conflict(new { error = "يوجد طلب متابعة قائم بالفعل خلال هذا الأسبوع" }) : Results.Ok(new { id });
 });
 
-app.MapGet("/api/public/people", async (string? query, NpgsqlDataSource db) =>
+app.MapGet("/api/public/people", async (string? query, bool? servants, NpgsqlDataSource db) =>
 {
     var search = query?.Trim() ?? "";
     if (search.Length < 2) return Results.Ok(Array.Empty<object>());
     var escapedSearch = search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+    var withServants = servants == true;
     await using var connection = await db.OpenConnectionAsync();
-    await using var command = new NpgsqlCommand("select name,qr_token from people where is_active=true and role='boy' and name ilike $1 escape '\\' order by name limit 20", connection);
+    // The reading page also lets a servant find their own name; every other caller gets children only.
+    await using var command = new NpgsqlCommand(withServants
+        ? "select name,qr_token,role from people where is_active=true and role in ('boy','servant') and name ilike $1 escape '\\' order by name limit 20"
+        : "select name,qr_token from people where is_active=true and role='boy' and name ilike $1 escape '\\' order by name limit 20", connection);
     command.Parameters.AddWithValue($"%{escapedSearch}%");
     await using var reader = await command.ExecuteReaderAsync();
     var people = new List<object>();
-    while (await reader.ReadAsync()) people.Add(new { name = reader.GetString(0), token = reader.GetString(1) });
+    while (await reader.ReadAsync())
+        people.Add(withServants
+            ? new { name = reader.GetString(0), token = reader.GetString(1), role = reader.GetString(2) }
+            : new { name = reader.GetString(0), token = reader.GetString(1) });
     return Results.Ok(people);
 });
 

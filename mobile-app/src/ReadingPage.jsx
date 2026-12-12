@@ -10,6 +10,7 @@ import {
   Sparkles,
   Star,
   Trophy,
+  Users,
   XCircle,
 } from "lucide-react";
 import { panoramaForLabel } from "./panorama";
@@ -87,6 +88,19 @@ function ChildPicker({ apiUrl, onPick }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [servants, setServants] = useState([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const response = await fetch(`${apiUrl}/api/public/reading/servants`, { signal: controller.signal });
+        if (response.ok) setServants(await response.json());
+      } catch {
+        /* aborted or offline */
+      }
+    })();
+    return () => controller.abort();
+  }, [apiUrl]);
   useEffect(() => {
     const search = query.trim();
     if (search.length < 2) {
@@ -97,7 +111,7 @@ function ChildPicker({ apiUrl, onPick }) {
     const timer = window.setTimeout(async () => {
       setBusy(true);
       try {
-        const response = await fetch(`${apiUrl}/api/public/people?query=${encodeURIComponent(search)}`, {
+        const response = await fetch(`${apiUrl}/api/public/people?query=${encodeURIComponent(search)}&servants=true`, {
           signal: controller.signal,
         });
         setResults(response.ok ? await response.json() : []);
@@ -138,10 +152,26 @@ function ChildPicker({ apiUrl, onPick }) {
         {results.map((person) => (
           <button type="button" key={person.token} onClick={() => onPick(person.token)}>
             <span>{person.name}</span>
+            {person.role === "servant" && <em className="reading-picker-tag">خادم</em>}
             <ChevronLeft size={18} />
           </button>
         ))}
       </div>
+      {servants.length > 0 && (
+        <div className="reading-servants">
+          <strong>
+            <Users size={17} /> الخدام
+          </strong>
+          <p>لو انت خادم، اختار اسمك من القائمة وابدأ تقرا مع الأولاد.</p>
+          <div className="reading-servants-grid">
+            {servants.map((person) => (
+              <button type="button" key={person.token} onClick={() => onPick(person.token)}>
+                {person.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -171,7 +201,7 @@ function ScoreRing({ correct, total }) {
   );
 }
 
-function ResultView({ result, questions, answers, onBack }) {
+function ResultView({ result, questions, answers, onBack, servant }) {
   const byId = Object.fromEntries((result.review || []).map((item) => [item.id, item]));
   const praise =
     result.correct === result.total
@@ -188,7 +218,11 @@ function ResultView({ result, questions, answers, onBack }) {
           <p className="reading-points-earned">
             <Star size={18} /> كسبت <strong>{num(result.points)}</strong> من {num(result.maxPoints)} نقطة
           </p>
-          <p className="reading-hint">النقط اتضافت لترتيبك في دوري أبانوب</p>
+          <p className="reading-hint">
+            {servant
+              ? `مجموعك بقى ${num(result.totalPoints)} من ${num(result.totalMaxPoints)} نقطة`
+              : "النقط اتضافت لترتيبك في دوري أبانوب"}
+          </p>
         </div>
       </div>
       <ol className="reading-review">
@@ -476,6 +510,9 @@ export default function ReadingPage({ apiUrl }) {
   }
 
   const stats = data?.stats;
+  // A servant reads the same chapters but keeps their own running total; nothing of theirs reaches
+  // the league, so the page shows their own points instead of the month's league points.
+  const servant = data?.person?.role === "servant";
   const header = useMemo(
     () =>
       data?.person ? (
@@ -483,14 +520,23 @@ export default function ReadingPage({ apiUrl }) {
           <div>
             <p className="reading-kicker">قراءة الإنجيل اليومية</p>
             <h1>أهلًا يا {data.person.name.split(" ")[0]}</h1>
+            {servant && <p className="reading-hero-note">قرايتك هنا لنفسك، ونقطك بتتجمع في رصيدك ومش بتدخل جدول الترتيب.</p>}
           </div>
           {stats && (
             <div className="reading-stats">
-              <span>
-                <Trophy size={17} />
-                <strong>{num(stats.monthPoints)}</strong>
-                <small>نقط الشهر</small>
-              </span>
+              {servant ? (
+                <span>
+                  <Trophy size={17} />
+                  <strong>{num(stats.totalPoints)}</strong>
+                  <small>من {num(stats.totalMaxPoints)} نقطة</small>
+                </span>
+              ) : (
+                <span>
+                  <Trophy size={17} />
+                  <strong>{num(stats.monthPoints)}</strong>
+                  <small>نقط الشهر</small>
+                </span>
+              )}
               <span>
                 <BookOpen size={17} />
                 <strong>{num(stats.chaptersRead)}</strong>
@@ -500,7 +546,7 @@ export default function ReadingPage({ apiUrl }) {
           )}
         </header>
       ) : null,
-    [data, stats],
+    [data, stats, servant],
   );
 
   if (!token)
@@ -615,6 +661,7 @@ export default function ReadingPage({ apiUrl }) {
             result={result}
             questions={lastQuestions}
             answers={submittedAnswers}
+            servant={servant}
             onBack={() => setStep("read")}
           />
         ) : selected.attempt ? (
@@ -652,11 +699,19 @@ export default function ReadingPage({ apiUrl }) {
                 </li>
                 <li>
                   <b>٢</b>
-                  <span>دوس «تمت القراءة» واكتب عدد آيات الإصحاح، وبعدين جاوب على {num(selected.questionCount)} أسئلة.</span>
+                  <span>
+                    {servant
+                      ? `دوس «تمت القراءة» وبعدين جاوب على ${num(selected.questionCount)} أسئلة.`
+                      : `دوس «تمت القراءة» واكتب عدد آيات الإصحاح، وبعدين جاوب على ${num(selected.questionCount)} أسئلة.`}
+                  </span>
                 </li>
                 <li>
                   <b>٣</b>
-                  <span>النقط بتتضاف لترتيبك في دوري أبانوب.</span>
+                  <span>
+                    {servant
+                      ? "نقطك بتتجمع في رصيدك الشخصي وتفضل معاك، ومش بتدخل جدول الترتيب."
+                      : "النقط بتتضاف لترتيبك في دوري أبانوب."}
+                  </span>
                 </li>
               </ol>
               <button
@@ -701,9 +756,11 @@ export default function ReadingPage({ apiUrl }) {
           </Suspense>
         </DeferredPanorama>
       )}
-      <p className="reading-hint reading-center">
-        <a href="/league">شوف ترتيبك في دوري أبانوب</a>
-      </p>
+      {!servant && (
+        <p className="reading-hint reading-center">
+          <a href="/league">شوف ترتيبك في دوري أبانوب</a>
+        </p>
+      )}
     </main>
   );
 }

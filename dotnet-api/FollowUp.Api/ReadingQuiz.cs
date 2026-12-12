@@ -103,6 +103,29 @@ internal static class ReadingQuiz
         return (correct, points, questions.Sum(question => question.Points));
     }
 
+    // A reader is a child or a servant. Both read the same chapters; the league only ever counts children.
+    internal sealed record ReadingPerson(long Id, string Name, string Role);
+
+    internal static async Task<ReadingPerson?> PersonAsync(NpgsqlConnection connection, string? token)
+    {
+        await using var command = new NpgsqlCommand("select id,name,role from people where qr_token=$1 and is_active=true and role in ('boy','servant')", connection);
+        command.Parameters.AddWithValue(token ?? "");
+        await using var reader = await command.ExecuteReaderAsync();
+        return await reader.ReadAsync() ? new ReadingPerson(reader.GetInt64(0), reader.GetString(1), reader.GetString(2)) : null;
+    }
+
+    // A servant's own running total: the points they earned out of the points available in the
+    // chapters they answered. It is kept apart from the children's attempts, so it is never added
+    // to or removed from the league.
+    internal static async Task<(long Points, long MaxPoints, long Chapters)> ServantTotalsAsync(NpgsqlConnection connection, long personId)
+    {
+        await using var command = new NpgsqlCommand("select coalesce(sum(points),0),coalesce(sum(max_points),0),count(*) from reading_servant_attempts where person_id=$1", connection);
+        command.Parameters.AddWithValue(personId);
+        await using var reader = await command.ExecuteReaderAsync();
+        await reader.ReadAsync();
+        return (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2));
+    }
+
     // The plan configuration: the start date, the plan-day index of the starting chapter
     // (0 = Matthew 1, any chapter can be the first), and the date the quiz was paused at.
     internal static async Task<ReadingPlanConfig?> PlanAsync(NpgsqlConnection connection)
@@ -236,24 +259,25 @@ internal static class ReadingQuizEndpoints
         app.MapGet("/api/public/reading", async (string? token, int? day, NpgsqlDataSource db, IAiProvider ai, ILogger<ReadingQuizLog> logger, CancellationToken ct) =>
         {
             await using var connection = await db.OpenConnectionAsync();
-            await using var personCommand = new NpgsqlCommand("select id,name from people where qr_token=$1 and is_active=true and role='boy'", connection);
-            personCommand.Parameters.AddWithValue(token ?? "");
-            long personId;
-            string personName;
-            await using (var reader = await personCommand.ExecuteReaderAsync())
-            {
-                if (!await reader.ReadAsync()) return Results.NotFound(new { error = "الاسم غير متاح. افتح الصفحة من رابطك أو من البحث بالاسم." });
-                personId = reader.GetInt64(0);
-                personName = reader.GetString(1);
-            }
+            if (await ReadingQuiz.PersonAsync(connection, token) is not { } person)
+                return Results.NotFound(new { error = "الاسم غير متاح. افتح الصفحة من رابطك أو من البحث بالاسم." });
+            var personId = person.Id;
+            var personName = person.Name;
+            var isServant = person.Role == "servant";
+            var personShape = new { name = personName, role = person.Role };
             var config = await ReadingQuiz.PlanAsync(connection);
-            if (config is null) return Results.Ok(new { configured = false, person = new { name = personName } });
+            if (config is null) return Results.Ok(new { configured = false, person = personShape });
             var today = CairoToday();
             var todayIndex = ReadingQuiz.DayIndex(config.Start, today);
             var monthStart = new DateOnly(today.Year, today.Month, 1);
-            long monthPoints, totalPoints, chaptersRead;
-            await using (var stats = new NpgsqlCommand("select coalesce(sum(points) filter(where (completed_at at time zone 'Africa/Cairo')::date >= $2),0),coalesce(sum(points),0),count(*) from reading_quiz_attempts where person_id=$1", connection))
+            long monthPoints = 0, totalPoints, chaptersRead, totalMaxPoints = 0;
+            if (isServant)
             {
+                (totalPoints, totalMaxPoints, chaptersRead) = await ReadingQuiz.ServantTotalsAsync(connection, personId);
+            }
+            else
+            {
+                await using var stats = new NpgsqlCommand("select coalesce(sum(points) filter(where (completed_at at time zone 'Africa/Cairo')::date >= $2),0),coalesce(sum(points),0),count(*) from reading_quiz_attempts where person_id=$1", connection);
                 stats.Parameters.AddWithValue(personId);
                 stats.Parameters.AddWithValue(monthStart);
                 await using var reader = await stats.ExecuteReaderAsync();
@@ -262,11 +286,11 @@ internal static class ReadingQuizEndpoints
                 totalPoints = reader.GetInt64(1);
                 chaptersRead = reader.GetInt64(2);
             }
-            var statsShape = new { monthPoints, totalPoints, chaptersRead };
+            var statsShape = new { monthPoints, totalPoints, chaptersRead, totalMaxPoints, servant = isServant };
             if (config.PausedSince is { } pausedSince)
-                return Results.Ok(new { configured = true, started = true, paused = true, pausedSince = pausedSince.ToString("yyyy-MM-dd"), startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
+                return Results.Ok(new { configured = true, started = true, paused = true, pausedSince = pausedSince.ToString("yyyy-MM-dd"), startDate = config.Start.ToString("yyyy-MM-dd"), person = personShape, stats = statsShape });
             if (todayIndex < 0)
-                return Results.Ok(new { configured = true, started = false, startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
+                return Results.Ok(new { configured = true, started = false, startDate = config.Start.ToString("yyyy-MM-dd"), person = personShape, stats = statsShape });
 
             // Auto-approve fallback for today, so the day chips below already reflect it.
             if (ReadingPlan.ForDay(config.StartDay + todayIndex) is { } todayPlan
@@ -280,24 +304,26 @@ internal static class ReadingQuizEndpoints
                 var index = todayIndex - offset;
                 if (index < 0 || ReadingPlan.ForDay(config.StartDay + index) is not { } plan) continue;
                 var approved = await ReadingQuiz.QuestionsAsync(connection, plan.Book.No, plan.Chapter, "approved");
-                await using var attemptCommand = new NpgsqlCommand("select correct_count,total_count,points from reading_quiz_attempts where person_id=$1 and book_no=$2 and chapter=$3", connection);
+                await using var attemptCommand = new NpgsqlCommand(isServant
+                    ? "select correct_count,total_count,points,max_points from reading_servant_attempts where person_id=$1 and book_no=$2 and chapter=$3"
+                    : "select correct_count,total_count,points from reading_quiz_attempts where person_id=$1 and book_no=$2 and chapter=$3", connection);
                 attemptCommand.Parameters.AddWithValue(personId);
                 attemptCommand.Parameters.AddWithValue(plan.Book.No);
                 attemptCommand.Parameters.AddWithValue(plan.Chapter);
                 await using var reader = await attemptCommand.ExecuteReaderAsync();
                 var done = await reader.ReadAsync();
-                if (done) attempts[index] = (reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), approved.Take(ReadingQuiz.MaxQuestionsServed).Sum(question => question.Points));
+                if (done) attempts[index] = (reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), isServant ? reader.GetInt32(3) : approved.Take(ReadingQuiz.MaxQuestionsServed).Sum(question => question.Points));
                 days.Add(new { day = index, label = ReadingPlan.Label(plan.Book, plan.Chapter), isToday = offset == 0, hasQuiz = approved.Count > 0, done });
             }
             if (days.Count == 0)
-                return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
+                return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = personShape, stats = statsShape });
 
             var selectedDay = day ?? todayIndex;
             if (ReadingPlan.ForDay(config.StartDay + selectedDay) is not { } selected)
             {
                 // Past the last chapter with no specific day requested: the plan is done.
                 if (day is null)
-                    return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = new { name = personName }, stats = statsShape });
+                    return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = personShape, stats = statsShape });
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح دلوقتي" });
             }
             if (!ReadingQuiz.CanAnswer(selectedDay, todayIndex))
@@ -317,10 +343,13 @@ internal static class ReadingQuizEndpoints
             }
             attempts.TryGetValue(selectedDay, out var attempt);
             var hasAttempt = attempts.ContainsKey(selectedDay);
-            int verseTries;
-            bool versePassed;
-            await using (var checkCommand = new NpgsqlCommand("select tries,passed from reading_verse_checks where person_id=$1 and book_no=$2 and chapter=$3", connection))
+            int verseTries = 0;
+            // The verse-count gate is a children's check. A servant reads on their own and is not
+            // policed by it, so the questions open for them straight after «تمت القراءة».
+            var versePassed = isServant;
+            if (!isServant)
             {
+                await using var checkCommand = new NpgsqlCommand("select tries,passed from reading_verse_checks where person_id=$1 and book_no=$2 and chapter=$3", connection);
                 checkCommand.Parameters.AddWithValue(personId);
                 checkCommand.Parameters.AddWithValue(selected.Book.No);
                 checkCommand.Parameters.AddWithValue(selected.Chapter);
@@ -334,7 +363,7 @@ internal static class ReadingQuizEndpoints
                 started = true,
                 finished = false,
                 startDate = config.Start.ToString("yyyy-MM-dd"),
-                person = new { name = personName },
+                person = personShape,
                 stats = statsShape,
                 days,
                 selected = new
@@ -357,12 +386,24 @@ internal static class ReadingQuizEndpoints
             });
         });
 
+        app.MapGet("/api/public/reading/servants", async (NpgsqlDataSource db) =>
+        {
+            await using var connection = await db.OpenConnectionAsync();
+            // The servants in the database, so a servant picks their own record instead of typing a name.
+            await using var command = new NpgsqlCommand("select name,qr_token from people where is_active=true and role='servant' and nullif(btrim(qr_token),'') is not null order by name", connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            var servants = new List<object>();
+            while (await reader.ReadAsync()) servants.Add(new { name = reader.GetString(0), token = reader.GetString(1) });
+            return Results.Ok(servants);
+        });
+
         app.MapPost("/api/public/reading/verse-check", async (ReadingVerseCheck payload, NpgsqlDataSource db) =>
         {
             await using var connection = await db.OpenConnectionAsync();
-            await using var personCommand = new NpgsqlCommand("select id from people where qr_token=$1 and is_active=true and role='boy'", connection);
-            personCommand.Parameters.AddWithValue(payload.Token ?? "");
-            if (await personCommand.ExecuteScalarAsync() is not long personId) return Results.NotFound(new { error = "الاسم غير متاح" });
+            if (await ReadingQuiz.PersonAsync(connection, payload.Token) is not { } person) return Results.NotFound(new { error = "الاسم غير متاح" });
+            var personId = person.Id;
+            // Servants do not pass the verse-count gate; their questions are already open.
+            if (person.Role == "servant") return Results.Ok(new { passed = true, locked = false, triesLeft = ReadingQuiz.MaxVerseTries });
             var config = await ReadingQuiz.PlanAsync(connection);
             if (config is null) return Results.BadRequest(new { error = "المسابقة لسه مبدأتش" });
             if (config.PausedSince is not null) return Results.BadRequest(new { error = "الأسئلة واقفة مؤقتاً. جرّب لما الخدم يرجّعوها." });
@@ -420,9 +461,9 @@ internal static class ReadingQuizEndpoints
         app.MapPost("/api/public/reading/submit", async (ReadingSubmit payload, NpgsqlDataSource db) =>
         {
             await using var connection = await db.OpenConnectionAsync();
-            await using var personCommand = new NpgsqlCommand("select id from people where qr_token=$1 and is_active=true and role='boy'", connection);
-            personCommand.Parameters.AddWithValue(payload.Token ?? "");
-            if (await personCommand.ExecuteScalarAsync() is not long personId) return Results.NotFound(new { error = "الاسم غير متاح" });
+            if (await ReadingQuiz.PersonAsync(connection, payload.Token) is not { } person) return Results.NotFound(new { error = "الاسم غير متاح" });
+            var personId = person.Id;
+            var isServant = person.Role == "servant";
             var config = await ReadingQuiz.PlanAsync(connection);
             if (config is null) return Results.BadRequest(new { error = "المسابقة لسه مبدأتش" });
             if (config.PausedSince is not null) return Results.BadRequest(new { error = "الأسئلة واقفة مؤقتاً. جرّب لما الخدم يرجّعوها." });
@@ -435,12 +476,40 @@ internal static class ReadingQuizEndpoints
             verseGate.Parameters.AddWithValue(personId);
             verseGate.Parameters.AddWithValue(plan.Book.No);
             verseGate.Parameters.AddWithValue(plan.Chapter);
-            if (await verseGate.ExecuteScalarAsync() is not true)
+            if (!isServant && await verseGate.ExecuteScalarAsync() is not true)
                 return Results.Json(new { error = "اكتب عدد آيات الإصحاح صح الأول، وبعدين افتح الأسئلة" }, statusCode: 403);
             var answers = payload.Answers ?? [];
             var graded = ReadingQuiz.Grade(questions, answers);
             if (graded is null) return Results.Conflict(new { error = "الأسئلة اتغيرت أو فيه سؤال من غير إجابة. حدّث الصفحة وجرّب تاني." });
             var (correct, points, maxPoints) = graded.Value;
+            if (isServant)
+            {
+                // A servant's score goes to their own running total only. The league never reads this table.
+                await using var insertServant = new NpgsqlCommand("insert into reading_servant_attempts(person_id,book_no,chapter,correct_count,total_count,points,max_points,answers) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb) on conflict do nothing", connection);
+                insertServant.Parameters.AddWithValue(personId);
+                insertServant.Parameters.AddWithValue(plan.Book.No);
+                insertServant.Parameters.AddWithValue(plan.Chapter);
+                insertServant.Parameters.AddWithValue(correct);
+                insertServant.Parameters.AddWithValue(questions.Count);
+                insertServant.Parameters.AddWithValue(points);
+                insertServant.Parameters.AddWithValue(maxPoints);
+                insertServant.Parameters.AddWithValue(JsonSerializer.Serialize(answers));
+                if (await insertServant.ExecuteNonQueryAsync() == 0) return Results.Conflict(new { error = "جاوبت على أسئلة الإصحاح ده قبل كده" });
+                var chosenServant = answers.ToDictionary(answer => answer.Id, answer => answer.Choice);
+                var (servantPoints, servantMaxPoints, servantChapters) = await ReadingQuiz.ServantTotalsAsync(connection, personId);
+                return Results.Ok(new
+                {
+                    correct,
+                    total = questions.Count,
+                    points,
+                    maxPoints,
+                    servant = true,
+                    totalPoints = servantPoints,
+                    totalMaxPoints = servantMaxPoints,
+                    chaptersRead = servantChapters,
+                    review = questions.Select(question => new { id = question.Id, correctIndex = question.CorrectIndex, chosen = chosenServant[question.Id], isCorrect = chosenServant[question.Id] == question.CorrectIndex, verseRef = question.VerseRef, points = question.Points })
+                });
+            }
             // One scored attempt per child per chapter: the primary key makes a repeat submit a no-op.
             await using var insert = new NpgsqlCommand("insert into reading_quiz_attempts(person_id,book_no,chapter,correct_count,total_count,points,answers) values($1,$2,$3,$4,$5,$6,$7::jsonb) on conflict do nothing", connection);
             insert.Parameters.AddWithValue(personId);
@@ -704,6 +773,153 @@ internal static class ReadingQuizEndpoints
             await using var delete = new NpgsqlCommand("delete from reading_quiz_questions where id=$1", connection);
             delete.Parameters.AddWithValue(id);
             return await delete.ExecuteNonQueryAsync() == 0 ? Results.NotFound() : Results.NoContent();
+        });
+
+        // Who is reading and who is not: one row per child, today's chapter and the last week.
+        quiz.MapGet("/followup", async (NpgsqlDataSource db) =>
+        {
+            await using var connection = await db.OpenConnectionAsync();
+            var config = await ReadingQuiz.PlanAsync(connection);
+            var today = CairoToday();
+            var weekStart = today.AddDays(-6);
+            var todayIndex = config is null ? -1 : ReadingQuiz.DayIndex(config.Start, today);
+            var todayBook = -1;
+            var todayChapter = -1;
+            var todayLabel = "";
+            if (config is not null && todayIndex >= 0 && ReadingPlan.ForDay(config.StartDay + todayIndex) is { } todayPlan)
+            {
+                todayBook = todayPlan.Book.No;
+                todayChapter = todayPlan.Chapter;
+                todayLabel = ReadingPlan.Label(todayPlan.Book, todayPlan.Chapter);
+            }
+            await using var command = new NpgsqlCommand(@"
+                with attempts as (
+                    select person_id, points, correct_count, total_count, (completed_at at time zone 'Africa/Cairo')::date as day
+                    from reading_quiz_attempts
+                    where (completed_at at time zone 'Africa/Cairo')::date >= $1
+                ), today_read as (
+                    select person_id from reading_quiz_attempts where book_no=$2 and chapter=$3
+                )
+                select p.id, p.name, coalesce(p.group_number, ''),
+                       tr.person_id is not null as read_today,
+                       count(t.person_id) as week_chapters,
+                       coalesce(sum(t.points),0) as week_points,
+                       coalesce(sum(t.correct_count),0) as week_correct,
+                       coalesce(sum(t.total_count),0) as week_total,
+                       max(t.day)::text as last_day,
+                       (select count(*) from reading_quiz_attempts a where a.person_id=p.id) as all_chapters
+                from people p
+                left join attempts t on t.person_id=p.id
+                left join today_read tr on tr.person_id=p.id
+                where p.is_active=true and p.role='boy'
+                group by p.id, p.name, p.group_number, tr.person_id
+                order by (tr.person_id is not null) desc, count(t.person_id) desc, p.name", connection);
+            command.Parameters.AddWithValue(weekStart);
+            command.Parameters.AddWithValue(todayBook);
+            command.Parameters.AddWithValue(todayChapter);
+            var kids = new List<object>();
+            long readToday = 0, weekChapters = 0;
+            await using (var reader = await command.ExecuteReaderAsync())
+            {
+                while (await reader.ReadAsync())
+                {
+                    var didRead = reader.GetBoolean(3);
+                    if (didRead) readToday++;
+                    var chapters = reader.GetInt64(4);
+                    weekChapters += chapters;
+                    kids.Add(new
+                    {
+                        id = reader.GetInt64(0),
+                        name = reader.GetString(1),
+                        group = reader.GetString(2),
+                        readToday = didRead,
+                        weekChapters = chapters,
+                        weekPoints = reader.GetInt64(5),
+                        weekCorrect = reader.GetInt64(6),
+                        weekTotal = reader.GetInt64(7),
+                        lastRead = reader.IsDBNull(8) ? "" : reader.GetString(8),
+                        chaptersRead = reader.GetInt64(9)
+                    });
+                }
+            }
+            return Results.Ok(new
+            {
+                today = today.ToString("yyyy-MM-dd"),
+                weekStart = weekStart.ToString("yyyy-MM-dd"),
+                configured = config is not null,
+                started = todayIndex >= 0,
+                paused = config?.PausedSince is not null,
+                todayLabel,
+                todayBook = todayBook > 0 ? todayBook : (int?)null,
+                todayChapter = todayChapter > 0 ? todayChapter : (int?)null,
+                kids,
+                summary = new { kids = kids.Count, readToday, notReadToday = kids.Count - (int)readToday, weekChapters }
+            });
+        });
+
+        // The reading history for the questions page: who read, how many chapters they solved, how
+        // many answers were right out of how many, and the points. Servants appear with the running
+        // total they keep for themselves, never inside the league.
+        quiz.MapGet("/history", async (int? days, NpgsqlDataSource db) =>
+        {
+            var window = days is 7 or 14 or 30 or 90 ? days.Value : 30;
+            var from = CairoToday().AddDays(-(window - 1));
+            await using var connection = await db.OpenConnectionAsync();
+            var people = new List<object>();
+            await using (var kidCommand = new NpgsqlCommand(@"
+                select p.id, p.name, coalesce(p.group_number, ''), count(*),
+                       coalesce(sum(a.correct_count),0), coalesce(sum(a.total_count),0), coalesce(sum(a.points),0),
+                       to_char(max(a.completed_at at time zone 'Africa/Cairo'),'YYYY-MM-DD HH24:MI')
+                from reading_quiz_attempts a join people p on p.id=a.person_id
+                where (a.completed_at at time zone 'Africa/Cairo')::date >= $1 and p.role='boy'
+                group by p.id, p.name, p.group_number
+                order by coalesce(sum(a.points),0) desc, count(*) desc, p.name", connection))
+            {
+                kidCommand.Parameters.AddWithValue(from);
+                await using var reader = await kidCommand.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    people.Add(new { id = reader.GetInt64(0), name = reader.GetString(1), group = reader.GetString(2), role = "boy", chapters = reader.GetInt64(3), correct = reader.GetInt64(4), total = reader.GetInt64(5), points = reader.GetInt64(6), maxPoints = 0L, lastAt = reader.IsDBNull(7) ? "" : reader.GetString(7) });
+            }
+            var servants = new List<object>();
+            await using (var servantCommand = new NpgsqlCommand(@"
+                select p.id, p.name, coalesce(p.group_number, ''), count(*),
+                       coalesce(sum(a.correct_count),0), coalesce(sum(a.total_count),0), coalesce(sum(a.points),0), coalesce(sum(a.max_points),0),
+                       to_char(max(a.completed_at at time zone 'Africa/Cairo'),'YYYY-MM-DD HH24:MI')
+                from reading_servant_attempts a join people p on p.id=a.person_id
+                where (a.completed_at at time zone 'Africa/Cairo')::date >= $1
+                group by p.id, p.name, p.group_number
+                order by coalesce(sum(a.points),0) desc, p.name", connection))
+            {
+                servantCommand.Parameters.AddWithValue(from);
+                await using var reader = await servantCommand.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    servants.Add(new { id = reader.GetInt64(0), name = reader.GetString(1), group = reader.GetString(2), role = "servant", chapters = reader.GetInt64(3), correct = reader.GetInt64(4), total = reader.GetInt64(5), points = reader.GetInt64(6), maxPoints = reader.GetInt64(7), lastAt = reader.IsDBNull(8) ? "" : reader.GetString(8) });
+            }
+            var attempts = new List<object>();
+            await using (var attemptCommand = new NpgsqlCommand(@"
+                select p.name, p.role, a.book_no, a.chapter, a.correct_count, a.total_count, a.points, 0 as max_points,
+                       to_char(a.completed_at at time zone 'Africa/Cairo','YYYY-MM-DD HH24:MI') as at
+                from reading_quiz_attempts a join people p on p.id=a.person_id
+                where (a.completed_at at time zone 'Africa/Cairo')::date >= $1 and p.role='boy'
+                union all
+                select p.name, p.role, a.book_no, a.chapter, a.correct_count, a.total_count, a.points, a.max_points,
+                       to_char(a.completed_at at time zone 'Africa/Cairo','YYYY-MM-DD HH24:MI')
+                from reading_servant_attempts a join people p on p.id=a.person_id
+                where (a.completed_at at time zone 'Africa/Cairo')::date >= $1
+                order by at desc
+                limit 200", connection))
+            {
+                attemptCommand.Parameters.AddWithValue(from);
+                await using var reader = await attemptCommand.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    var bookNo = reader.GetInt32(2);
+                    var chapter = reader.GetInt32(3);
+                    var label = ReadingPlan.Find(bookNo) is { } book && ReadingPlan.IsValid(bookNo, chapter) ? ReadingPlan.Label(book, chapter) : "";
+                    attempts.Add(new { name = reader.GetString(0), role = reader.GetString(1), book = bookNo, chapter, label, correct = reader.GetInt32(4), total = reader.GetInt32(5), points = reader.GetInt32(6), maxPoints = reader.GetInt32(7), at = reader.GetString(8) });
+                }
+            }
+            return Results.Ok(new { window, from = from.ToString("yyyy-MM-dd"), people, servants, attempts });
         });
     }
 }

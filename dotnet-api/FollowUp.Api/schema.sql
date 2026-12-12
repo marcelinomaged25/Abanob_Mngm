@@ -60,3 +60,8 @@ alter table reading_quiz_questions add column if not exists auto_generated boole
 create table if not exists reading_quiz_attempts (person_id bigint not null references people(id) on delete cascade, book_no integer not null, chapter integer not null, correct_count integer not null, total_count integer not null, points integer not null, answers jsonb not null, completed_at timestamptz not null default now(), primary key (person_id, book_no, chapter));
 create index if not exists reading_quiz_attempts_completed_idx on reading_quiz_attempts(completed_at);
 create table if not exists reading_verse_checks (person_id bigint not null references people(id) on delete cascade, book_no integer not null, chapter integer not null, tries integer not null default 0, passed boolean not null default false, updated_at timestamptz not null default now(), primary key (person_id, book_no, chapter));
+-- Servants read the same chapters and keep their own running total. They live in a separate table so
+-- their points can never enter the league table, and cancelling the children's competition leaves
+-- their total alone. max_points is stored so the total stays honest after a question is edited.
+create table if not exists reading_servant_attempts (person_id bigint not null references people(id) on delete cascade, book_no integer not null, chapter integer not null, correct_count integer not null, total_count integer not null, points integer not null, max_points integer not null default 0, answers jsonb not null, completed_at timestamptz not null default now(), primary key (person_id, book_no, chapter));
+create index if not exists reading_servant_attempts_completed_idx on reading_servant_attempts(completed_at);

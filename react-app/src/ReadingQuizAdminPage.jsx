@@ -127,6 +127,8 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
   const [genCount, setGenCount] = useState(5);
   const [autoOn, setAutoOn] = useState(true);
   const [autoCount, setAutoCount] = useState(5);
+  const [history, setHistory] = useState(null);
+  const [historyDays, setHistoryDays] = useState(30);
   // The plan form initializes from the server once; later reloads must not wipe edits in progress.
   const planInit = useRef(false);
 
@@ -147,6 +149,10 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
     setQuestions(await request(`/api/reading-quiz/questions?book=${book}&chapter=${chapter}`));
   }, [request, book, chapter]);
 
+  const loadHistory = useCallback(async () => {
+    setHistory(await request(`/api/reading-quiz/history?days=${historyDays}`));
+  }, [request, historyDays]);
+
   useEffect(() => {
     loadOverview().catch((loadError) => setError(loadError.message));
   }, [loadOverview]);
@@ -154,6 +160,9 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
     setEditing(null);
     loadQuestions().catch((loadError) => setError(loadError.message));
   }, [loadQuestions]);
+  useEffect(() => {
+    loadHistory().catch((loadError) => setError(loadError.message));
+  }, [loadHistory]);
 
   const countsFor = useMemo(() => {
     const map = new Map();
@@ -169,7 +178,7 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
     try {
       await action();
       if (success) setNotice(success);
-      await Promise.all([loadOverview(), loadQuestions()]);
+      await Promise.all([loadOverview(), loadQuestions(), loadHistory()]);
     } catch (actionError) {
       setError(actionError.message || "حصلت مشكلة");
     } finally {
@@ -429,6 +438,133 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
             {busy === "auto" ? <LoaderCircle size={17} className="spin" /> : <Check size={17} />} حفظ
           </button>
         </div>
+      </div>
+
+      <div className="rq-history">
+        <div className="rq-history-head">
+          <div>
+            <strong>سجل القراءة</strong>
+            <p>
+              مين قرأ، وكم إصحاح حل، وكم إجابة صح من كام، والدرجات. الخدام عندهم سجل لوحده برصيدهم
+              الخاص، ونقطهم ما بتدخلش جدول الترتيب.
+            </p>
+          </div>
+          <label className="rq-count">
+            آخر
+            <select
+              value={historyDays}
+              onChange={(event) => setHistoryDays(Number(event.target.value))}
+            >
+              {[7, 14, 30, 90].map((value) => (
+                <option key={value} value={value}>
+                  {num(value)} يوم
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {!history ? (
+          <p className="rq-note">جاري تحميل السجل…</p>
+        ) : !history.people.length && !history.servants.length ? (
+          <p className="rq-note">مفيش قراءة في المدة دي لسه.</p>
+        ) : (
+          <>
+            <h3 className="rq-history-title">الأولاد</h3>
+            {history.people.length ? (
+              <div className="rq-history-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>الاسم</th>
+                      <th>إصحاحات</th>
+                      <th>إجابات صح</th>
+                      <th>من كام</th>
+                      <th>النقط</th>
+                      <th>آخر قراءة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.people.map((person) => (
+                      <tr key={`kid-${person.id}`}>
+                        <td>
+                          <strong>{person.name}</strong>
+                          {person.group ? <small>جروب {person.group}</small> : null}
+                        </td>
+                        <td>{num(person.chapters)}</td>
+                        <td>{num(person.correct)}</td>
+                        <td>{num(person.total)}</td>
+                        <td>
+                          <b>{num(person.points)}</b>
+                        </td>
+                        <td>{person.lastAt || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="rq-note">مفيش قراءة من الأولاد في المدة دي.</p>
+            )}
+
+            <h3 className="rq-history-title">الخدام</h3>
+            {history.servants.length ? (
+              <div className="rq-history-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>الاسم</th>
+                      <th>إصحاحات</th>
+                      <th>الرصيد</th>
+                      <th>إجابات صح</th>
+                      <th>من كام</th>
+                      <th>آخر قراءة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.servants.map((person) => (
+                      <tr key={`servant-${person.id}`}>
+                        <td>
+                          <strong>{person.name}</strong>
+                          <small>خادم</small>
+                        </td>
+                        <td>{num(person.chapters)}</td>
+                        <td>
+                          <b>{num(person.points)}</b> من {num(person.maxPoints)}
+                        </td>
+                        <td>{num(person.correct)}</td>
+                        <td>{num(person.total)}</td>
+                        <td>{person.lastAt || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="rq-note">مفيش خادم قرأ في المدة دي.</p>
+            )}
+
+            {history.attempts.length > 0 && (
+              <>
+                <h3 className="rq-history-title">آخر المحاولات</h3>
+                <ul className="rq-history-feed">
+                  {history.attempts.slice(0, 40).map((item, index) => (
+                    <li key={`${item.name}-${item.book}-${item.chapter}-${index}`}>
+                      <span className="rq-history-name">
+                        {item.name}
+                        {item.role === "servant" ? <em>خادم</em> : null}
+                      </span>
+                      <span className="rq-history-chapter">{item.label}</span>
+                      <span className="rq-history-score">
+                        {num(item.correct)} من {num(item.total)} · {num(item.points)} نقطة
+                      </span>
+                      <span className="rq-history-at">{item.at}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
       </div>
 
       <div className="rq-layout">

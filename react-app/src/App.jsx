@@ -6,6 +6,7 @@ import KnowledgeAdminPage from "./KnowledgeAdminPage";
 import ReadingPage from "./ReadingPage";
 import hymnsCatalog from "./hymnsCatalog.json";
 import ReadingQuizAdminPage from "./ReadingQuizAdminPage";
+import ReadingFollowupPage from "./ReadingFollowupPage";
 import ChatInsightsPanel from "./ChatInsightsPanel";
 import {
   BarChart3,
@@ -630,7 +631,7 @@ export default function App() {
           setMassSchedules(await request("/api/mass-schedules", {}, auth));
           return;
         }
-        if (nextMode === "content-admin" || nextMode === "knowledge-admin" || nextMode === "quiz-admin")
+        if (nextMode === "content-admin" || nextMode === "knowledge-admin" || nextMode === "quiz-admin" || nextMode === "reading-followup")
           return;
         if (nextMode === "notifications") return;
         if (nextMode === "attendance") {
@@ -860,7 +861,7 @@ export default function App() {
       setEditingPerson(null);
       setPersonDraft(emptyPerson);
     }
-    if (["notifications", "evaluation", "content-admin", "knowledge-admin", "quiz-admin"].includes(nextMode))
+    if (["notifications", "evaluation", "content-admin", "knowledge-admin", "quiz-admin", "reading-followup"].includes(nextMode))
       return;
     if (nextMode === "attendance") load(nextMode, attendanceDate);
     else if (nextMode === "home" || nextMode === "stray") load(nextMode, dashboardDate);
@@ -1322,6 +1323,7 @@ export default function App() {
           {navItem("people", <Pencil size={17} />, "إدارة الخورس")}
           {navItem("content-admin", <BookOpen size={17} />, "إدارة الأنشطة")}
           {navItem("evaluation", <Star size={17} />, "تقييم الأولاد")}
+          {navItem("reading-followup", <BookOpenCheck size={17} />, "متابعة القراءة")}
           {navItem("qr-print", <QrCode size={17} />, "QR الأولاد")}
           <button
             className={`sidebar-item notification-item ${mode === "notifications" ? "active" : ""}`}
@@ -1605,6 +1607,7 @@ export default function App() {
         {mode === "quiz-admin" && (
           <ReadingQuizAdminPage request={request} onBack={() => switchMode("content-admin")} />
         )}
+        {mode === "reading-followup" && <ReadingFollowupPage request={request} />}
         {mode === "learning-admin" && (
           <LearningManagementPage
             items={learningItems}
