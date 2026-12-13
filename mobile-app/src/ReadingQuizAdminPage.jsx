@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookOpenCheck,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -112,7 +113,7 @@ function QuestionForm({ initial, onSave, onCancel, saving }) {
   );
 }
 
-export default function ReadingQuizAdminPage({ request, onBack }) {
+export default function ReadingQuizAdminPage({ request, onBack, onOpenFollowup }) {
   const [overview, setOverview] = useState(null);
   const [book, setBook] = useState(1);
   const [chapter, setChapter] = useState(1);
@@ -291,9 +292,14 @@ export default function ReadingQuizAdminPage({ request, onBack }) {
           <h1>إدارة الأسئلة</h1>
           <p>الذكاء الاصطناعي يولّد مسودات أسئلة لكل إصحاح، وأنت تراجع وتعتمد قبل ما تظهر للأولاد.</p>
         </div>
-        <button type="button" className="secondary-button" onClick={onBack}>
-          <ChevronRight size={17} /> العودة لإدارة الأنشطة
-        </button>
+        <div className="rq-plan-actions">
+          <button type="button" className="secondary-button" onClick={onOpenFollowup}>
+            <BookOpenCheck size={17} /> متابعة القراءة
+          </button>
+          <button type="button" className="secondary-button" onClick={onBack}>
+            <ChevronRight size={17} /> العودة لإدارة الأنشطة
+          </button>
+        </div>
       </header>
 
       {error && <p className="rq-alert error">{error}</p>}
