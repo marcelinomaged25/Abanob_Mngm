@@ -7,6 +7,7 @@ import ReadingPage from "./ReadingPage";
 import hymnsCatalog from "./hymnsCatalog.json";
 import ReadingQuizAdminPage from "./ReadingQuizAdminPage";
 import ReadingFollowupPage from "./ReadingFollowupPage";
+import ReadingLogPage from "./ReadingLogPage";
 import ChatInsightsPanel from "./ChatInsightsPanel";
 import {
   BarChart3,
@@ -631,7 +632,13 @@ export default function App() {
           setMassSchedules(await request("/api/mass-schedules", {}, auth));
           return;
         }
-        if (nextMode === "content-admin" || nextMode === "knowledge-admin" || nextMode === "quiz-admin" || nextMode === "reading-followup")
+        if (
+          nextMode === "content-admin" ||
+          nextMode === "knowledge-admin" ||
+          nextMode === "quiz-admin" ||
+          nextMode === "reading-followup" ||
+          nextMode === "reading-log"
+        )
           return;
         if (nextMode === "notifications") return;
         if (nextMode === "attendance") {
@@ -861,7 +868,17 @@ export default function App() {
       setEditingPerson(null);
       setPersonDraft(emptyPerson);
     }
-    if (["notifications", "evaluation", "content-admin", "knowledge-admin", "quiz-admin", "reading-followup"].includes(nextMode))
+    if (
+      [
+        "notifications",
+        "evaluation",
+        "content-admin",
+        "knowledge-admin",
+        "quiz-admin",
+        "reading-followup",
+        "reading-log",
+      ].includes(nextMode)
+    )
       return;
     if (nextMode === "attendance") load(nextMode, attendanceDate);
     else if (nextMode === "home" || nextMode === "stray") load(nextMode, dashboardDate);
@@ -1270,6 +1287,7 @@ export default function App() {
             "knowledge-admin",
             "quiz-admin",
             "reading-followup",
+            "reading-log",
           ].includes(mode)) ||
         (nextMode === "visit" && ["visit", "call", "reports", "notes", "requests"].includes(mode))
           ? "active"
@@ -1609,10 +1627,14 @@ export default function App() {
             request={request}
             onBack={() => switchMode("content-admin")}
             onOpenFollowup={() => switchMode("reading-followup")}
+            onOpenLog={() => switchMode("reading-log")}
           />
         )}
         {mode === "reading-followup" && (
           <ReadingFollowupPage request={request} onBack={() => switchMode("quiz-admin")} />
+        )}
+        {mode === "reading-log" && (
+          <ReadingLogPage request={request} onBack={() => switchMode("quiz-admin")} />
         )}
         {mode === "learning-admin" && (
           <LearningManagementPage
