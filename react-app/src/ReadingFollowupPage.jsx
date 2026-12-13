@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpenCheck, CheckCircle2, LoaderCircle, RefreshCw, Search, XCircle } from "lucide-react";
+import { BookOpenCheck, CheckCircle2, ChevronRight, LoaderCircle, RefreshCw, Search, XCircle } from "lucide-react";
 import "./reading.css";
 
 const num = (value) => String(Number(value || 0));
@@ -14,7 +14,7 @@ function Stat({ label, value, tone }) {
 }
 
 // متابعة القراءة: مين من الأولاد قرأ إصحاح النهارده ومين لأ، ومعاه قراية آخر أسبوع.
-export default function ReadingFollowupPage({ request }) {
+export default function ReadingFollowupPage({ request, onBack }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,9 +51,14 @@ export default function ReadingFollowupPage({ request }) {
           <h1>متابعة القراءة</h1>
           <p>مين قرأ إصحاح النهارده ومين لأ، وقريت كام إصحاح في آخر أسبوع.</p>
         </div>
-        <button type="button" className="secondary-button" onClick={load} disabled={busy}>
-          {busy ? <LoaderCircle size={17} className="spin" /> : <RefreshCw size={17} />} تحديث
-        </button>
+        <div className="rq-plan-actions">
+          <button type="button" className="secondary-button" onClick={load} disabled={busy}>
+            {busy ? <LoaderCircle size={17} className="spin" /> : <RefreshCw size={17} />} تحديث
+          </button>
+          <button type="button" className="secondary-button" onClick={onBack}>
+            <ChevronRight size={17} /> العودة لإدارة الأسئلة
+          </button>
+        </div>
       </header>
 
       {error && <p className="rq-alert error">{error}</p>}
