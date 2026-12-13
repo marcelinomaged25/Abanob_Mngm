@@ -1214,14 +1214,27 @@
     align-items: stretch;
     gap: 12px;
   }
-  .rq-admin .section-title-row .rq-plan-actions,
   .rf-page .section-title-row .rq-plan-actions {
     width: 100%;
   }
-  .rq-admin .section-title-row .rq-plan-actions .secondary-button,
   .rf-page .section-title-row .rq-plan-actions .secondary-button {
     flex: 1;
     min-width: 0;
+  }
+  /* إدارة الأسئلة بقى فيها تلات أزرار في الهيدر: اتنين جنب بعض والتالت بعرض السطر */
+  .rq-admin .section-title-row .rq-plan-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  .rq-admin .section-title-row .rq-plan-actions .secondary-button {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .rq-admin .section-title-row .rq-plan-actions .secondary-button:last-child {
+    grid-column: 1 / -1;
   }
   .rq-plan {
     flex-direction: column;
@@ -1873,6 +1886,9 @@
 /* ------------------------------------------------------------------
    صفحة متابعة القراءة (.rf-*)
 ------------------------------------------------------------------- */
+.rf-page .rq-history {
+  margin-top: 0;
+}
 .rf-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2031,4 +2047,4 @@
   color: var(--muted, #6a768c);
   text-align: center;
   font-size: 0.9rem;
-  }
+}
