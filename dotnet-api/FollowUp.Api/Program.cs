@@ -298,6 +298,7 @@ app.MapGet("/api/public/notifications", async (string? token, NpgsqlDataSource d
     await using var command = new NpgsqlCommand(@"
         select n.id,n.title,n.body,n.target_url,
                to_char(n.created_at at time zone 'Africa/Cairo','YYYY-MM-DD'),
+               to_char(n.created_at at time zone 'Africa/Cairo','YYYY-MM-DD""T""HH24:MI:SS'),
                n.person_id is not null
         from parent_notifications n
         where n.servant_only=false and (n.person_id is null or n.person_id=(select id from people where qr_token=$1 and is_active=true and role='boy'))
@@ -305,7 +306,7 @@ app.MapGet("/api/public/notifications", async (string? token, NpgsqlDataSource d
     command.Parameters.AddWithValue(token ?? "");
     await using var reader = await command.ExecuteReaderAsync();
     var notifications = new List<object>();
-    while (await reader.ReadAsync()) notifications.Add(new { id = reader.GetInt64(0), title = reader.GetString(1), body = reader.GetString(2), targetUrl = reader.GetString(3), date = reader.GetString(4), isPersonal = reader.GetBoolean(5) });
+    while (await reader.ReadAsync()) notifications.Add(new { id = reader.GetInt64(0), title = reader.GetString(1), body = reader.GetString(2), targetUrl = reader.GetString(3), date = reader.GetString(4), createdAt = reader.GetString(5), isPersonal = reader.GetBoolean(6) });
     return Results.Ok(notifications);
 });
 
@@ -420,10 +421,23 @@ ReadingQuizEndpoints.Map(api);
 api.MapGet("/notifications", async (NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
-    await using var command = new NpgsqlCommand("select id,title,body,target_url,target_mode,to_char(created_at at time zone 'Africa/Cairo','YYYY-MM-DD\"T\"HH24:MI:SS') from parent_notifications order by created_at desc,id desc limit 100", connection);
+    await using var command = new NpgsqlCommand("select id,title,body,target_url,target_mode,to_char(created_at at time zone 'Africa/Cairo','YYYY-MM-DD\"T\"HH24:MI:SS') from parent_notifications where servant_only=true order by created_at desc,id desc limit 100", connection);
     await using var reader = await command.ExecuteReaderAsync();
     var notifications = new List<object>();
-    while (await reader.ReadAsync()) notifications.Add(new { id = reader.GetInt64(0), title = reader.GetString(1), body = reader.GetString(2), targetUrl = reader.GetString(3), targetMode = reader.GetString(4), createdAt = reader.GetString(5), sourceLabel = "تحديثات الخدمة" });
+    while (await reader.ReadAsync())
+    {
+        var targetMode = reader.GetString(4);
+        notifications.Add(new
+        {
+            id = $"servant-notice-{reader.GetInt64(0)}",
+            title = reader.GetString(1),
+            body = reader.GetString(2),
+            targetUrl = reader.GetString(3),
+            targetMode,
+            createdAt = reader.GetString(5),
+            sourceLabel = targetMode == "notes" ? "ملاحظات الافتقاد" : "تنبيهات الخدام"
+        });
+    }
     return Results.Ok(notifications);
 });
 api.MapGet("/whatsapp-template", async (NpgsqlDataSource db) =>
@@ -1284,14 +1298,21 @@ api.MapPost("/followup-notes", async (FollowUpNoteSave payload, NpgsqlDataSource
     if (string.IsNullOrWhiteSpace(payload.Note) || payload.Type is not ("visit" or "call")) return Results.BadRequest(new { error = "اكتب الملاحظة واختر نوع الافتقاد" });
     await using var connection = await db.OpenConnectionAsync();
     await using var transaction = await connection.BeginTransactionAsync();
-    await using var command = new NpgsqlCommand("insert into followup_notes(person_id,servant,note_type,note_date,note) select id,$1,$2,$3,$4 from people where id=$5 and is_active=true returning id,person_id", connection, transaction);
+    await using var command = new NpgsqlCommand("with inserted as (insert into followup_notes(person_id,servant,note_type,note_date,note) select id,$1,$2,$3,$4 from people where id=$5 and is_active=true returning id,person_id) select inserted.id,inserted.person_id,p.name from inserted join people p on p.id=inserted.person_id", connection, transaction);
     command.Parameters.AddWithValue(payload.Servant?.Trim() ?? ""); command.Parameters.AddWithValue(payload.Type); command.Parameters.AddWithValue(ParseDate(payload.Date, CairoToday())); command.Parameters.AddWithValue(payload.Note.Trim()); command.Parameters.AddWithValue(payload.PersonId);
     await using var reader = await command.ExecuteReaderAsync();
     if (!await reader.ReadAsync()) return Results.NotFound(new { error = "الولد غير موجود" });
-    var id = reader.GetInt64(0); var personId = reader.GetInt64(1); await reader.CloseAsync();
+    var id = reader.GetInt64(0); var personName = reader.GetString(2); await reader.CloseAsync();
+    var noteTypeLabel = payload.Type == "visit" ? "زيارة" : "اتصال";
+    var servantName = string.IsNullOrWhiteSpace(payload.Servant) ? "الخادم" : payload.Servant.Trim();
+    var noteSummary = payload.Note.Trim();
+    if (noteSummary.Length > 120) noteSummary = noteSummary[..120] + "…";
     await using (var notice = new NpgsqlCommand("insert into parent_notifications(person_id,title,body,target_url,servant_only,target_mode) values(null,$1,$2,$3,true,'notes')", connection, transaction))
     {
-        notice.Parameters.AddWithValue("ملاحظة افتقاد جديدة"); notice.Parameters.AddWithValue($"تمت إضافة ملاحظة للولد رقم {personId} بواسطة {payload.Servant?.Trim() ?? "الخادم"}."); notice.Parameters.AddWithValue("/admin"); await notice.ExecuteNonQueryAsync();
+        notice.Parameters.AddWithValue("ملاحظة افتقاد جديدة");
+        notice.Parameters.AddWithValue($"أضاف {servantName} ملاحظة {noteTypeLabel} لـ {personName}: {noteSummary}");
+        notice.Parameters.AddWithValue("/admin");
+        await notice.ExecuteNonQueryAsync();
     }
     await transaction.CommitAsync();
     return Results.Ok(new { id });

@@ -15,6 +15,90 @@ const OTA_MANIFEST_URL =
   "https://github.com/marcelinomaged25/Abanob_Mngm/releases/download/mobile-ota/update.json";
 
 const Printer = registerPlugin("Printer");
+const NativeNotifications = registerPlugin("NativeNotifications");
+
+export async function getNotificationPermission() {
+  if (isNative) {
+    try {
+      const res = await NativeNotifications.getPermissionStatus();
+      return res?.permission || "default";
+    } catch {
+      return "unsupported";
+    }
+  }
+  return "Notification" in window ? Notification.permission : "unsupported";
+}
+
+export async function requestNotificationPermission() {
+  if (isNative) {
+    try {
+      const res = await NativeNotifications.requestNotificationPermission();
+      return res?.permission || "denied";
+    } catch {
+      return "unsupported";
+    }
+  }
+  if (!("Notification" in window)) return "unsupported";
+  return Notification.requestPermission();
+}
+
+export async function showSystemNotification({ id, title, body, targetUrl = "", targetMode = "", onClick } = {}) {
+  if (isNative) {
+    try {
+      await NativeNotifications.show({
+        id: String(id ?? Date.now()),
+        title: String(title || "خورس أبانوب"),
+        body: String(body || ""),
+        targetUrl: String(targetUrl || ""),
+        targetMode: String(targetMode || ""),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  const alert = new Notification(title, {
+    body,
+    icon: "/saint-abanoub.png",
+    tag: String(id ?? ""),
+  });
+  alert.onclick = () => {
+    window.focus();
+    if (onClick) onClick();
+    alert.close();
+  };
+  return true;
+}
+
+export function subscribeNotificationTap(handler) {
+  if (!isNative) return () => {};
+  let handle = null;
+  let cancelled = false;
+  Promise.resolve(
+    NativeNotifications.addListener("notificationTap", (data) => {
+      if (!cancelled) handler(data || {});
+    }),
+  )
+    .then((listenerHandle) => {
+      if (cancelled) listenerHandle?.remove?.();
+      else handle = listenerHandle;
+    })
+    .catch(() => {});
+  return () => {
+    cancelled = true;
+    handle?.remove?.();
+  };
+}
+
+export async function syncBackgroundNotifications(config = {}) {
+  if (!isNative) return;
+  try {
+    await NativeNotifications.syncBackgroundConfig(config);
+  } catch {
+    /* Ignore if older APK doesn't expose syncBackgroundConfig yet. */
+  }
+}
 
 const blobToBase64 = (blob) =>
   new Promise((resolve, reject) => {

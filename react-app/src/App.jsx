@@ -10,6 +10,16 @@ import ReadingFollowupPage from "./ReadingFollowupPage";
 import ReadingLogPage from "./ReadingLogPage";
 import ChatInsightsPanel from "./ChatInsightsPanel";
 import {
+  dismissAllState,
+  isNotificationDismissed,
+  isNotificationRead,
+  loadNotificationState,
+  markAllReadState,
+  markNotificationReadState,
+  reconcilePolledNotifications,
+  sortNotificationsDesc,
+} from "./notificationState.js";
+import {
   BarChart3,
   Bell,
   BookOpen,
@@ -325,9 +335,12 @@ function parentRequestNotifications(requests = []) {
   }));
 }
 
-function isEvaluationNotification(item) {
-  return item?.title === "تمت إضافة تقييم جديد" || /#grades$/.test(item?.targetUrl || "");
+function isServantRelevantNotification(item) {
+  return item?.targetMode === "notes" || item?.title === "ملاحظة افتقاد جديدة";
 }
+
+const servantNotificationStorageKey = (user) => `choir-notification-state-v2-${user || "admin"}`;
+const PARENT_NOTIFICATION_STORAGE_KEY = "parent-notification-state-v2";
 
 export default function App() {
   // Older sessions were saved before the username header was required by the API.
@@ -369,10 +382,10 @@ export default function App() {
   const [followUpNotes, setFollowUpNotes] = useState([]);
   const [followUpRequests, setFollowUpRequests] = useState([]);
   const [notificationItems, setNotificationItems] = useState([]);
-  const [notificationReadMap, setNotificationReadMap] = useState({});
-  const [notificationDismissedMap, setNotificationDismissedMap] = useState(() =>
-    storedMap(`choir-notification-dismissed-${sessionStorage.getItem("choir-username") || ""}`),
+  const [notificationState, setNotificationState] = useState(() =>
+    loadNotificationState(servantNotificationStorageKey(sessionStorage.getItem("choir-username") || "admin")),
   );
+  const alertedServantIdsRef = useRef(new Set());
   const [notificationPermission, setNotificationPermission] = useState(() =>
     "Notification" in window ? Notification.permission : "unsupported",
   );
@@ -699,18 +712,9 @@ export default function App() {
   useEffect(() => {
     if (!password || !username) return undefined;
     let stopped = false;
-    const storageKey = `choir-notification-read-state-${username}`;
-    let readMap = {};
-    let initialized = false;
-    try {
-      const savedState = localStorage.getItem(storageKey);
-      if (savedState !== null) {
-        readMap = JSON.parse(savedState);
-        initialized = true;
-      }
-    } catch {
-      /* Ignore invalid notification state and establish a fresh baseline. */
-    }
+    const storageKey = servantNotificationStorageKey(username);
+    alertedServantIdsRef.current = new Set();
+    setNotificationState(loadNotificationState(storageKey));
 
     const pollRequests = async () => {
       try {
@@ -720,22 +724,17 @@ export default function App() {
         ]);
         if (stopped) return;
         setFollowUpRequests(requests);
-        const notifications = [
+        const notifications = sortNotificationsDesc([
           ...parentRequestNotifications(requests),
-          ...serviceNotifications.filter((item) => !isEvaluationNotification(item)),
-        ].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+          ...serviceNotifications.filter((item) => isServantRelevantNotification(item)),
+        ]);
         setNotificationItems(notifications);
-        try {
-          const savedState = localStorage.getItem(storageKey);
-          if (savedState !== null) readMap = JSON.parse(savedState);
-        } catch {
-          /* Keep the last valid notification state. */
-        }
-        const incoming = initialized ? notifications.filter((item) => !(item.id in readMap)) : [];
-        const nextReadMap = { ...readMap };
-        notifications.forEach((item) => {
-          if (!(item.id in nextReadMap)) nextReadMap[item.id] = !initialized;
-        });
+        const { state: nextState, incoming } = reconcilePolledNotifications(
+          storageKey,
+          notifications,
+          alertedServantIdsRef,
+        );
+        setNotificationState(nextState);
         if (incoming.length) {
           const newest = incoming[0];
           if (document.hidden && "Notification" in window && Notification.permission === "granted") {
@@ -743,7 +742,7 @@ export default function App() {
               const alert = new Notification(item.title, {
                 body: item.body,
                 icon: "/saint-abanoub.png",
-                tag: item.id,
+                tag: String(item.id),
               });
               alert.onclick = () => {
                 window.focus();
@@ -759,10 +758,6 @@ export default function App() {
             );
           }
         }
-        readMap = nextReadMap;
-        setNotificationReadMap(readMap);
-        localStorage.setItem(storageKey, JSON.stringify(readMap));
-        initialized = true;
       } catch {
         /* Keep the last badge count; retry on the next poll. */
       }
@@ -770,7 +765,7 @@ export default function App() {
 
     pollRequests();
     const interval = window.setInterval(() => {
-      if (document.hidden || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       pollRequests();
     }, 20000);
     const onVisibilityChange = () => {
@@ -808,9 +803,11 @@ export default function App() {
   const checkedCount = followUpRows.filter((row) => (mode === "visit" ? row.visited : row.called)).length;
   const percent = followUpRows.length ? Math.round((checkedCount * 100) / followUpRows.length) : 0;
   const followUpMode = mode === "visit" || mode === "call";
-  const visibleNotificationItems = notificationItems.filter((item) => !notificationDismissedMap[item.id]);
+  const visibleNotificationItems = notificationItems.filter(
+    (item) => !isNotificationDismissed(item, notificationState),
+  );
   const unreadNotificationCount = visibleNotificationItems.filter(
-    (item) => !notificationReadMap[item.id],
+    (item) => !isNotificationRead(item, notificationState),
   ).length;
 
   async function login(event) {
@@ -826,7 +823,7 @@ export default function App() {
       sessionStorage.setItem("choir-password", candidate);
       setUsername(candidateUsername);
       setPassword(candidate);
-      setNotificationDismissedMap(storedMap(`choir-notification-dismissed-${candidateUsername}`));
+      setNotificationState(loadNotificationState(servantNotificationStorageKey(candidateUsername)));
       const [result, followUp] = await Promise.all([
         request(
           `/api/dashboard?date=${today()}&month=${today().slice(0, 7)}`,
@@ -915,9 +912,8 @@ export default function App() {
   }
 
   function markNotificationRead(notificationId) {
-    const nextReadMap = { ...notificationReadMap, [notificationId]: true };
-    setNotificationReadMap(nextReadMap);
-    localStorage.setItem(`choir-notification-read-state-${username}`, JSON.stringify(nextReadMap));
+    const storageKey = servantNotificationStorageKey(username);
+    setNotificationState((current) => markNotificationReadState(storageKey, current, notificationId));
   }
 
   function openNotification(item) {
@@ -926,27 +922,13 @@ export default function App() {
   }
 
   function markAllNotificationsRead() {
-    const nextReadMap = {
-      ...notificationReadMap,
-      ...Object.fromEntries(notificationItems.map((item) => [item.id, true])),
-    };
-    setNotificationReadMap(nextReadMap);
-    localStorage.setItem(`choir-notification-read-state-${username}`, JSON.stringify(nextReadMap));
+    const storageKey = servantNotificationStorageKey(username);
+    setNotificationState((current) => markAllReadState(storageKey, current, notificationItems));
   }
 
   function clearNotifications() {
-    const nextDismissedMap = {
-      ...notificationDismissedMap,
-      ...Object.fromEntries(notificationItems.map((item) => [item.id, true])),
-    };
-    const nextReadMap = {
-      ...notificationReadMap,
-      ...Object.fromEntries(notificationItems.map((item) => [item.id, true])),
-    };
-    setNotificationDismissedMap(nextDismissedMap);
-    setNotificationReadMap(nextReadMap);
-    localStorage.setItem(`choir-notification-dismissed-${username}`, JSON.stringify(nextDismissedMap));
-    localStorage.setItem(`choir-notification-read-state-${username}`, JSON.stringify(nextReadMap));
+    const storageKey = servantNotificationStorageKey(username);
+    setNotificationState((current) => dismissAllState(storageKey, current, notificationItems));
   }
 
   async function markAttendance(recordKey, present, type = attendanceType, date = attendanceDate, status) {
@@ -1713,7 +1695,7 @@ export default function App() {
         {mode === "notifications" && (
           <NotificationsPage
             notifications={visibleNotificationItems}
-            readMap={notificationReadMap}
+            notificationState={notificationState}
             onOpen={openNotification}
             onMarkAllRead={markAllNotificationsRead}
             onClear={clearNotifications}
@@ -3951,7 +3933,10 @@ function PublicParentHome() {
   const [error, setError] = useState("");
   const [showScanner, setShowScanner] = useState(false);
   const [childToken, setChildToken] = useState(
-    () => sessionStorage.getItem("parent-notification-child-token") || "",
+    () =>
+      localStorage.getItem("parent-notification-child-token") ||
+      sessionStorage.getItem("parent-notification-child-token") ||
+      "",
   );
   useEffect(() => {
     const search = query.trim();
@@ -4030,6 +4015,7 @@ function PublicParentHome() {
                 key={person.token}
                 href={`/qr/${person.token}`}
                 onClick={() => {
+                  localStorage.setItem("parent-notification-child-token", person.token);
                   sessionStorage.setItem("parent-notification-child-token", person.token);
                   setChildToken(person.token);
                 }}
@@ -4047,28 +4033,33 @@ function PublicParentHome() {
 
 function ParentNotificationCenter({ childToken, header = false }) {
   const [items, setItems] = useState([]);
-  const [readMap, setReadMap] = useState(() => storedMap("parent-notification-read-map"));
-  const [dismissedMap, setDismissedMap] = useState(() => storedMap("parent-notification-dismissed-map"));
+  const [notificationState, setNotificationState] = useState(() =>
+    loadNotificationState(PARENT_NOTIFICATION_STORAGE_KEY),
+  );
   const [open, setOpen] = useState(false);
   const [permission, setPermission] = useState(() =>
     "Notification" in window ? Notification.permission : "unsupported",
   );
-  const knownIds = useRef(null);
+  const alertedIdsRef = useRef(new Set());
   useEffect(() => {
     let stopped = false;
     const refresh = async () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       try {
         const query = childToken ? `?token=${encodeURIComponent(childToken)}` : "";
         const response = await fetch(`${apiUrl}/api/public/notifications${query}`);
         const body = await response.json().catch(() => []);
         if (!response.ok) throw new Error("تعذر تحميل التنبيهات");
         if (stopped) return;
-        const incoming = knownIds.current
-          ? body.filter((item) => !knownIds.current.has(String(item.id)))
-          : [];
-        knownIds.current = new Set(body.map((item) => String(item.id)));
-        setItems(body);
-        if (document.hidden && permission === "granted") {
+        const sorted = sortNotificationsDesc(Array.isArray(body) ? body : []);
+        setItems(sorted);
+        const { state: nextState, incoming } = reconcilePolledNotifications(
+          PARENT_NOTIFICATION_STORAGE_KEY,
+          sorted,
+          alertedIdsRef,
+        );
+        setNotificationState(nextState);
+        if (incoming.length && document.hidden && permission === "granted" && "Notification" in window) {
           incoming.forEach((item) => {
             const alert = new Notification(item.title, {
               body: item.body,
@@ -4098,24 +4089,19 @@ function ParentNotificationCenter({ childToken, header = false }) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [childToken, permission]);
-  const visibleItems = items.filter((item) => !dismissedMap[item.id]);
-  const unreadCount = visibleItems.filter((item) => !readMap[item.id]).length;
+  const visibleItems = items.filter((item) => !isNotificationDismissed(item, notificationState));
+  const unreadCount = visibleItems.filter((item) => !isNotificationRead(item, notificationState)).length;
   const openItem = (item) => {
-    const next = { ...readMap, [item.id]: true };
-    setReadMap(next);
-    localStorage.setItem("parent-notification-read-map", JSON.stringify(next));
+    setNotificationState((current) =>
+      markNotificationReadState(PARENT_NOTIFICATION_STORAGE_KEY, current, item.id),
+    );
     window.location.assign(item.targetUrl);
   };
+  const markAllRead = () => {
+    setNotificationState((current) => markAllReadState(PARENT_NOTIFICATION_STORAGE_KEY, current, items));
+  };
   const clearNotifications = () => {
-    const nextDismissedMap = {
-      ...dismissedMap,
-      ...Object.fromEntries(visibleItems.map((item) => [item.id, true])),
-    };
-    const nextReadMap = { ...readMap, ...Object.fromEntries(visibleItems.map((item) => [item.id, true])) };
-    setDismissedMap(nextDismissedMap);
-    setReadMap(nextReadMap);
-    localStorage.setItem("parent-notification-dismissed-map", JSON.stringify(nextDismissedMap));
-    localStorage.setItem("parent-notification-read-map", JSON.stringify(nextReadMap));
+    setNotificationState((current) => dismissAllState(PARENT_NOTIFICATION_STORAGE_KEY, current, items));
   };
   const enableBrowserNotifications = async () => {
     if (!("Notification" in window)) return;
@@ -4150,6 +4136,11 @@ function ParentNotificationCenter({ childToken, header = false }) {
                   تفعيل إشعارات المتصفح
                 </button>
               )}
+              {unreadCount > 0 && (
+                <button type="button" onClick={markAllRead}>
+                  تحديد الكل كمقروء
+                </button>
+              )}
               <button type="button" onClick={clearNotifications} disabled={!visibleItems.length}>
                 مسح الكل
               </button>
@@ -4158,7 +4149,7 @@ function ParentNotificationCenter({ childToken, header = false }) {
           {visibleItems.map((item) => (
             <button
               type="button"
-              className={`parent-notification-item ${readMap[item.id] ? "read" : "unread"}`}
+              className={`parent-notification-item ${isNotificationRead(item, notificationState) ? "read" : "unread"}`}
               key={item.id}
               onClick={() => openItem(item)}
             >
@@ -4364,6 +4355,7 @@ function PublicAttendancePage({ token }) {
   const [showServants, setShowServants] = useState(false);
   const [showFollowUp, setShowFollowUp] = useState(false);
   useEffect(() => {
+    localStorage.setItem("parent-notification-child-token", token);
     sessionStorage.setItem("parent-notification-child-token", token);
   }, [token]);
   useEffect(() => {
@@ -5018,8 +5010,8 @@ function FollowUpRequestsPage({ requests, request, password, reload }) {
   );
 }
 
-function NotificationsPage({ notifications, readMap, onOpen, onMarkAllRead, onClear }) {
-  const unreadCount = notifications.filter((item) => !readMap[item.id]).length;
+function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear }) {
+  const unreadCount = notifications.filter((item) => !isNotificationRead(item, notificationState)).length;
   return (
     <section className="notification-center">
       <div className="section-title-row notification-center-heading">
@@ -5043,7 +5035,10 @@ function NotificationsPage({ notifications, readMap, onOpen, onMarkAllRead, onCl
       </div>
       <div className="notification-feed">
         {notifications.map((item) => (
-          <article className={`notification-entry ${readMap[item.id] ? "read" : "unread"}`} key={item.id}>
+          <article
+            className={`notification-entry ${isNotificationRead(item, notificationState) ? "read" : "unread"}`}
+            key={item.id}
+          >
             <span className="notification-entry-mark" aria-hidden="true">
               <Bell size={17} />
             </span>
