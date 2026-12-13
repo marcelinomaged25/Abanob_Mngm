@@ -683,6 +683,7 @@
 /* ---------- Servant admin ---------- */
 .rq-admin {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .rq-alert {
@@ -1206,6 +1207,36 @@
 }
 
 @media (max-width: 820px) {
+  /* شاشة الموبايل: الهيدر والخطة بيتحوّلوا لعمود واحد بدل ما يتزحلقوا برّه الشاشة */
+  .rq-admin .section-title-row,
+  .rf-page .section-title-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .rq-admin .section-title-row .rq-plan-actions,
+  .rf-page .section-title-row .rq-plan-actions {
+    width: 100%;
+  }
+  .rq-admin .section-title-row .rq-plan-actions .secondary-button,
+  .rf-page .section-title-row .rq-plan-actions .secondary-button {
+    flex: 1;
+    min-width: 0;
+  }
+  .rq-plan {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rq-plan > div {
+    min-width: 0;
+  }
+  .rq-plan .rq-plan-actions {
+    width: 100%;
+  }
+  .rq-plan .rq-plan-actions > * {
+    flex: 1;
+    min-width: 0;
+  }
   .rq-layout {
     grid-template-columns: 1fr;
   }
@@ -1844,6 +1875,7 @@
 ------------------------------------------------------------------- */
 .rf-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .rf-plan {
@@ -1999,4 +2031,4 @@
   color: var(--muted, #6a768c);
   text-align: center;
   font-size: 0.9rem;
-}
+  }
