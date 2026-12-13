@@ -1269,6 +1269,7 @@ export default function App() {
             "mass-admin",
             "knowledge-admin",
             "quiz-admin",
+            "reading-followup",
           ].includes(mode)) ||
         (nextMode === "visit" && ["visit", "call", "reports", "notes", "requests"].includes(mode))
           ? "active"
@@ -1323,7 +1324,6 @@ export default function App() {
           {navItem("people", <Pencil size={17} />, "إدارة الخورس")}
           {navItem("content-admin", <BookOpen size={17} />, "إدارة الأنشطة")}
           {navItem("evaluation", <Star size={17} />, "تقييم الأولاد")}
-          {navItem("reading-followup", <BookOpenCheck size={17} />, "متابعة القراءة")}
           {navItem("qr-print", <QrCode size={17} />, "QR الأولاد")}
           <button
             className={`sidebar-item notification-item ${mode === "notifications" ? "active" : ""}`}
@@ -1605,9 +1605,15 @@ export default function App() {
           </section>
         )}
         {mode === "quiz-admin" && (
-          <ReadingQuizAdminPage request={request} onBack={() => switchMode("content-admin")} />
+          <ReadingQuizAdminPage
+            request={request}
+            onBack={() => switchMode("content-admin")}
+            onOpenFollowup={() => switchMode("reading-followup")}
+          />
         )}
-        {mode === "reading-followup" && <ReadingFollowupPage request={request} />}
+        {mode === "reading-followup" && (
+          <ReadingFollowupPage request={request} onBack={() => switchMode("quiz-admin")} />
+        )}
         {mode === "learning-admin" && (
           <LearningManagementPage
             items={learningItems}
