@@ -69,18 +69,31 @@ function DeferredPanorama({ children }) {
 }
 import "./reading.css";
 
-const TOKEN_KEYS = ["reading-child-token", "parent-notification-child-token"];
+// اسم القارئ مش بيتحفظ في المتصفح: قراءة اليوم بتفتح دايمًا على اختيار الاسم.
+// الحالة الوحيدة اللي بتفتح على اسم جاهز هي لينك فيه ?token= (زي لينك تقرير الـQR).
+const LEGACY_TOKEN_KEY = "reading-child-token";
 const OPTION_LETTERS = ["أ", "ب", "ج", "د"];
 const num = (value) => String(Number(value || 0));
 
-function savedToken() {
-  const fromUrl = new URLSearchParams(window.location.search).get("token");
-  if (fromUrl) return fromUrl;
-  for (const key of TOKEN_KEYS) {
-    const value = localStorage.getItem(key) || sessionStorage.getItem(key);
-    if (value) return value;
+function urlToken() {
+  return new URLSearchParams(window.location.search).get("token") || "";
+}
+
+// بنمسح أي اسم اتخزن من زيارة قديمة، عشان محدش يفتح على اسم حد تاني.
+function forgetStoredToken() {
+  try {
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    sessionStorage.removeItem(LEGACY_TOKEN_KEY);
+  } catch {
+    /* التخزين مقفول في المتصفح */
   }
-  return "";
+}
+
+function dropUrlToken() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("token")) return;
+  url.searchParams.delete("token");
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
 function ChildPicker({ apiUrl, onPick }) {
@@ -354,7 +367,7 @@ function Quiz({ questions, onSubmit, submitting, error }) {
 }
 
 export default function ReadingPage({ apiUrl }) {
-  const [token, setToken] = useState(savedToken);
+  const [token, setToken] = useState(urlToken);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [, setLoading] = useState(Boolean(token));
@@ -367,18 +380,17 @@ export default function ReadingPage({ apiUrl }) {
   const [verseChecking, setVerseChecking] = useState(false);
   const [verseError, setVerseError] = useState("");
 
-  // رجوع لشاشة البحث عن الاسم: بنمسح الاختيار المحفوظ (المتصفح + اللينك)
+  // قراءة اليوم مش بتفتكر اللي قرأ قبل كده: كل زيارة بتبدأ باختيار الاسم،
+  // وأي اسم قديم متخزن في المتصفح بيتشال أول ما الصفحة تفتح.
+  useEffect(() => {
+    forgetStoredToken();
+  }, []);
+
+  // رجوع لشاشة البحث عن الاسم: بنمسح الاسم من اللينك ومن المتصفح
   // ونرجّع الواجهة لحالة ما قبل الاختيار، فتظهر شاشة البحث من تلقاء نفسها.
   const backToPicker = useCallback(() => {
-    TOKEN_KEYS.forEach((key) => {
-      localStorage.removeItem(key);
-      sessionStorage.removeItem(key);
-    });
-    const url = new URL(window.location.href);
-    if (url.searchParams.has("token")) {
-      url.searchParams.delete("token");
-      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-    }
+    forgetStoredToken();
+    dropUrlToken();
     setData(null);
     setError("");
     setResult(null);
@@ -398,12 +410,12 @@ export default function ReadingPage({ apiUrl }) {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
           if (response.status === 404) {
-            localStorage.removeItem("reading-child-token");
+            // الاسم مش موجود في الخادم: بنشيله من اللينك ونرجّع اختيار الاسم
+            dropUrlToken();
             setToken("");
           }
           throw new Error(body.error || "تعذر تحميل الصفحة");
         }
-        localStorage.setItem("reading-child-token", token);
         setData(body);
       } catch (loadError) {
         setError(loadError.message);
