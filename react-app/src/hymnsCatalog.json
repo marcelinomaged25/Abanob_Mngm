@@ -1,9 +1,9 @@
 {
   "source": "https://www.copticchanter.com/catalog/v1/index.json",
   "schema": 2,
-  "version": "ae1a4312c8e3c7e8",
-  "catalogUpdated": "2026-12-08T03:19:27Z",
-  "importedAt": "2026-12-08",
+  "version": "499b7f98124aa773",
+  "catalogUpdated": "2026-12-14T05:14:26Z",
+  "importedAt": "2026-12-14",
   "hymnUrlTemplate": "https://www.copticchanter.com/hymn/?id=",
   "shelves": [
     {
@@ -214,14 +214,27 @@
                 "adam-psali-kiahk-2",
                 "fal-noratel-ma-dawoud-hcoc",
                 "adam-psali-kiahk-3",
+                "as-sogood-yaleeq-hcoc",
                 "tenoueh-ensok-kiahk",
                 "tenen",
                 "psalm-150-kiahk",
                 "aritenthonti",
+                "sunday-theotokia-kiahk-1",
+                "sunday-theotokia-kiahk-1-interpretation-1",
                 "sunday-theotokia-arabic-explanation-1-hcoc",
+                "sunday-theotokia-kiahk-2",
+                "sunday-theotokia-kiahk-2-interpretation-1",
+                "sunday-theotokia-kiahk-3",
+                "sunday-theotokia-kiahk-3-interpretation-1",
                 "sunday-theotokia-arabic-explanation-2-hcoc",
+                "sunday-theotokia-kiahk-4",
+                "sunday-theotokia-kiahk-4-interpretation-1",
+                "sunday-theotokia-kiahk-5",
                 "sunday-theotokia-arabic-explanation-3-hcoc",
+                "sunday-theotokia-kiahk-6",
+                "sunday-theotokia-kiahk-7",
                 "sunday-theotokia-arabic-explanation-4-hcoc",
+                "sunday-theotokia-kiahk-8",
                 "sunday-theotokia-arabic-explanation-5-hcoc",
                 "sunday-theotokia-arabic-explanation-6-hcoc",
                 "sunday-theotokia-arabic-explanation-7-hcoc"
@@ -1330,6 +1343,10 @@
       "ar": "إبصالية آدام كيهكي على الهوس الثالث",
       "en": "Kiahk Adam Psali on the Third Hoos (I thank You, O God of Israel)"
     },
+    "as-sogood-yaleeq-hcoc": {
+      "ar": "السجود يليق بالثالوث القدوس",
+      "en": "Worship Befits the Holy Trinity"
+    },
     "tenoueh-ensok-kiahk": {
       "ar": "تين أوويه إنسوك",
       "en": "Ten Oweh Ensok"
@@ -1346,21 +1363,69 @@
       "ar": "أريتين ثونتي",
       "en": "Aritenthonti"
     },
+    "sunday-theotokia-kiahk-1": {
+      "ar": "القطعة الأولى من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 1 (Kiahk)"
+    },
+    "sunday-theotokia-kiahk-1-interpretation-1": {
+      "ar": "التفسير الأول للقطعة الأولى من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 1: First Interpretation (Kiahk)"
+    },
     "sunday-theotokia-arabic-explanation-1-hcoc": {
       "ar": "تفسير عربي للقطعة الأولى من ثيؤطوكية الأحد",
       "en": "Arabic Explanation of the Sunday Theotokia, Part 1"
+    },
+    "sunday-theotokia-kiahk-2": {
+      "ar": "ثيؤطوكية الأحد - القطعة الثانية",
+      "en": "Sunday Theotokia (2)"
+    },
+    "sunday-theotokia-kiahk-2-interpretation-1": {
+      "ar": "التفسير الأول للقطعة الثانية من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 2: First Interpretation (Kiahk)"
+    },
+    "sunday-theotokia-kiahk-3": {
+      "ar": "ثيؤطوكية الأحد - القطعة الثالثة",
+      "en": "Sunday Theotokia (3)"
+    },
+    "sunday-theotokia-kiahk-3-interpretation-1": {
+      "ar": "التفسير الأول للقطعة الثالثة من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 3: First Interpretation (Kiahk)"
     },
     "sunday-theotokia-arabic-explanation-2-hcoc": {
       "ar": "تفسير عربي للقطعة الثانية من ثيؤطوكية الأحد",
       "en": "Arabic Explanation of the Sunday Theotokia, Part 2"
     },
+    "sunday-theotokia-kiahk-4": {
+      "ar": "ثيؤطوكية الأحد - القطعة الرابعة",
+      "en": "Sunday Theotokia (4)"
+    },
+    "sunday-theotokia-kiahk-4-interpretation-1": {
+      "ar": "التفسير الأول للقطعة الرابعة من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 4: First Interpretation (Kiahk)"
+    },
+    "sunday-theotokia-kiahk-5": {
+      "ar": "ثيؤطوكية الأحد - القطعة الخامسة",
+      "en": "Sunday Theotokia (5)"
+    },
     "sunday-theotokia-arabic-explanation-3-hcoc": {
       "ar": "تفسير عربي للقطعة الثالثة من ثيؤطوكية الأحد",
       "en": "Arabic Explanation of the Sunday Theotokia, Part 3"
     },
+    "sunday-theotokia-kiahk-6": {
+      "ar": "ثيؤطوكية الأحد - القطعة السادسة",
+      "en": "Sunday Theotokia (6)"
+    },
+    "sunday-theotokia-kiahk-7": {
+      "ar": "القطعة السابعة من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 7 (Kiahk)"
+    },
     "sunday-theotokia-arabic-explanation-4-hcoc": {
       "ar": "تفسير عربي للقطعة الرابعة من ثيؤطوكية الأحد",
       "en": "Arabic Explanation of the Sunday Theotokia, Part 4"
+    },
+    "sunday-theotokia-kiahk-8": {
+      "ar": "القطعة الثامنة - شاشف إنسوب",
+      "en": "Shashf Ensop"
     },
     "sunday-theotokia-arabic-explanation-5-hcoc": {
       "ar": "تفسير عربي للقطعة الخامسة من ثيؤطوكية الأحد",
