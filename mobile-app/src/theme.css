@@ -2713,7 +2713,12 @@ input[type="file"]:hover::file-selector-button {
     0 0 0 4px rgba(211, 166, 58, 0.22),
     0 24px 48px -22px rgba(2, 10, 22, 0.8);
 }
+.public-home-search > svg {
+  flex: 0 0 auto;
+}
 .public-home-search input {
+  min-width: 0;
+  flex: 1 1 auto;
   min-height: 46px;
   padding: 0 14px;
   border: 0;
@@ -2730,13 +2735,21 @@ input[type="file"]:hover::file-selector-button {
   color: #8494aa;
 }
 .public-scan-button {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
   min-height: 46px;
-  padding: 0 18px;
+  padding: 0;
   border-radius: 12px;
   background: linear-gradient(180deg, #eccb6b, #d5a838);
   color: #1d2c21;
   font-weight: 600;
   box-shadow: 0 10px 22px -10px rgba(172, 129, 26, 0.7);
+}
+.public-scan-button svg {
+  display: block;
+  width: 22px;
+  height: 22px;
 }
 .public-home-results a {
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -4156,9 +4169,14 @@ input[type="file"]:hover::file-selector-button {
     font-size: 14px;
   }
   .public-scan-button {
+    width: 42px;
+    height: 42px;
     min-height: 42px;
-    padding-inline: 12px;
-    font-size: 12px;
+    padding: 0;
+  }
+  .public-scan-button svg {
+    width: 20px;
+    height: 20px;
   }
 }
 
