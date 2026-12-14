@@ -2730,8 +2730,10 @@ input[type="file"]:hover::file-selector-button {
   color: #8494aa;
 }
 .public-scan-button {
+  width: 46px;
+  height: 46px;
   min-height: 46px;
-  padding: 0 18px;
+  padding: 0;
   border-radius: 12px;
   background: linear-gradient(180deg, #eccb6b, #d5a838);
   color: #1d2c21;
@@ -4156,9 +4158,14 @@ input[type="file"]:hover::file-selector-button {
     font-size: 14px;
   }
   .public-scan-button {
+    width: 42px;
+    height: 42px;
     min-height: 42px;
-    padding-inline: 12px;
-    font-size: 12px;
+    padding: 0;
+  }
+  .public-scan-button svg {
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -5279,4 +5286,4 @@ table tbody td[colspan] {
   line-height: 1.6;
   white-space: pre-wrap;
   text-align: left;
-}
+  }
