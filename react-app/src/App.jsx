@@ -103,6 +103,7 @@ const fridaySessionsSinceStart = (startDate = "2026-10-16") => {
   return sessions;
 };
 const followUpNeedPercent = (person) => {
+  person = { ...person, choirCount: person.choirCount4w ?? person.choirCount, massCount: person.massCount4w ?? person.massCount, visitCount: person.visitCount4w ?? person.visitCount, callCount: person.callCount4w ?? person.callCount }; // last 4 weeks only, same window as the API
   const attendance = (person.choirCount || 0) + (person.massCount || 0);
   const followUp = (person.visitCount || 0) + (person.callCount || 0);
   const activity = attendance * 2 + followUp;
