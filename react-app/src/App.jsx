@@ -7166,6 +7166,7 @@ function CallGroupsTable({
     if (b === "غير موزع") return -1;
     return Number(a) - Number(b);
   });
+  groups.forEach(([, members]) => members.sort((a, b) => followUpNeedPercent(b) - followUpNeedPercent(a) || ([a.lastChoirDate, a.lastMassDate].filter(Boolean).sort().pop() || "").localeCompare([b.lastChoirDate, b.lastMassDate].filter(Boolean).sort().pop() || "") || a.name.localeCompare(b.name, "ar")));
   return (
     <section className="table-section call-groups-section">
       <div className="section-title-row table-title-row">
