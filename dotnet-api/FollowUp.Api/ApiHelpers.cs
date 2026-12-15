@@ -93,11 +93,41 @@ internal static class ApiHelpers
         await using (var command = new NpgsqlCommand(@"select effective_servant,count(*) from (select coalesce(nullif(c.servant,''),ca.servant) effective_servant from call_records c join people cp on cp.id=c.person_id left join call_assignments ca on ca.week_start=c.week_start and ca.group_number=cp.group_number) sub where effective_servant is not null and effective_servant<>'' group by effective_servant", connection))
         await using (var reader = await command.ExecuteReaderAsync())
             while (await reader.ReadAsync()) { var name = CanonicalServantName(reader.GetString(0)); servantCallCounts[name] = servantCallCounts.GetValueOrDefault(name) + reader.GetInt64(1); }
+        var followUpWindowStart = FollowUpWindowStart();
+        var choirCountsInWindow = new Dictionary<long, long>();
+        var massCountsInWindow = new Dictionary<long, long>();
+        {
+            await using var windowCommand = new NpgsqlCommand("select person_id,count(distinct attendance_date) filter(where attendance_type='choir'),count(distinct attendance_date) filter(where attendance_type='mass') from attendance_records where attendance_date>=$1 group by person_id", connection);
+            windowCommand.Parameters.AddWithValue(followUpWindowStart);
+            await using var windowReader = await windowCommand.ExecuteReaderAsync();
+            while (await windowReader.ReadAsync()) { choirCountsInWindow[windowReader.GetInt64(0)] = windowReader.GetInt64(1); massCountsInWindow[windowReader.GetInt64(0)] = windowReader.GetInt64(2); }
+        }
+        var visitCountsInWindow = new Dictionary<long, long>();
+        {
+            await using var windowCommand = new NpgsqlCommand("select person_id,count(*) from visit_records where visit_date>=$1 group by person_id", connection);
+            windowCommand.Parameters.AddWithValue(followUpWindowStart);
+            await using var windowReader = await windowCommand.ExecuteReaderAsync();
+            while (await windowReader.ReadAsync()) visitCountsInWindow[windowReader.GetInt64(0)] = windowReader.GetInt64(1);
+        }
+        var boyCallCountsInWindow = new Dictionary<long, long>();
+        {
+            await using var windowCommand = new NpgsqlCommand("select person_id,count(*) from call_records where week_start>=$1 group by person_id", connection);
+            windowCommand.Parameters.AddWithValue(followUpWindowStart);
+            await using var windowReader = await windowCommand.ExecuteReaderAsync();
+            while (await windowReader.ReadAsync()) boyCallCountsInWindow[windowReader.GetInt64(0)] = windowReader.GetInt64(1);
+        }
+        var servantCallCountsInWindow = new Dictionary<string, long>(StringComparer.Ordinal);
+        {
+            await using var windowCommand = new NpgsqlCommand(@"select effective_servant,count(*) from (select coalesce(nullif(c.servant,''),ca.servant) effective_servant from call_records c join people cp on cp.id=c.person_id left join call_assignments ca on ca.week_start=c.week_start and ca.group_number=cp.group_number where c.week_start>=$1) sub where effective_servant is not null and effective_servant<>'' group by effective_servant", connection);
+            windowCommand.Parameters.AddWithValue(followUpWindowStart);
+            await using var windowReader = await windowCommand.ExecuteReaderAsync();
+            while (await windowReader.ReadAsync()) { var name = CanonicalServantName(windowReader.GetString(0)); servantCallCountsInWindow[name] = servantCallCountsInWindow.GetValueOrDefault(name) + windowReader.GetInt64(1); }
+        }
         var rows = people.Select(person =>
         {
             lastCall.TryGetValue(person.Id, out var call);
             var group = person.Role == "servant" ? "" : person.Group;
-            return new { id = person.Id, recordKey = person.RecordKey, name = person.Name, note = person.Note, phone1 = person.Phone1, phone2 = person.Phone2, photoUrl = person.PhotoUrl, group, address = person.Address, birthDate = person.BirthDate, role = person.Role, qrToken = person.QrToken, visited = mode == "visit" && visits.Contains(person.Id), visitedThisMonth = visitedThisMonth.Contains(person.Id), called = calls.ContainsKey(person.Id), servant = calls.GetValueOrDefault(person.Id) ?? savedAssignments.GetValueOrDefault(person.Group) ?? autoAssignments.GetValueOrDefault(person.Group) ?? "", lastVisitedDate = lastVisit.GetValueOrDefault(person.Id) ?? "", visitCount = visitCounts.GetValueOrDefault(person.Id), lastCalledWeek = call.Week ?? "", lastCaller = call.Servant ?? "", lastChoirDate = lastChoir.GetValueOrDefault(person.Id) ?? "", lastMassDate = lastMass.GetValueOrDefault(person.Id) ?? "", callCount = person.Role == "servant" ? servantCallCounts.GetValueOrDefault(CanonicalServantName(person.Name)) : boyCallCounts.GetValueOrDefault(person.Id), choirCount = choirCounts.GetValueOrDefault(person.Id), massCount = massCounts.GetValueOrDefault(person.Id) };
+            return new { id = person.Id, recordKey = person.RecordKey, name = person.Name, note = person.Note, phone1 = person.Phone1, phone2 = person.Phone2, photoUrl = person.PhotoUrl, group, address = person.Address, birthDate = person.BirthDate, role = person.Role, qrToken = person.QrToken, visited = mode == "visit" && visits.Contains(person.Id), visitedThisMonth = visitedThisMonth.Contains(person.Id), called = calls.ContainsKey(person.Id), servant = calls.GetValueOrDefault(person.Id) ?? savedAssignments.GetValueOrDefault(person.Group) ?? autoAssignments.GetValueOrDefault(person.Group) ?? "", lastVisitedDate = lastVisit.GetValueOrDefault(person.Id) ?? "", visitCount = visitCounts.GetValueOrDefault(person.Id), lastCalledWeek = call.Week ?? "", lastCaller = call.Servant ?? "", lastChoirDate = lastChoir.GetValueOrDefault(person.Id) ?? "", lastMassDate = lastMass.GetValueOrDefault(person.Id) ?? "", callCount = person.Role == "servant" ? servantCallCounts.GetValueOrDefault(CanonicalServantName(person.Name)) : boyCallCounts.GetValueOrDefault(person.Id), choirCount = choirCounts.GetValueOrDefault(person.Id), massCount = massCounts.GetValueOrDefault(person.Id), choirCount4w = choirCountsInWindow.GetValueOrDefault(person.Id), massCount4w = massCountsInWindow.GetValueOrDefault(person.Id), visitCount4w = visitCountsInWindow.GetValueOrDefault(person.Id), callCount4w = person.Role == "servant" ? servantCallCountsInWindow.GetValueOrDefault(CanonicalServantName(person.Name)) : boyCallCountsInWindow.GetValueOrDefault(person.Id) };
         }).ToArray();
         var groupStates = groups.Select(group => new { number = group.Number, members = group.Members, recordKeys = group.RecordKeys, servant = savedAssignments.GetValueOrDefault(group.Number) ?? autoAssignments.GetValueOrDefault(group.Number) ?? "" }).ToArray();
         var weekEnd = week.AddDays(6);
@@ -494,6 +524,9 @@ internal static class ApiHelpers
     }
     internal static DateOnly CairoToday() =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, CairoTimeZone));
+    // احتياج المتابعة بيتحسب على آخر ٤ أسابيع (٢٨ يوم) بتوقيت القاهرة، مش على كل التاريخ.
+    internal const int FollowUpWindowDays = 28;
+    internal static DateOnly FollowUpWindowStart() => CairoToday().AddDays(-(FollowUpWindowDays - 1));
     internal static DateOnly LastFridayOfMonth(DateOnly month)
     {
         var lastDay = month.AddMonths(1).AddDays(-1);
