@@ -4712,7 +4712,7 @@ function StraySheepPage({ people, openReport, template, saveTemplate }) {
       return { ...person, attendance, followUp, activity, need: followUpNeedPercent(person) };
     })
     .sort(
-      (a, b) => a.activity - b.activity || a.attendance - b.attendance || a.name.localeCompare(b.name, "ar"),
+      (a, b) => b.need - a.need || ([a.lastChoir, a.lastMass].filter(Boolean).sort().pop() || "").localeCompare([b.lastChoir, b.lastMass].filter(Boolean).sort().pop() || "") || a.name.localeCompare(b.name, "ar"),
     );
   const phoneFor = (row) =>
     String(row.phone1 || row.phone2 || "")
