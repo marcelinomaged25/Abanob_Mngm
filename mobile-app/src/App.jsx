@@ -1203,6 +1203,31 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  async function refreshReport(personId) {
+    setReport(await request(`/api/history/${personId}`));
+  }
+
+  async function saveHistoryEntry(personId, entry) {
+    await request(`/api/history/${personId}/entry`, {
+      method: "POST",
+      body: JSON.stringify(entry),
+    });
+    await refreshReport(personId);
+  }
+
+  async function saveReportPerson(personId, draft) {
+    await request(`/api/people/${personId}`, {
+      method: "PUT",
+      body: JSON.stringify(draft),
+    });
+    await refreshReport(personId);
+  }
+
+  function refreshAfterReportEdit() {
+    if (mode === "attendance" || mode === "visit" || mode === "call") return;
+    load(mode);
+  }
+
   async function openReport(person) {
     try {
       setReport(await request(`/api/history/${person.id}`));
@@ -1739,7 +1764,15 @@ export default function App() {
             {error || notice}
           </div>
         )}
-        {report && <ReportModal report={report} close={() => setReport(null)} />}
+        {report && (
+          <ReportModal
+            report={report}
+            close={() => setReport(null)}
+            saveEntry={saveHistoryEntry}
+            savePerson={saveReportPerson}
+            onSaved={refreshAfterReportEdit}
+          />
+        )}
       </section>
     </main>
   );
@@ -7614,8 +7647,34 @@ function PeopleTable({
   );
 }
 
-function ReportModal({ report, close }) {
+function reportPersonDraft(person) {
+  return {
+    name: person.name || "",
+    group: person.group || "",
+    phone1: person.phone1 || "",
+    phone2: person.phone2 || "",
+    address: person.address || "",
+    birthDate: person.birthDate || "",
+    note: person.note || "",
+    role: person.role || "boy",
+    photoUrl: person.photoUrl || "",
+  };
+}
+const reportCellButtonStyle = { border: 0, cursor: "pointer", fontFamily: "inherit" };
+
+function ReportModal({ report, close, saveEntry, savePerson, onSaved }) {
   const summary = report.attendanceSummary;
+  const person = report.person;
+  const [editing, setEditing] = useState(false);
+  const [busyKey, setBusyKey] = useState("");
+  const [feedback, setFeedback] = useState({ tone: "", text: "" });
+  const [draft, setDraft] = useState(() => reportPersonDraft(person));
+  const canEditPerson = person.role !== undefined;
+  useEffect(() => {
+    setDraft(reportPersonDraft(person));
+    setEditing(false);
+    setFeedback({ tone: "", text: "" });
+  }, [person.id]);
   const eventByDate = useMemo(
     () => new Map(report.events.map((event) => [event.date, event])),
     [report.events],
@@ -7632,12 +7691,68 @@ function ReportModal({ report, close }) {
     report.events.forEach((event) => allDates.add(event.date));
     return [...allDates].sort((a, b) => a.localeCompare(b));
   }, [report.events, summary?.start]);
-  const statusBadge = (present, label) => (
-    <span className={`report-status ${present ? "is-present" : "is-absent"}`}>
-      <span className="report-status-dot" />
-      {present ? label : "غائب"}
-    </span>
-  );
+  const field = (key) => (event) => setDraft((current) => ({ ...current, [key]: event.target.value }));
+  async function submitPerson(event) {
+    event.preventDefault();
+    setBusyKey("person");
+    setFeedback({ tone: "", text: "" });
+    try {
+      await savePerson(person.id, draft);
+      setEditing(false);
+      setFeedback({ tone: "ok", text: "تم حفظ بيانات المخدوم" });
+      if (onSaved) onSaved();
+    } catch (saveError) {
+      setFeedback({ tone: "error", text: saveError.message });
+    } finally {
+      setBusyKey("");
+    }
+  }
+  async function toggleEntry(date, kind, value) {
+    setBusyKey(`${date}:${kind}`);
+    setFeedback({ tone: "", text: "" });
+    try {
+      await saveEntry(person.id, { date, kind, value });
+      setFeedback({ tone: "ok", text: value ? "تم تسجيل الحضور" : "تم تسجيل الغياب" });
+      if (onSaved) onSaved();
+    } catch (saveError) {
+      setFeedback({ tone: "error", text: saveError.message });
+    } finally {
+      setBusyKey("");
+    }
+  }
+  const presenceButton = (date, kind, present, onLabel, offLabel) => {
+    const busy = busyKey === `${date}:${kind}`;
+    return (
+      <button
+        type="button"
+        className={`report-status ${present ? "is-present" : "is-absent"}`}
+        style={{ ...reportCellButtonStyle, opacity: busy ? 0.5 : 1 }}
+        disabled={busy}
+        onClick={() => toggleEntry(date, kind, !present)}
+        title={present ? "مسجل حاضر — اضغط لتسجيل غياب" : "مسجل غائب — اضغط لتسجيل حضور"}
+        aria-label={present ? `تسجيل غياب ${date}` : `تسجيل حضور ${date}`}
+      >
+        <span className="report-status-dot" />
+        {present ? onLabel : offLabel}
+      </button>
+    );
+  };
+  const followUpButton = (date, kind, done, onLabel, offLabel) => {
+    const busy = busyKey === `${date}:${kind}`;
+    return (
+      <button
+        type="button"
+        className={`report-mini-status ${done ? "done" : "muted"}`}
+        style={{ ...reportCellButtonStyle, opacity: busy ? 0.5 : 1 }}
+        disabled={busy}
+        onClick={() => toggleEntry(date, kind, !done)}
+        title={done ? "مسجل — اضغط للتعديل" : "غير مسجل — اضغط للتسجيل"}
+        aria-label={done ? `إلغاء ${kind} ${date}` : `تسجيل ${kind} ${date}`}
+      >
+        {done ? onLabel : offLabel}
+      </button>
+    );
+  };
   return (
     <div className="modal">
       <button className="modal-backdrop" aria-label="إغلاق التقرير" onClick={close} />
@@ -7654,6 +7769,7 @@ function ReportModal({ report, close }) {
         </div>
         <div className="report-meta">
           الجروب {report.person.group || "غير مرتبط"} · {report.person.phone1 || "بدون رقم"}
+          {report.person.phone2 ? ` · ${report.person.phone2}` : ""}
         </div>
         {report.person.address && (
           <a
@@ -7665,6 +7781,57 @@ function ReportModal({ report, close }) {
             <MapPin size={16} />
             <span>{report.person.address}</span>
           </a>
+        )}
+        {canEditPerson && !editing && (
+          <button
+            type="button"
+            className="cancel-button"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 12 }}
+            onClick={() => setEditing(true)}
+          >
+            <Pencil size={15} />
+            تعديل بيانات المخدوم
+          </button>
+        )}
+        {editing && (
+          <form className="person-form" style={{ marginTop: 12 }} onSubmit={submitPerson}>
+            <label>
+              رقم الهاتف الأول
+              <input dir="ltr" value={draft.phone1} onChange={field("phone1")} />
+            </label>
+            <label>
+              رقم الهاتف الثاني
+              <input dir="ltr" value={draft.phone2} onChange={field("phone2")} />
+            </label>
+            <label className="form-wide">
+              العنوان
+              <input value={draft.address} onChange={field("address")} />
+            </label>
+            <div className="form-actions">
+              <button className="primary-button" disabled={busyKey === "person"}>
+                {busyKey === "person" ? "جاري الحفظ" : "حفظ البيانات"}
+              </button>
+              <button
+                type="button"
+                className="cancel-button"
+                onClick={() => {
+                  setDraft(reportPersonDraft(person));
+                  setEditing(false);
+                  setFeedback({ tone: "", text: "" });
+                }}
+              >
+                إلغاء
+              </button>
+            </div>
+          </form>
+        )}
+        {feedback.text && (
+          <p
+            className="report-period"
+            style={{ color: feedback.tone === "error" ? "#c92a2a" : "#087f5b", fontWeight: 700 }}
+          >
+            {feedback.text}
+          </p>
         )}
         {summary && (
           <>
@@ -7693,6 +7860,9 @@ function ReportModal({ report, close }) {
             اتصالات: <strong>{report.events.filter((event) => event.called).length}</strong>
           </span>
         </div>
+        <p className="report-period" style={{ marginTop: 0 }}>
+          اضغط على أي حالة في الجدول لتعديلها فورًا.
+        </p>
         <div className="report-table-wrap">
           <table className="report-table">
             <thead>
@@ -7721,18 +7891,10 @@ function ReportModal({ report, close }) {
                         <strong className="report-date-value">{dateLabel(date)}</strong>
                         <small className="report-friday-label">{weekdayLabel(date)}</small>
                       </td>
-                      <td>
-                        <span className={`report-mini-status ${event.visited ? "done" : "muted"}`}>
-                          {event.visited ? "تمت" : "—"}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={`report-mini-status ${event.called ? "done" : "muted"}`}>
-                          {event.called ? "تم" : "—"}
-                        </span>
-                      </td>
-                      <td>{statusBadge(event.choir, "حضر")}</td>
-                      <td>{statusBadge(event.mass, "حضر")}</td>
+                      <td>{followUpButton(date, "visit", event.visited, "تمت", "لم تتم")}</td>
+                      <td>{followUpButton(date, "call", event.called, "تم", "لم يتم")}</td>
+                      <td>{presenceButton(date, "choir", event.choir, "حضر", "غائب")}</td>
+                      <td>{presenceButton(date, "mass", event.mass, "حضر", "غائب")}</td>
                       <td>{event.caller || "—"}</td>
                     </tr>
                   );
@@ -7749,6 +7911,7 @@ function ReportModal({ report, close }) {
     </div>
   );
 }
+
 function AttendanceBar({ label, value, total, tone }) {
   const width = total ? Math.max(3, (value * 100) / total) : 0;
   return (
