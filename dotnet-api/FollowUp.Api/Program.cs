@@ -1159,11 +1159,11 @@ api.MapGet("/history/{personId:long}", async (long personId, NpgsqlDataSource db
     var attendanceStart = new DateOnly(2026, 10, 2);
     var attendanceThrough = CairoToday();
     await using var connection = await db.OpenConnectionAsync();
-    await using var personCommand = new NpgsqlCommand("select id, record_key, name, note, phone1, group_number, address, photo_url from people where id=$1", connection);
+    await using var personCommand = new NpgsqlCommand("select id, record_key, name, note, phone1, group_number, address, photo_url, phone2, role, coalesce(birth_date::text, '') from people where id=$1", connection);
     personCommand.Parameters.AddWithValue(personId);
     await using var reader = await personCommand.ExecuteReaderAsync();
     if (!await reader.ReadAsync()) return Results.NotFound(new { error = "الاسم غير موجود" });
-    var person = new { id = reader.GetInt64(0), recordKey = reader.GetInt32(1), name = reader.GetString(2), note = reader.IsDBNull(3) ? "" : reader.GetString(3), phone1 = reader.GetString(4), group = reader.IsDBNull(5) ? "" : reader.GetString(5), address = reader.GetString(6), photoUrl = reader.IsDBNull(7) ? "" : reader.GetString(7) };
+    var person = new { id = reader.GetInt64(0), recordKey = reader.GetInt32(1), name = reader.GetString(2), note = reader.IsDBNull(3) ? "" : reader.GetString(3), phone1 = reader.GetString(4), group = reader.IsDBNull(5) ? "" : reader.GetString(5), address = reader.GetString(6), photoUrl = reader.IsDBNull(7) ? "" : reader.GetString(7), phone2 = reader.GetString(8), role = reader.GetString(9), birthDate = reader.GetString(10) };
     await reader.CloseAsync();
     await using var eventsCommand = new NpgsqlCommand("select event_date::text, bool_or(kind='visit'), bool_or(kind='call'), bool_or(kind='choir'), bool_or(kind='mass'), max(servant) filter(where kind='call'), string_agg(nullif(comment,''), ' / ' order by comment) filter(where comment is not null) from (select visit_date event_date, 'visit' kind, '' servant, null::text comment from visit_records where person_id=$1 union all select (recorded_at at time zone 'Africa/Cairo')::date, 'call', servant, null::text from call_records where person_id=$1 union all select a.attendance_date, a.attendance_type, '', c.comment from attendance_records a left join attendance_comments c on c.person_id=a.person_id and c.attendance_type=a.attendance_type and c.attendance_date=a.attendance_date where a.person_id=$1 and a.attendance_date >= $2 and a.attendance_date <= $3) events group by event_date order by event_date", connection);
     eventsCommand.Parameters.AddWithValue(personId);
@@ -1185,6 +1185,46 @@ api.MapGet("/history/{personId:long}", async (long personId, NpgsqlDataSource db
     var mass = attendanceSummaryReader.GetInt64(1);
     var attendanceSummary = new { start = attendanceStart.ToString("yyyy-MM-dd"), expectedFridays, choirPresent = choir, choirAbsent = Math.Max(0, expectedFridays - choir), choirRate = expectedFridays == 0 ? 0 : (int)Math.Round(choir * 100d / expectedFridays), massPresent = mass, massAbsent = Math.Max(0, expectedFridays - mass), massRate = expectedFridays == 0 ? 0 : (int)Math.Round(mass * 100d / expectedFridays) };
     return Results.Ok(new { person, events, attendanceSummary });
+});
+
+api.MapPost("/history/{personId:long}/entry", async (long personId, HistoryEntrySave payload, NpgsqlDataSource db) =>
+{
+    var kind = payload.Kind is "choir" or "mass" or "visit" or "call" ? payload.Kind : "";
+    if (kind.Length == 0) return Results.BadRequest(new { error = "نوع غير معروف" });
+    var entryDate = ParseDate(payload.Date, CairoToday());
+    await using var connection = await db.OpenConnectionAsync();
+    if (kind is "choir" or "mass")
+    {
+        await using var command = new NpgsqlCommand(payload.Value
+            ? "insert into attendance_records(person_id,attendance_type,attendance_date) select id,$2,$3 from people where id=$1 and is_active=true on conflict do nothing"
+            : "delete from attendance_records where person_id=$1 and attendance_type=$2 and attendance_date=$3", connection);
+        command.Parameters.AddWithValue(personId);
+        command.Parameters.AddWithValue(kind);
+        command.Parameters.AddWithValue(entryDate);
+        await command.ExecuteNonQueryAsync();
+    }
+    else if (kind == "visit")
+    {
+        await using var command = new NpgsqlCommand(payload.Value
+            ? "insert into visit_records(person_id,visit_date) select id,$2 from people where id=$1 and is_active=true on conflict do nothing"
+            : "delete from visit_records where person_id=$1 and visit_date=$2", connection);
+        command.Parameters.AddWithValue(personId);
+        command.Parameters.AddWithValue(entryDate);
+        await command.ExecuteNonQueryAsync();
+    }
+    else
+    {
+        var rotationStart = ParseDate(await GetSetting<string?>(connection, "rotationStart"), CairoToday());
+        var weekStart = WeekStart(entryDate, rotationStart);
+        await using var command = new NpgsqlCommand(payload.Value
+            ? "insert into call_records(person_id,week_start,servant,recorded_at) select p.id,$2,coalesce(a.servant,''),($3::date + time '12:00') at time zone 'Africa/Cairo' from people p left join call_assignments a on a.week_start=$2 and a.group_number=p.group_number where p.id=$1 and p.is_active=true on conflict (person_id,week_start) do nothing"
+            : "delete from call_records where person_id=$1 and week_start=$2", connection);
+        command.Parameters.AddWithValue(personId);
+        command.Parameters.AddWithValue(weekStart);
+        if (payload.Value) command.Parameters.AddWithValue(entryDate);
+        await command.ExecuteNonQueryAsync();
+    }
+    return Results.Ok(new { date = entryDate.ToString("yyyy-MM-dd"), kind, value = payload.Value });
 });
 
 api.MapGet("/attendance", async (string? type, string? date, NpgsqlDataSource db) =>
@@ -1561,6 +1601,7 @@ record CallSave(string? RotationStart, string[]? Servants, Dictionary<string, bo
 record PersonInput(string Name, string? Group, string? Phone1, string? Phone2, string? Address, string? Note, string? Role, string? PhotoUrl, string? BirthDate);
 record PhotoInput(string PhotoUrl);
 record AttendanceSave(string Type, string Date, Dictionary<string, bool>? Checks, Dictionary<string, string>? Statuses);
+record HistoryEntrySave(string Date, string Kind, bool Value);
 record EvaluationSave(string Date, Dictionary<string, int>? Scores);
 record AttendanceCommentSave(string Type, string Date, int RecordKey, string Comment);
 record FollowUpNoteSave(long PersonId, string? Servant, string Type, string Date, string Note);
