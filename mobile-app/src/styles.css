@@ -12489,3 +12489,98 @@ textarea {
     overflow-y: auto;
   }
 }
+
+/* Composer fields: one soft field style for every input in the modal, no heavy outline */
+.notification-composer-field input:not([type="checkbox"]):not([type="radio"]),
+.notification-composer-field textarea,
+.notification-composer-field select,
+.notification-composer-people > input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd3df;
+  border-radius: 11px;
+  background: #fbfcfe;
+  color: var(--ink);
+  outline: none;
+  box-shadow: none;
+}
+.notification-composer-field textarea {
+  min-height: 116px;
+  line-height: 1.75;
+  resize: vertical;
+}
+.notification-composer :is(input, textarea, select):focus,
+.notification-composer :is(input, textarea, select):focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(36, 82, 223, 0.13);
+}
+.notification-composer-list input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.dark-mode .notification-composer-field input:not([type="checkbox"]):not([type="radio"]),
+.dark-mode .notification-composer-field textarea,
+.dark-mode .notification-composer-field select,
+.dark-mode .notification-composer-people > input {
+  background: #16262f;
+  border-color: #2b3b48;
+  color: #e6eef5;
+}
+.dark-mode .notification-composer :is(input, textarea, select):focus,
+.dark-mode .notification-composer :is(input, textarea, select):focus-visible {
+  border-color: #4d7fd6;
+  box-shadow: 0 0 0 3px rgba(77, 127, 214, 0.22);
+}
+
+/* Bell: optical size and badge tuned to sit level with the ☰ and home icons */
+.global-bell-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-width: 40px;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+.global-bell-button > svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.2;
+}
+.global-bell-button .notification-count {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 1px;
+  margin: 0;
+  display: inline-grid;
+  place-items: center;
+  min-width: 13px;
+  height: 13px;
+  padding-inline: 3px;
+  border: 1.5px solid #fffdf7;
+  border-radius: 999px;
+  background: #e4b22c;
+  color: #172137;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+.dark-mode .global-bell-button .notification-count {
+  border-color: #151a1e;
+}
+@media (max-width: 360px) {
+  .mobile-app-header .mobile-brand { gap: 7px; }
+  .mobile-app-header .mobile-brand strong { font-size: 12.5px; line-height: 1.25; }
+  .mobile-app-header .mobile-brand span { display: none; }
+  .mobile-app-header .mobile-brand img { width: 34px; height: 34px; }
+  .mobile-app-header .global-header-actions { gap: 4px; }
+  .mobile-app-header .global-menu-button { width: 38px; min-width: 38px; }
+  .mobile-app-header .global-home-link { padding: 0 9px; }
+}
