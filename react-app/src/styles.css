@@ -12419,3 +12419,21 @@ textarea {
     margin-inline-start: 0;
   }
 }
+
+/* Phone: the three actions stack as one cluster, never split into two groups */
+@media (max-width: 900px) {
+  .notification-center-actions {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .notification-center-actions > button,
+  .notification-center-actions > .primary-button {
+    width: 100%;
+    flex: 0 0 auto;
+    grid-column: auto;
+  }
+}
