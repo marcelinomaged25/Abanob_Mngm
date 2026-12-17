@@ -267,7 +267,7 @@ function PersonAvatar({ person, name, size = "small" }) {
         onClick={() => photoUrl && setOpen(true)}
         aria-label={photoUrl ? `تكبير صورة ${label}` : label}
       >
-        {photoUrl ? <img src={photoUrl} alt={label} /> : label.slice(0, 1)}
+        {photoUrl ? <img src={photoUrl} alt={label} loading="lazy" decoding="async" /> : label.slice(0, 1)}
       </button>
       {open && photoUrl && (
         <div
@@ -1504,21 +1504,6 @@ export default function App() {
               onClick={() => setMobileNavOpen(true)}
             >
               <Menu size={22} />
-            </button>
-            <button
-              className="global-bell-button"
-              type="button"
-              onClick={() => openNotifications()}
-              aria-label="التنبيهات"
-              title="مركز التنبيهات"
-            >
-              <Bell size={18} />
-              {unreadNotificationCount > 0 && (
-                <b className="notification-count">
-                  {Math.min(99, unreadNotificationCount)}
-                  {unreadNotificationCount > 99 ? "+" : ""}
-                </b>
-              )}
             </button>
           </div>
         </div>
@@ -5334,6 +5319,9 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
         <div>
           <p className="section-kicker">مركز التنبيهات</p>
           <h1>التنبيهات</h1>
+          <p className="notification-center-sub">
+            كل اللي وصل من الافتقاد والتقييمات، وتقدر تبعت تنبيه بنفسك لكل الأولاد أو لجروب أو لناس معيّنين.
+          </p>
         </div>
         <div className="notification-center-actions">
           <button className="secondary-button" type="button" onClick={onMarkAllRead} disabled={!unreadCount}>
@@ -5351,10 +5339,17 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
       </div>
       <NotificationComposer request={request} boys={boys} />
       <div className="notification-feed">
-        {notifications.map((item) => (
+        {notifications.map((item, index) => {
+          const itemDay = String(item.createdAt || item.date || "").slice(0, 10);
+          const previousDay =
+            index > 0
+              ? String(notifications[index - 1].createdAt || notifications[index - 1].date || "").slice(0, 10)
+              : "";
+          return (
+          <div className="notification-item-wrap" key={item.id}>
+          {itemDay !== previousDay && <p className="notification-day-head">{dateLabel(itemDay)}</p>}
           <article
             className={`notification-entry ${isNotificationRead(item, notificationState) ? "read" : "unread"}`}
-            key={item.id}
           >
             <span className="notification-entry-mark" aria-hidden="true">
               <Bell size={17} />
@@ -5384,7 +5379,9 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
               </button>
             )}
           </article>
-        ))}
+          </div>
+          );
+        })}
         {!notifications.length && <p className="empty-row">لا توجد تنبيهات حتى الآن</p>}
       </div>
     </section>
