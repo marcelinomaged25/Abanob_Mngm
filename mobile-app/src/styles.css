@@ -12437,3 +12437,55 @@ textarea {
     grid-column: auto;
   }
 }
+
+/* Phone modal: anchor the dialog to the top of the viewport so the on-screen keyboard
+   can never push it out of view and leave only the dimmed backdrop over the page. */
+@media (max-width: 900px) {
+  .modal {
+    align-items: flex-start;
+    justify-items: center;
+    padding: 12px;
+  }
+  .notification-composer-dialog {
+    margin: 0 auto;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+  /* The floating servant avatar sits over the feed; keep the last card clear of it. */
+  .notification-center {
+    padding-bottom: 108px;
+  }
+}
+
+/* Bell matches the other header icons: no box, no fill, just the icon and its badge */
+.global-bell-button {
+  width: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+.global-bell-button:hover {
+  background: transparent;
+}
+.dark-mode .global-bell-button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+}
+/* Composer modal: centred in the viewport, always in view */
+@media (max-width: 900px) {
+  .modal {
+    align-items: center;
+    justify-items: center;
+    padding: 14px;
+  }
+  .notification-composer-dialog {
+    margin: auto;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
+  }
+}
