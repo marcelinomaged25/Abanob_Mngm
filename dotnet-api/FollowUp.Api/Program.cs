@@ -1156,8 +1156,9 @@ api.MapGet("/visit-reports", async (int? year, string? month, NpgsqlDataSource d
 
 api.MapGet("/servant-report/{personId:long}", async (long personId, NpgsqlDataSource db) =>
 {
-    var attendanceStart = new DateOnly(2026, 10, 2);
     var attendanceThrough = CairoToday();
+    // Servants' attendance is only tracked for the last 9 weeks, unlike the boys' 11.
+    var attendanceStart = attendanceThrough.AddDays(-7 * 8);
     await using var connection = await db.OpenConnectionAsync();
     await using var personCommand = new NpgsqlCommand("select id,record_key,name,phone1,phone2,coalesce(group_number,''),coalesce(photo_url,''),role from people where id=$1 and is_active=true", connection);
     personCommand.Parameters.AddWithValue(personId);
@@ -1227,9 +1228,7 @@ api.MapGet("/servant-report/{personId:long}", async (long personId, NpgsqlDataSo
         }
     }
 
-    var expectedFridays = 0;
-    for (var session = attendanceStart; session <= attendanceThrough; session = session.AddDays(7)) expectedFridays++;
-    var summary = new { choir = choirCount, mass = massCount, sessions = expectedFridays, calls = callRows.Count, weeks = weeks.Count };
+    var summary = new { choir = choirCount, mass = massCount, sessions = 9, calls = callRows.Count, weeks = weeks.Count };
     return Results.Ok(new { person, attendance, attendanceSummary = summary, weeks, callDays });
 });
 
