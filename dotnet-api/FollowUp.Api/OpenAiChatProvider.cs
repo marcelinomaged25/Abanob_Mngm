@@ -10,14 +10,16 @@ internal sealed class OpenAiChatProvider : IChatCompletion
     private readonly HttpClient client;
     private readonly string key;
     private readonly string endpoint;
+    private readonly string? gatewayToken;
     private readonly string chatModel;
     private readonly string advancedModel;
 
-    public OpenAiChatProvider(IHttpClientFactory factory, string name, string baseUrl, string key, string chatModel, string advancedModel)
+    public OpenAiChatProvider(IHttpClientFactory factory, string name, string baseUrl, string key, string chatModel, string advancedModel, string? gatewayToken = null)
     {
         Name = name;
         this.key = key;
         endpoint = (baseUrl ?? "").TrimEnd('/');
+        this.gatewayToken = string.IsNullOrWhiteSpace(gatewayToken) ? null : gatewayToken.Trim();
         this.chatModel = CheckModel(chatModel);
         this.advancedModel = CheckModel(advancedModel);
         client = factory.CreateClient("knowledge-ai");
@@ -77,6 +79,8 @@ internal sealed class OpenAiChatProvider : IChatCompletion
             deadline.CancelAfter(TimeSpan.FromSeconds(15));
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{endpoint}/models");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+            if (!string.IsNullOrWhiteSpace(gatewayToken))
+                request.Headers.TryAddWithoutValidation("cf-aig-authorization", $"Bearer {gatewayToken}");
             using var response = await client.SendAsync(request, deadline.Token);
             return response.IsSuccessStatusCode;
         }
@@ -99,6 +103,8 @@ internal sealed class OpenAiChatProvider : IChatCompletion
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/chat/completions");
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+                if (!string.IsNullOrWhiteSpace(gatewayToken))
+                    request.Headers.TryAddWithoutValidation("cf-aig-authorization", $"Bearer {gatewayToken}");
                 var body = new Dictionary<string, object?>
                 {
                     ["model"] = model,

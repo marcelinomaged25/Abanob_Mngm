@@ -12,6 +12,8 @@ internal sealed class GeminiAiProvider : IChatCompletion, IEmbeddingProvider
 {
     private readonly HttpClient client;
     private readonly string key;
+    private readonly string baseUrl;
+    private readonly string? gatewayToken;
     private readonly string chatModel;
     private readonly string advancedModel;
     private readonly string embeddingModel;
@@ -27,6 +29,16 @@ internal sealed class GeminiAiProvider : IChatCompletion, IEmbeddingProvider
     {
         client = factory.CreateClient("knowledge-ai");
         key = configuration["AI_API_KEY"] ?? "";
+        var gatewayUrl = AiProviderRouter.ResolveGatewayBaseUrl(configuration);
+        gatewayToken = AiProviderRouter.ResolveGatewayToken(configuration);
+        var explicitBase = configuration["GEMINI_BASE_URL"]?.Trim().TrimEnd('/');
+        baseUrl = !string.IsNullOrWhiteSpace(explicitBase)
+            ? explicitBase
+            : !string.IsNullOrWhiteSpace(gatewayUrl)
+                ? $"{gatewayUrl}/google-ai-studio/v1beta"
+                : "https://generativelanguage.googleapis.com/v1beta";
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback))
+            throw new InvalidOperationException("GEMINI_BASE_URL / CF_AI_GATEWAY_URL must be an absolute https URL.");
         chatModel = Model(configuration["AI_CHAT_MODEL"] ?? "gemini-3.1-flash-lite");
         advancedModel = Model(configuration["AI_ADVANCED_CHAT_MODEL"] ?? chatModel);
         embeddingModel = Model(configuration["AI_EMBEDDING_MODEL"] ?? "gemini-embedding-001");
@@ -213,8 +225,10 @@ internal sealed class GeminiAiProvider : IChatCompletion, IEmbeddingProvider
         if (!IsConfigured) return false;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"https://generativelanguage.googleapis.com/v1beta/models/{chatModel}");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/models/{chatModel}");
             request.Headers.Add("x-goog-api-key", key);
+            if (!string.IsNullOrWhiteSpace(gatewayToken))
+                request.Headers.TryAddWithoutValidation("cf-aig-authorization", $"Bearer {gatewayToken}");
             using var response = await client.SendAsync(request, cancellationToken);
             return response.IsSuccessStatusCode;
         }
@@ -230,8 +244,10 @@ internal sealed class GeminiAiProvider : IChatCompletion, IEmbeddingProvider
         {
             for (var attempt = 0; attempt < 3; attempt++)
             {
-                using var request = new HttpRequestMessage(HttpMethod.Post, $"https://generativelanguage.googleapis.com/v1beta/models/{model}:{method}");
+                using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/models/{model}:{method}");
                 request.Headers.Add("x-goog-api-key", key);
+                if (!string.IsNullOrWhiteSpace(gatewayToken))
+                    request.Headers.TryAddWithoutValidation("cf-aig-authorization", $"Bearer {gatewayToken}");
                 request.Content = JsonContent.Create(body);
                 using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
                 if (response.IsSuccessStatusCode)

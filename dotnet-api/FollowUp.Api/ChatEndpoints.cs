@@ -5,7 +5,7 @@ using Microsoft.Extensions.Caching.Memory;
 using System.Text.Json.Serialization;
 using Npgsql;
 
-internal sealed record ChatRequest(string? Question, string? ConversationId = null, bool Advanced = false);
+internal sealed record ChatRequest(string? Question, string? ConversationId = null, bool Advanced = false, string? TurnstileToken = null);
 internal sealed record ChatCitation(string Title, int Page, string Snippet);
 internal sealed record ChatAnswer(string Answer, IReadOnlyList<ChatCitation> Sources, double Confidence, string ConversationId, string Summary = "", [property: JsonIgnore] string Trace = "");
 
@@ -349,12 +349,12 @@ internal static class ChatEndpoints
             context.HttpContext.Response.Headers.CacheControl = "no-store";
             return await next(context);
         });
-        chat.MapGet("/health", async ([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)] NpgsqlDataSource database, IAiProvider provider, IKnowledgeVectorStore vectors, CancellationToken cancellationToken) =>
+        chat.MapGet("/health", async ([FromKeyedServices(ApiHelpers.HeavyDatabaseKey)] NpgsqlDataSource database, IAiProvider provider, IKnowledgeVectorStore vectors, TurnstileVerifier turnstile, CancellationToken cancellationToken) =>
         {
             await using var connection = await database.OpenConnectionAsync(cancellationToken);
             await using var command = new NpgsqlCommand("select 1", connection);
             await command.ExecuteScalarAsync(cancellationToken);
-            return Results.Ok(new { ok = true, providerConfigured = provider.IsConfigured, mode = "source-only", embeddingProfile = provider.EmbeddingProfile, vectorStore = vectors.StoreName });
+            return Results.Ok(new { ok = true, providerConfigured = provider.IsConfigured, mode = "source-only", embeddingProfile = provider.EmbeddingProfile, vectorStore = vectors.StoreName, turnstileEnabled = turnstile.IsEnabled });
         });
         chat.MapPost("/session", async (HttpContext context, ChatSecurity security, CancellationToken cancellationToken) =>
         {
@@ -387,7 +387,7 @@ internal static class ChatEndpoints
             try { return await chats.DeleteAsync(id, session, cancellationToken) ? Results.NoContent() : Failure(context, "not_found", "المحادثة غير موجودة.", 404); }
             catch (NpgsqlException) { logger.LogWarning("Chat conversation delete failed"); return Failure(context, "storage_unavailable", "تعذر حذف المحادثة الآن. حاول لاحقًا.", 503); }
         });
-        chat.MapPost("/ask", async (ChatRequest input, HttpContext context, ChatSecurity security, ChatEngine engine, IAiProvider provider, RefusedQuestionStore refused, ILogger<ChatEngine> logger, CancellationToken cancellationToken) =>
+        chat.MapPost("/ask", async (ChatRequest input, HttpContext context, ChatSecurity security, TurnstileVerifier turnstile, ChatEngine engine, IAiProvider provider, RefusedQuestionStore refused, ILogger<ChatEngine> logger, CancellationToken cancellationToken) =>
         {
             var session = security.ValidateSession(context.Request.Headers["X-Chat-Session"].ToString());
             if (session is null) return Failure(context, "session_required", "انتهت جلسة المحادثة. أعد المحاولة.", 401);
@@ -396,6 +396,8 @@ internal static class ChatEndpoints
             if (input.ConversationId is { Length: > 0 } && !Guid.TryParse(input.ConversationId, out _))
                 return Failure(context, "invalid_conversation", "معرف المحادثة غير صالح.", 400);
             if (!provider.IsConfigured) return Failure(context, "provider_not_configured", "خدمة الإجابات غير مهيأة حاليًا. حاول لاحقًا.", 503);
+            if (turnstile.IsEnabled && !await turnstile.VerifyAsync(input.TurnstileToken, "chat_ask", context.Connection.RemoteIpAddress?.ToString(), cancellationToken))
+                return Failure(context, "turnstile_failed", "تعذر التحقق الأمني. انتظر لحظة وأعد المحاولة.", 403);
             if (!await security.AllowAsync(session, security.Ip(context), false, cancellationToken))
                 return Failure(context, "chat_rate_limit", "تم الوصول إلى حد الأسئلة المسموح. حاول لاحقًا.", 429);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

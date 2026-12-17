@@ -132,11 +132,31 @@ internal sealed class AiProviderRouter : IAiProvider
             logger.LogWarning("Chat provider {Provider} has a key but no model; skipping it", name);
             return;
         }
-        var baseUrl = configuration[$"{prefix}_BASE_URL"];
-        if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = defaultBaseUrl;
+        var baseUrl = configuration[$"{prefix}_BASE_URL"]?.Trim().TrimEnd('/');
+        var gatewayUrl = ResolveGatewayBaseUrl(configuration);
+        var gatewayToken = ResolveGatewayToken(configuration);
+        var useGateway = !string.IsNullOrWhiteSpace(gatewayUrl)
+            && (string.IsNullOrWhiteSpace(baseUrl) || string.Equals(baseUrl, defaultBaseUrl, StringComparison.OrdinalIgnoreCase));
+        if (useGateway) baseUrl = $"{gatewayUrl}/{name}";
+        else if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = defaultBaseUrl;
         var advancedModel = configuration[$"{prefix}_ADVANCED_CHAT_MODEL"];
         if (string.IsNullOrWhiteSpace(advancedModel)) advancedModel = model;
-        candidates[name] = new OpenAiChatProvider(factory, name, baseUrl, key, model, advancedModel);
+        candidates[name] = new OpenAiChatProvider(factory, name, baseUrl, key, model, advancedModel, useGateway ? gatewayToken : null);
+    }
+
+    internal static string? ResolveGatewayBaseUrl(IConfiguration configuration)
+    {
+        var raw = configuration["CF_AI_GATEWAY_URL"]?.Trim().TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback))
+            throw new InvalidOperationException("CF_AI_GATEWAY_URL must be an absolute https URL.");
+        return raw;
+    }
+
+    internal static string? ResolveGatewayToken(IConfiguration configuration)
+    {
+        var raw = configuration["CF_AI_GATEWAY_TOKEN"]?.Trim();
+        return string.IsNullOrWhiteSpace(raw) ? null : raw;
     }
 
     private static bool HasEvidence(string json)

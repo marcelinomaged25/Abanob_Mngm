@@ -48,6 +48,33 @@ async function readChatResponse(response) {
   return data;
 }
 
+const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "0x4AAAAAAG05tj1GAIDYFy08").trim();
+const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+let turnstileScriptPromise = null;
+
+function loadTurnstileScript() {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (!turnstileScriptPromise) {
+    turnstileScriptPromise = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${TURNSTILE_SCRIPT_SRC}"]`);
+      if (existing) {
+        existing.addEventListener("load", () => resolve(window.turnstile), { once: true });
+        existing.addEventListener("error", reject, { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = TURNSTILE_SCRIPT_SRC;
+      script.async = true;
+      script.defer = true;
+      script.onload = () => resolve(window.turnstile);
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  return turnstileScriptPromise;
+}
+
 const LOADING_STAGES = [
   "بدوّر لك في المصادر…",
   "بقرا الأجزاء المناسبة…",
@@ -113,6 +140,10 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
   const [validation, setValidation] = useState("");
   const [failedRequest, setFailedRequest] = useState(null);
   const [health, setHealth] = useState({ kind: "checking", message: "جارٍ التحقق من اتصال الخدمة…" });
+  const [turnstileRequired, setTurnstileRequired] = useState(false);
+  const turnstileContainerRef = useRef(null);
+  const turnstileWidgetIdRef = useRef(null);
+  const turnstileTokenRef = useRef("");
   const sessionRef = useRef("");
   const askController = useRef(null);
   const recognition = useRef(null);
@@ -189,6 +220,57 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
     if (autoFocus) questionRef.current?.focus();
   }, [autoFocus]);
 
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || typeof window === "undefined") return undefined;
+    let cancelled = false;
+    loadTurnstileScript()
+      .then((turnstile) => {
+        if (cancelled || !turnstile || !turnstileContainerRef.current) return;
+        turnstileWidgetIdRef.current = turnstile.render(turnstileContainerRef.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          action: "chat_ask",
+          theme: "auto",
+          language: "ar",
+          appearance: "interaction-only",
+          callback: (token) => {
+            turnstileTokenRef.current = token;
+          },
+          "expired-callback": () => {
+            turnstileTokenRef.current = "";
+          },
+          "error-callback": () => {
+            turnstileTokenRef.current = "";
+          },
+        });
+      })
+      .catch(() => {
+        turnstileTokenRef.current = "";
+      });
+    return () => {
+      cancelled = true;
+      if (turnstileWidgetIdRef.current !== null && window.turnstile?.remove) {
+        try {
+          window.turnstile.remove(turnstileWidgetIdRef.current);
+        } catch {
+          /* Widget already removed. */
+        }
+        turnstileWidgetIdRef.current = null;
+      }
+      turnstileTokenRef.current = "";
+    };
+  }, []);
+
+  const resetTurnstile = useCallback(() => {
+    turnstileTokenRef.current = "";
+    if (turnstileWidgetIdRef.current !== null && typeof window !== "undefined" && window.turnstile?.reset) {
+      try {
+        window.turnstile.reset(turnstileWidgetIdRef.current);
+      } catch {
+        /* Ignore reset errors if widget is unmounted. */
+      }
+    }
+  }, []);
+
   const rememberSession = useCallback(
     (token) => {
       sessionRef.current = token;
@@ -225,6 +307,7 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
       const data = await response.json().catch(() => null);
       if (controller.signal.aborted || healthController.current !== controller) return;
       const unavailable = !response.ok || data?.ok !== true || data?.providerConfigured !== true;
+      setTurnstileRequired(Boolean(data?.turnstileEnabled));
       setHealth(
         unavailable
           ? {
@@ -465,6 +548,12 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
       questionRef.current?.focus();
       return;
     }
+    if (turnstileRequired && TURNSTILE_SITE_KEY && !turnstileTokenRef.current) {
+      setValidation("جارٍ إتمام التحقق الأمني… انتظر ثانية ثم أرسل سؤالك مرة أخرى.");
+      resetTurnstile();
+      return;
+    }
+    const turnstileToken = turnstileTokenRef.current || undefined;
     busyRef.current = true;
     const version = ++requestVersion.current;
     const controller = new AbortController();
@@ -510,6 +599,7 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
             question: request.question,
             advanced: request.advanced ?? false,
             ...(request.conversationId ? { conversationId: request.conversationId } : {}),
+            ...(turnstileToken ? { turnstileToken } : {}),
           }),
         });
         return readChatResponse(response);
@@ -558,6 +648,7 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
       setQuestion(request.question);
     } finally {
       clearTimeout(timeout);
+      if (TURNSTILE_SITE_KEY) resetTurnstile();
       if (requestVersion.current === version) {
         busyRef.current = false;
         setLoading(false);
@@ -793,11 +884,13 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
                 {voiceNote}
               </p>
             )}
+            {TURNSTILE_SITE_KEY && <div ref={turnstileContainerRef} className="ritual-chat-turnstile" />}
             <div className="ritual-chat-composer-footer">
               <p id={helpId}>
                 <span className="ritual-chat-enter-hint">Enter للإرسال · Shift + Enter لسطر جديد</span>
                 <span className="ritual-chat-character-count">
-                  <bdi>{question.length}/1000</bdi>{"\u00A0"}حرف
+                  <bdi>{question.length}/1000</bdi>
+                  {"\u00A0"}حرف
                 </span>
               </p>
               {SpeechRecognitionApi && (

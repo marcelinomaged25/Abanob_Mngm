@@ -52,6 +52,14 @@ services:
         value: knowledge_chunks
       - key: QDRANT_TIMEOUT_SECONDS
         value: 5
+      - key: CF_AI_GATEWAY_URL
+        sync: false
+      - key: CF_AI_GATEWAY_TOKEN
+        sync: false
+      - key: TURNSTILE_SECRET
+        sync: false
+      - key: TURNSTILE_HOSTNAMES
+        sync: false
   - type: web
     name: abanoub-knowledge-ocr
     runtime: docker
