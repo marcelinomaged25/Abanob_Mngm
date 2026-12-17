@@ -12357,3 +12357,41 @@ textarea {
   align-items: center;
   justify-content: center;
 }
+
+/* التنبيهات: one action cluster, and breathing room from the page edges */
+.notification-center {
+  padding: 6px 10px 28px;
+}
+.notification-center-heading {
+  padding: 4px 2px 16px;
+}
+.notification-center-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: auto;
+}
+.notification-center-actions > button {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 16px;
+}
+@media (max-width: 900px) {
+  .notification-center {
+    padding: 4px 6px 24px;
+  }
+  .notification-center-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .notification-center-actions > button {
+    width: 100%;
+    justify-content: center;
+  }
+}
