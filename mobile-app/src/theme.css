@@ -197,7 +197,10 @@ html {
 body {
   margin: 0;
   min-width: 320px;
+  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--canvas);
+  background-repeat: no-repeat;
   background-image:
     radial-gradient(900px 520px at 92% -12%, rgba(211, 166, 58, 0.16), transparent 62%),
     radial-gradient(1100px 640px at -8% 6%, rgba(26, 70, 124, 0.14), transparent 60%),

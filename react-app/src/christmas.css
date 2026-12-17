@@ -166,6 +166,7 @@
 
 /* Interior festive refinements while christmas-mode is active */
 html.christmas-mode body {
+  background-repeat: no-repeat;
   background-image:
     radial-gradient(900px 520px at 90% -10%, rgba(226, 178, 62, 0.22), transparent 62%),
     radial-gradient(960px 600px at 8% 4%, rgba(168, 28, 44, 0.1), transparent 58%),
