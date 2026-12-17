@@ -12509,8 +12509,14 @@ textarea {
   line-height: 1.75;
   resize: vertical;
 }
-.notification-composer :is(input, textarea, select):focus,
-.notification-composer :is(input, textarea, select):focus-visible {
+.notification-composer-field input:not([type="checkbox"]):not([type="radio"]):focus,
+.notification-composer-field input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+.notification-composer-field textarea:focus,
+.notification-composer-field textarea:focus-visible,
+.notification-composer-field select:focus,
+.notification-composer-field select:focus-visible,
+.notification-composer-people > input:focus,
+.notification-composer-people > input:focus-visible {
   outline: none;
   outline-offset: 0;
   border-color: var(--blue);
@@ -12528,8 +12534,14 @@ textarea {
   border-color: #2b3b48;
   color: #e6eef5;
 }
-.dark-mode .notification-composer :is(input, textarea, select):focus,
-.dark-mode .notification-composer :is(input, textarea, select):focus-visible {
+.dark-mode .notification-composer-field input:not([type="checkbox"]):not([type="radio"]):focus,
+.dark-mode .notification-composer-field input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+.dark-mode .notification-composer-field textarea:focus,
+.dark-mode .notification-composer-field textarea:focus-visible,
+.dark-mode .notification-composer-field select:focus,
+.dark-mode .notification-composer-field select:focus-visible,
+.dark-mode .notification-composer-people > input:focus,
+.dark-mode .notification-composer-people > input:focus-visible {
   border-color: #4d7fd6;
   box-shadow: 0 0 0 3px rgba(77, 127, 214, 0.22);
 }
