@@ -1493,18 +1493,7 @@ export default function App() {
           <div className="global-header-actions">
             <a className="global-home-link" href="/" aria-label="العودة للصفحة الرئيسية">
               <Home size={17} />
-              <span>الرئيسية</span>
             </a>
-            <button
-              className="global-menu-button"
-              type="button"
-              aria-label="فتح القائمة"
-              aria-controls="mobile-app-sidebar"
-              aria-expanded={mobileNavOpen}
-              onClick={() => setMobileNavOpen(true)}
-            >
-              <Menu size={22} />
-            </button>
             <button
               className="global-bell-button"
               type="button"
@@ -1519,6 +1508,16 @@ export default function App() {
                   {unreadNotificationCount > 99 ? "+" : ""}
                 </b>
               )}
+            </button>
+            <button
+              className="global-menu-button"
+              type="button"
+              aria-label="فتح القائمة"
+              aria-controls="mobile-app-sidebar"
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <Menu size={22} />
             </button>
           </div>
         </div>
