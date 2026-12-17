@@ -75,6 +75,7 @@ var allowedOrigins = new HashSet<string>(
     frontendOrigin.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(o => o.TrimEnd('/')),
     StringComparer.OrdinalIgnoreCase);
+allowedOrigins.Add("https://abanob-mngm.vercel.app");
 var allowLocalhostCors = builder.Environment.IsDevelopment()
     || allowedOrigins.Any(o => Uri.TryCreate(o, UriKind.Absolute, out var u)
         && (u.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || u.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)));
@@ -84,6 +85,11 @@ builder.Services.AddCors(options => options.AddPolicy("frontend", policy => poli
         if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
         var normalized = origin.TrimEnd('/');
         if (allowedOrigins.Contains(normalized)) return true;
+        // Allow this project's own Vercel preview aliases (never arbitrary *.vercel.app)
+        if (uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
+            && uri.Host.StartsWith("abanob-mngm-", StringComparison.OrdinalIgnoreCase)
+            && uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase))
+            return true;
         // Allow Capacitor Android WebView origins
         if ((uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) || uri.Scheme.Equals("capacitor", StringComparison.OrdinalIgnoreCase))
             && uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
