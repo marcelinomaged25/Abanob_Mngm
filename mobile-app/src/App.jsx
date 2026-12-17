@@ -1519,6 +1519,21 @@ export default function App() {
             >
               <Menu size={22} />
             </button>
+            <button
+              className="global-bell-button"
+              type="button"
+              onClick={() => openNotifications()}
+              aria-label="التنبيهات"
+              title="مركز التنبيهات"
+            >
+              <Bell size={18} />
+              {unreadNotificationCount > 0 && (
+                <b className="notification-count">
+                  {Math.min(99, unreadNotificationCount)}
+                  {unreadNotificationCount > 99 ? "+" : ""}
+                </b>
+              )}
+            </button>
           </div>
         </div>
         <header className="topbar">
