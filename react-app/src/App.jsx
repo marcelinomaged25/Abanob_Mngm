@@ -1827,6 +1827,7 @@ export default function App() {
             onClear={clearNotifications}
             request={request}
             boys={state.rows.filter((person) => person.role === "boy")}
+            loading={loading}
           />
         )}
         {mode === "requests" && (
@@ -5329,7 +5330,7 @@ function NotificationComposer({ request, boys }) {
   );
 }
 
-function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear, request, boys }) {
+function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear, request, boys, loading }) {
   const unreadCount = notifications.filter((item) => !isNotificationRead(item, notificationState)).length;
   return (
     <section className="notification-center">
@@ -5400,7 +5401,9 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
           </div>
           );
         })}
-        {!notifications.length && <p className="empty-row">لا توجد تنبيهات حتى الآن</p>}
+        {!notifications.length && (
+          <p className="empty-row">{loading ? "جاري تحميل التنبيهات…" : "لا توجد تنبيهات حتى الآن"}</p>
+        )}
       </div>
     </section>
   );
