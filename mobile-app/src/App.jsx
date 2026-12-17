@@ -5425,7 +5425,6 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
           </section>
         </div>,
         document.body,
-        )}
       )}
       <div className="notification-feed">
         {notifications.map((item, index) => {
