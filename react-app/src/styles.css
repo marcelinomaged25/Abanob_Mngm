@@ -12600,6 +12600,8 @@ textarea {
 /* Sent notice: delete control with a short inline confirmation */
 .notification-delete-button {
   display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
   gap: 5px;
   justify-self: start;
