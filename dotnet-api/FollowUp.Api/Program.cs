@@ -349,7 +349,7 @@ app.MapGet("/api/public/notifications", async (string? token, NpgsqlDataSource d
                to_char(n.created_at at time zone 'Africa/Cairo','YYYY-MM-DD""T""HH24:MI:SS'),
                n.person_id is not null
         from parent_notifications n
-        where n.servant_only=false and (n.person_id is null or n.person_id=(select id from people where qr_token=$1 and is_active=true and role='boy'))
+        where n.servant_only=false and n.deleted_at is null and (n.person_id is null or n.person_id=(select id from people where qr_token=$1 and is_active=true and role='boy'))
         order by n.created_at desc,n.id desc limit 50", connection);
     command.Parameters.AddWithValue(token ?? "");
     await using var reader = await command.ExecuteReaderAsync();
@@ -483,21 +483,35 @@ ReadingQuizEndpoints.Map(api);
 api.MapGet("/notifications", async (NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
-    await using var command = new NpgsqlCommand("select id,title,body,target_url,target_mode,to_char(created_at at time zone 'Africa/Cairo','YYYY-MM-DD\"T\"HH24:MI:SS') from parent_notifications where servant_only=true order by created_at desc,id desc limit 100", connection);
+    await using var command = new NpgsqlCommand(@"
+        select min(n.id) as first_id,
+               coalesce(n.batch_key, 'single-' || n.id::text) as batch,
+               n.title, n.body, n.target_url, n.target_mode,
+               to_char(max(n.created_at) at time zone 'Africa/Cairo','YYYY-MM-DD""T""HH24:MI:SS'),
+               count(*)::int
+        from parent_notifications n
+        where n.deleted_at is null and (n.servant_only = true or n.target_mode = 'manual')
+        group by coalesce(n.batch_key, 'single-' || n.id::text), n.title, n.body, n.target_url, n.target_mode
+        order by max(n.created_at) desc, min(n.id) desc
+        limit 100", connection);
     await using var reader = await command.ExecuteReaderAsync();
     var notifications = new List<object>();
     while (await reader.ReadAsync())
     {
-        var targetMode = reader.GetString(4);
+        var targetMode = reader.GetString(5);
+        var batch = reader.GetString(1);
+        var isManual = targetMode == "manual";
         notifications.Add(new
         {
-            id = $"servant-notice-{reader.GetInt64(0)}",
-            title = reader.GetString(1),
-            body = reader.GetString(2),
-            targetUrl = reader.GetString(3),
+            id = isManual ? $"broadcast-{batch}" : $"servant-notice-{reader.GetInt64(0)}",
+            batchKey = isManual ? batch : (string?)null,
+            title = reader.GetString(2),
+            body = reader.GetString(3),
+            targetUrl = reader.GetString(4),
             targetMode,
-            createdAt = reader.GetString(5),
-            sourceLabel = targetMode == "notes" ? "ملاحظات الافتقاد" : "تنبيهات الخدام"
+            createdAt = reader.GetString(6),
+            recipientCount = isManual ? reader.GetInt32(7) : 0,
+            sourceLabel = targetMode == "notes" ? "ملاحظات الافتقاد" : isManual ? "تنبيه للأولاد" : "تنبيهات الخدام"
         });
     }
     return Results.Ok(notifications);
@@ -514,13 +528,15 @@ api.MapPost("/notifications/broadcast", async (NotificationBroadcast payload, Np
     if (audience == "group" && group.Length == 0) return Results.BadRequest(new { error = "اختار الجروب" });
     if (audience == "people" && personIds.Length == 0) return Results.BadRequest(new { error = "اختار اسم واحد على الأقل" });
     await using var connection = await db.OpenConnectionAsync();
+    var batchKey = Guid.NewGuid().ToString("N");
     long sent;
     if (audience == "all")
     {
-        await using (var insertAll = new NpgsqlCommand("insert into parent_notifications(person_id,title,body,target_url,target_mode,servant_only) values (null,$1,$2,'','manual',false)", connection))
+        await using (var insertAll = new NpgsqlCommand("insert into parent_notifications(person_id,title,body,target_url,target_mode,servant_only,batch_key) values (null,$1,$2,'','manual',false,$3)", connection))
         {
             insertAll.Parameters.AddWithValue(title);
             insertAll.Parameters.AddWithValue(body);
+            insertAll.Parameters.AddWithValue(batchKey);
             await insertAll.ExecuteNonQueryAsync();
         }
         await using var countAll = new NpgsqlCommand("select count(*) from people where is_active=true and role='boy'", connection);
@@ -533,8 +549,8 @@ api.MapPost("/notifications/broadcast", async (NotificationBroadcast payload, Np
                 select id from people where is_active=true and role='boy'
                   and (($3='group' and group_number=$4) or ($3='people' and id = any($5::bigint[])))
             ), added as (
-                insert into parent_notifications(person_id,title,body,target_url,target_mode,servant_only)
-                select id,$1,$2,'','manual',false from target
+                insert into parent_notifications(person_id,title,body,target_url,target_mode,servant_only,batch_key)
+                select id,$1,$2,'','manual',false,$6 from target
                 returning id
             )
             select count(*) from added", connection);
@@ -543,9 +559,21 @@ api.MapPost("/notifications/broadcast", async (NotificationBroadcast payload, Np
         insertSome.Parameters.AddWithValue(audience);
         insertSome.Parameters.AddWithValue(group);
         insertSome.Parameters.AddWithValue(personIds);
+        insertSome.Parameters.AddWithValue(batchKey);
         sent = (long)(await insertSome.ExecuteScalarAsync() ?? 0L);
     }
-    return Results.Ok(new { sent, audience });
+    return Results.Ok(new { sent, audience, batchKey });
+});
+api.MapDelete("/notifications/{batchKey}", async (string batchKey, NpgsqlDataSource db) =>
+{
+    if (string.IsNullOrWhiteSpace(batchKey)) return Results.BadRequest(new { error = "مفيش تنبيه محدد" });
+    await using var connection = await db.OpenConnectionAsync();
+    await using var command = new NpgsqlCommand("update parent_notifications set deleted_at = now() where batch_key = $1 and target_mode = 'manual' and deleted_at is null", connection);
+    command.Parameters.AddWithValue(batchKey);
+    var deleted = await command.ExecuteNonQueryAsync();
+    return deleted == 0
+        ? Results.NotFound(new { error = "التنبيه مش موجود أو اتحذف قبل كده" })
+        : Results.Ok(new { deleted });
 });
 api.MapGet("/whatsapp-template", async (NpgsqlDataSource db) =>
 {
