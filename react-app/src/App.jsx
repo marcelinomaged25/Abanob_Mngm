@@ -730,6 +730,7 @@ export default function App() {
     const storageKey = servantNotificationStorageKey(username);
     alertedServantIdsRef.current = new Set();
     setNotificationState(loadNotificationState(storageKey));
+    let birthdaysLoaded = false;
 
     const pollRequests = async () => {
       try {
@@ -738,6 +739,16 @@ export default function App() {
           request("/api/notifications"),
         ]);
         if (stopped) return;
+        if (!birthdaysLoaded) {
+          birthdaysLoaded = true;
+          request(`/api/dashboard?date=${today()}&month=${today().slice(0, 7)}`)
+            .then((dashboardData) => {
+              if (!stopped) setDashboard(dashboardData);
+            })
+            .catch(() => {
+              birthdaysLoaded = false;
+            });
+        }
         setFollowUpRequests(requests);
         const notifications = sortNotificationsDesc([
           ...parentRequestNotifications(requests),
