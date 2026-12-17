@@ -1275,13 +1275,16 @@ export default function App() {
 
   const birthdaysToday = useMemo(() => {
     const key = today().slice(5);
-    return (state.rows || []).filter(
+    const rows = (dashboard && dashboard.people && dashboard.people.length
+      ? dashboard.people
+      : state.rows) || [];
+    return rows.filter(
       (row) =>
         row.role !== "servant" &&
         row.birthDate &&
         String(row.birthDate).slice(5) === key,
     );
-  }, [state.rows]);
+  }, [dashboard, state.rows]);
 
   async function openReport(person) {
     try {
