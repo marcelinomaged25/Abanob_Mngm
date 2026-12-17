@@ -12240,3 +12240,70 @@ textarea {
     justify-self: start;
   }
 }
+
+/* التنبيهات: layout pass — header actions with real spacing, composer in a modal */
+.notification-center-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 4px 2px 18px;
+}
+.notification-center-heading > div:first-child {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.notification-center-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.notification-center-actions .primary-button,
+.notification-center-actions .secondary-button {
+  min-height: 40px;
+  padding: 9px 16px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.notification-composer-dialog {
+  width: min(680px, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 22px;
+}
+.notification-composer-dialog .notification-composer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: none;
+}
+@media (max-width: 680px) {
+  .notification-center-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 2px 0 14px;
+  }
+  .notification-center-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .notification-center-actions .primary-button {
+    grid-column: 1 / -1;
+  }
+  .notification-center-actions .primary-button,
+  .notification-center-actions .secondary-button {
+    width: 100%;
+    justify-content: center;
+  }
+  .notification-composer-dialog {
+    width: min(96vw, 560px);
+    max-height: 92vh;
+    padding: 16px;
+  }
+}
