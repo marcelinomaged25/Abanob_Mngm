@@ -12028,3 +12028,39 @@ textarea {
     white-space: nowrap;
   }
 }
+
+/* Bell in the mobile header: the page-header actions are hidden at phone width, so the
+   notifications entry lives next to the hamburger there. */
+.global-bell-button {
+  display: none;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  border: 1px solid rgba(16, 47, 95, 0.16);
+  border-radius: 10px;
+  background: #fff;
+  color: #12406b;
+  cursor: pointer;
+}
+.global-bell-button .notification-count {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -6px;
+  margin: 0;
+  min-width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+.dark-mode .global-bell-button {
+  background: #123b5e;
+  border-color: rgba(232, 190, 78, 0.32);
+  color: #e8be4e;
+}
+@media (max-width: 900px) {
+  .global-bell-button {
+    display: inline-flex;
+  }
+}
