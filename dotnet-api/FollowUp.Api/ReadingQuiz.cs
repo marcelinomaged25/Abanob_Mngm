@@ -299,11 +299,13 @@ internal static class ReadingQuizEndpoints
 
             var days = new List<object>();
             var attempts = new Dictionary<int, (int Correct, int Total, int Points, int Max)>();
+            var approvedByDay = new Dictionary<int, List<QuizQuestionRow>>();
             for (var offset = 0; offset <= ReadingQuiz.GraceDays; offset++)
             {
                 var index = todayIndex - offset;
                 if (index < 0 || ReadingPlan.ForDay(config.StartDay + index) is not { } plan) continue;
                 var approved = await ReadingQuiz.QuestionsAsync(connection, plan.Book.No, plan.Chapter, "approved");
+                approvedByDay[index] = approved;
                 await using var attemptCommand = new NpgsqlCommand(isServant
                     ? "select correct_count,total_count,points,max_points from reading_servant_attempts where person_id=$1 and book_no=$2 and chapter=$3"
                     : "select correct_count,total_count,points from reading_quiz_attempts where person_id=$1 and book_no=$2 and chapter=$3", connection);
@@ -328,7 +330,9 @@ internal static class ReadingQuizEndpoints
             }
             if (!ReadingQuiz.CanAnswer(selectedDay, todayIndex))
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح دلوقتي" });
-            var questions = await ReadingQuiz.QuestionsAsync(connection, selected.Book.No, selected.Chapter, "approved");
+            var questions = approvedByDay.TryGetValue(selectedDay, out var cachedQuestions)
+                ? cachedQuestions
+                : await ReadingQuiz.QuestionsAsync(connection, selected.Book.No, selected.Chapter, "approved");
             var autoPending = false;
             if (questions.Count == 0)
             {

@@ -63,65 +63,94 @@ internal static class ApiHelpers
         var configuredServants = await GetSetting<string[]>(connection, "callSelectedServants") ?? Array.Empty<string>();
         var selectedServants = configuredServants.Select(CanonicalServantName).Where(name => availableServants.Contains(name, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
         var autoAssignments = Assignments(assignmentGroups, selectedServants, week, rotation);
+        var followUpWindowStart = FollowUpWindowStart();
         var lastVisit = new Dictionary<long, string>();
-        await using (var command = new NpgsqlCommand("select person_id,max(visit_date)::text from visit_records group by person_id", connection))
-        await using (var reader = await command.ExecuteReaderAsync())
-            while (await reader.ReadAsync()) lastVisit[reader.GetInt64(0)] = reader.GetString(1);
         var visitCounts = new Dictionary<long, long>();
-        await using (var command = new NpgsqlCommand("select person_id,count(*) from visit_records group by person_id", connection))
-        await using (var reader = await command.ExecuteReaderAsync())
-            while (await reader.ReadAsync()) visitCounts[reader.GetInt64(0)] = reader.GetInt64(1);
+        var visitCountsInWindow = new Dictionary<long, long>();
+        await using (var command = new NpgsqlCommand("select person_id,max(visit_date)::text,count(*),count(*) filter(where visit_date>=$1) from visit_records group by person_id", connection))
+        {
+            command.Parameters.AddWithValue(followUpWindowStart);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var pid = reader.GetInt64(0);
+                if (!reader.IsDBNull(1)) lastVisit[pid] = reader.GetString(1);
+                visitCounts[pid] = reader.GetInt64(2);
+                var inWindow = reader.GetInt64(3);
+                if (inWindow > 0) visitCountsInWindow[pid] = inWindow;
+            }
+        }
         var lastCall = new Dictionary<long, (string Week, string Servant)>();
         await using (var command = new NpgsqlCommand("select distinct on(person_id) person_id,week_start::text,servant from call_records order by person_id,week_start desc", connection))
         await using (var reader = await command.ExecuteReaderAsync())
             while (await reader.ReadAsync()) lastCall[reader.GetInt64(0)] = (reader.GetString(1), reader.GetString(2));
         var lastChoir = new Dictionary<long, string>();
         var lastMass = new Dictionary<long, string>();
-        await using (var command = new NpgsqlCommand("select person_id,attendance_type,max(attendance_date)::text from attendance_records group by person_id,attendance_type", connection))
-        await using (var reader = await command.ExecuteReaderAsync())
-            while (await reader.ReadAsync()) { if (reader.GetString(1) == "choir") lastChoir[reader.GetInt64(0)] = reader.GetString(2); else lastMass[reader.GetInt64(0)] = reader.GetString(2); }
         var choirCounts = new Dictionary<long, long>();
         var massCounts = new Dictionary<long, long>();
-        await using (var command = new NpgsqlCommand("select person_id,count(distinct attendance_date) filter(where attendance_type='choir'),count(distinct attendance_date) filter(where attendance_type='mass') from attendance_records group by person_id", connection))
-        await using (var reader = await command.ExecuteReaderAsync())
-            while (await reader.ReadAsync()) { choirCounts[reader.GetInt64(0)] = reader.GetInt64(1); massCounts[reader.GetInt64(0)] = reader.GetInt64(2); }
-        var boyCallCounts = new Dictionary<long, long>();
-        await using (var command = new NpgsqlCommand("select person_id,count(*) from call_records group by person_id", connection))
-        await using (var reader = await command.ExecuteReaderAsync())
-            while (await reader.ReadAsync()) boyCallCounts[reader.GetInt64(0)] = reader.GetInt64(1);
-        var servantCallCounts = new Dictionary<string, long>(StringComparer.Ordinal);
-        await using (var command = new NpgsqlCommand(@"select effective_servant,count(*) from (select coalesce(nullif(c.servant,''),ca.servant) effective_servant from call_records c join people cp on cp.id=c.person_id left join call_assignments ca on ca.week_start=c.week_start and ca.group_number=cp.group_number) sub where effective_servant is not null and effective_servant<>'' group by effective_servant", connection))
-        await using (var reader = await command.ExecuteReaderAsync())
-            while (await reader.ReadAsync()) { var name = CanonicalServantName(reader.GetString(0)); servantCallCounts[name] = servantCallCounts.GetValueOrDefault(name) + reader.GetInt64(1); }
-        var followUpWindowStart = FollowUpWindowStart();
         var choirCountsInWindow = new Dictionary<long, long>();
         var massCountsInWindow = new Dictionary<long, long>();
+        await using (var command = new NpgsqlCommand(@"
+            select person_id,
+                   max(attendance_date) filter(where attendance_type='choir')::text,
+                   max(attendance_date) filter(where attendance_type='mass')::text,
+                   count(distinct attendance_date) filter(where attendance_type='choir'),
+                   count(distinct attendance_date) filter(where attendance_type='mass'),
+                   count(distinct attendance_date) filter(where attendance_type='choir' and attendance_date>=$1),
+                   count(distinct attendance_date) filter(where attendance_type='mass' and attendance_date>=$1)
+            from attendance_records group by person_id", connection))
         {
-            await using var windowCommand = new NpgsqlCommand("select person_id,count(distinct attendance_date) filter(where attendance_type='choir'),count(distinct attendance_date) filter(where attendance_type='mass') from attendance_records where attendance_date>=$1 group by person_id", connection);
-            windowCommand.Parameters.AddWithValue(followUpWindowStart);
-            await using var windowReader = await windowCommand.ExecuteReaderAsync();
-            while (await windowReader.ReadAsync()) { choirCountsInWindow[windowReader.GetInt64(0)] = windowReader.GetInt64(1); massCountsInWindow[windowReader.GetInt64(0)] = windowReader.GetInt64(2); }
+            command.Parameters.AddWithValue(followUpWindowStart);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var pid = reader.GetInt64(0);
+                if (!reader.IsDBNull(1)) lastChoir[pid] = reader.GetString(1);
+                if (!reader.IsDBNull(2)) lastMass[pid] = reader.GetString(2);
+                choirCounts[pid] = reader.GetInt64(3);
+                massCounts[pid] = reader.GetInt64(4);
+                var cw = reader.GetInt64(5);
+                var mw = reader.GetInt64(6);
+                if (cw > 0) choirCountsInWindow[pid] = cw;
+                if (mw > 0) massCountsInWindow[pid] = mw;
+            }
         }
-        var visitCountsInWindow = new Dictionary<long, long>();
-        {
-            await using var windowCommand = new NpgsqlCommand("select person_id,count(*) from visit_records where visit_date>=$1 group by person_id", connection);
-            windowCommand.Parameters.AddWithValue(followUpWindowStart);
-            await using var windowReader = await windowCommand.ExecuteReaderAsync();
-            while (await windowReader.ReadAsync()) visitCountsInWindow[windowReader.GetInt64(0)] = windowReader.GetInt64(1);
-        }
+        var boyCallCounts = new Dictionary<long, long>();
         var boyCallCountsInWindow = new Dictionary<long, long>();
+        await using (var command = new NpgsqlCommand("select person_id,count(*),count(*) filter(where week_start>=$1) from call_records group by person_id", connection))
         {
-            await using var windowCommand = new NpgsqlCommand("select person_id,count(*) from call_records where week_start>=$1 group by person_id", connection);
-            windowCommand.Parameters.AddWithValue(followUpWindowStart);
-            await using var windowReader = await windowCommand.ExecuteReaderAsync();
-            while (await windowReader.ReadAsync()) boyCallCountsInWindow[windowReader.GetInt64(0)] = windowReader.GetInt64(1);
+            command.Parameters.AddWithValue(followUpWindowStart);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var pid = reader.GetInt64(0);
+                boyCallCounts[pid] = reader.GetInt64(1);
+                var cw = reader.GetInt64(2);
+                if (cw > 0) boyCallCountsInWindow[pid] = cw;
+            }
         }
+        var servantCallCounts = new Dictionary<string, long>(StringComparer.Ordinal);
         var servantCallCountsInWindow = new Dictionary<string, long>(StringComparer.Ordinal);
+        await using (var command = new NpgsqlCommand(@"
+            select effective_servant, count(*), count(*) filter(where week_start>=$1)
+            from (
+                select c.week_start, coalesce(nullif(c.servant,''),ca.servant) effective_servant
+                from call_records c
+                join people cp on cp.id=c.person_id
+                left join call_assignments ca on ca.week_start=c.week_start and ca.group_number=cp.group_number
+            ) sub
+            where effective_servant is not null and effective_servant<>''
+            group by effective_servant", connection))
         {
-            await using var windowCommand = new NpgsqlCommand(@"select effective_servant,count(*) from (select coalesce(nullif(c.servant,''),ca.servant) effective_servant from call_records c join people cp on cp.id=c.person_id left join call_assignments ca on ca.week_start=c.week_start and ca.group_number=cp.group_number where c.week_start>=$1) sub where effective_servant is not null and effective_servant<>'' group by effective_servant", connection);
-            windowCommand.Parameters.AddWithValue(followUpWindowStart);
-            await using var windowReader = await windowCommand.ExecuteReaderAsync();
-            while (await windowReader.ReadAsync()) { var name = CanonicalServantName(windowReader.GetString(0)); servantCallCountsInWindow[name] = servantCallCountsInWindow.GetValueOrDefault(name) + windowReader.GetInt64(1); }
+            command.Parameters.AddWithValue(followUpWindowStart);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var name = CanonicalServantName(reader.GetString(0));
+                servantCallCounts[name] = servantCallCounts.GetValueOrDefault(name) + reader.GetInt64(1);
+                var inWindow = reader.GetInt64(2);
+                if (inWindow > 0) servantCallCountsInWindow[name] = servantCallCountsInWindow.GetValueOrDefault(name) + inWindow;
+            }
         }
         var rows = people.Select(person =>
         {
@@ -436,7 +465,12 @@ internal static class ApiHelpers
     internal static bool ValidPerson(PersonInput payload, out string error)
     {
         if (string.IsNullOrWhiteSpace(payload.Name)) { error = "اكتب اسم الشخص"; return false; }
-        if (!string.IsNullOrWhiteSpace(payload.PhotoUrl) && !ValidHttpsUrl(payload.PhotoUrl))
+        if (payload.Name.Trim().Length > 150) { error = "الاسم طويل جدًا"; return false; }
+        if ((payload.Note?.Length ?? 0) > 1000) { error = "الملاحظة طويلة جدًا"; return false; }
+        if ((payload.Address?.Length ?? 0) > 300) { error = "العنوان طويل جدًا"; return false; }
+        if ((payload.Phone1?.Length ?? 0) > 30 || (payload.Phone2?.Length ?? 0) > 30) { error = "رقم الهاتف طويل جدًا"; return false; }
+        if ((payload.Group?.Length ?? 0) > 30) { error = "رقم المجموعة طويل جدًا"; return false; }
+        if (!string.IsNullOrWhiteSpace(payload.PhotoUrl) && (payload.PhotoUrl.Trim().Length > 2000 || !ValidHttpsUrl(payload.PhotoUrl)))
         { error = "أدخل رابط صورة صحيح يبدأ بـ https://"; return false; }
         if (!string.IsNullOrWhiteSpace(payload.BirthDate) &&
             (!DateOnly.TryParseExact(payload.BirthDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var birthDate) || birthDate.Year < 1900 || birthDate > CairoToday()))

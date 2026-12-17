@@ -237,7 +237,11 @@ public class NotificationPollWorker extends Worker {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(urlStr);
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                return null;
+            }
             conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(false);
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(15000);

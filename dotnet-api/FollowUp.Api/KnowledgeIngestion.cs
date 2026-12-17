@@ -11,7 +11,7 @@ internal sealed class KnowledgeIngestionWorker : BackgroundService
     private readonly IAiProvider provider;
     private readonly IConfiguration configuration;
     private readonly ILogger<KnowledgeIngestionWorker> logger;
-    private readonly HttpClient ocrClient = new(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly HttpClient ocrClient = new(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(2) }) { Timeout = Timeout.InfiniteTimeSpan };
     private readonly TimeSpan batchDelay;
     private readonly TimeSpan rateLimitDelay;
     private readonly int rateLimitAttempts;

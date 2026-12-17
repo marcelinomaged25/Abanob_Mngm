@@ -1,16 +1,25 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import ChatPage from "./ChatPage";
 import "./servant-report.css";
 import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
-import KnowledgeAdminPage from "./KnowledgeAdminPage";
-import ReadingPage from "./ReadingPage";
-import hymnsCatalog from "./hymnsCatalog.json";
-import ReadingQuizAdminPage from "./ReadingQuizAdminPage";
-import ReadingFollowupPage from "./ReadingFollowupPage";
-import ReadingLogPage from "./ReadingLogPage";
-import ChatInsightsPanel from "./ChatInsightsPanel";
+import { ChristmasGreetingBanner } from "./ChristmasDecor.jsx";
+import { isChristmasSeasonActive } from "./christmasTheme.js";
+const ChatPage = lazy(() => import("./ChatPage"));
+const KnowledgeAdminPage = lazy(() => import("./KnowledgeAdminPage"));
+const ReadingPage = lazy(() => import("./ReadingPage"));
+const ReadingQuizAdminPage = lazy(() => import("./ReadingQuizAdminPage"));
+const ReadingFollowupPage = lazy(() => import("./ReadingFollowupPage"));
+const ReadingLogPage = lazy(() => import("./ReadingLogPage"));
+const ChatInsightsPanel = lazy(() => import("./ChatInsightsPanel"));
+
+function LazyFallback() {
+  return (
+    <div className="empty-row" role="status" style={{ padding: "32px 16px", textAlign: "center" }}>
+      جارٍ التحميل…
+    </div>
+  );
+}
 import {
   dismissAllState,
   isNotificationDismissed,
@@ -67,33 +76,48 @@ import {
 } from "lucide-react";
 
 const apiUrl = (import.meta.env.VITE_API_URL || "https://abanob-mngm.onrender.com").replace(/\/$/, "");
-const apiCacheKey = (path) => `choir-api-cache:${apiUrl}${path}`;
+const apiMemoryCache = new Map();
+const apiCacheKey = (path, user = "") => `${user || "admin"}:${apiUrl}${path}`;
 const cacheableApiPath = (path) =>
   /\/api\/(dashboard|analytics|learning-items|books|bible-videos|mass-schedules|followup-notes|followup-requests|whatsapp-template)/.test(
     path,
   );
-const readApiCache = (path) => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(apiCacheKey(path)) || "null");
-    return saved && Date.now() - saved.time < 5 * 60 * 1000 ? saved.value : null;
-  } catch {
+const readApiCache = (path, user = "") => {
+  const saved = apiMemoryCache.get(apiCacheKey(path, user));
+  if (!saved) return null;
+  if (Date.now() - saved.time >= 5 * 60 * 1000) {
+    apiMemoryCache.delete(apiCacheKey(path, user));
     return null;
   }
+  return saved.value;
 };
-const writeApiCache = (path, value) => {
+const writeApiCache = (path, value, user = "") => {
+  if (apiMemoryCache.size > 64) apiMemoryCache.clear();
+  apiMemoryCache.set(apiCacheKey(path, user), { time: Date.now(), value });
+};
+const clearApiCache = () => {
+  apiMemoryCache.clear();
+};
+const safeInternalUrl = (raw) => {
   try {
-    localStorage.setItem(apiCacheKey(path), JSON.stringify({ time: Date.now(), value }));
+    const parsed = new URL(String(raw || "/"), window.location.origin);
+    if (parsed.origin === window.location.origin && (parsed.protocol === "https:" || parsed.protocol === "http:")) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
   } catch {
-    /* storage is optional */
+    /* invalid URL falls back to home */
   }
+  return "/";
 };
+const isValidQrToken = (token) => /^[a-zA-Z0-9_-]{6,128}$/.test(String(token || ""));
+const cairoDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Africa/Cairo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 const today = () => {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
+  const parts = cairoDateFormatter.formatToParts(new Date());
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
 };
@@ -270,24 +294,28 @@ function PersonAvatar({ person, name, size = "small" }) {
       >
         {photoUrl ? <img src={photoUrl} alt={label} loading="lazy" decoding="async" /> : label.slice(0, 1)}
       </button>
-      {open && photoUrl && (
-        <div
-          className="person-photo-lightbox"
-          role="dialog"
-          aria-label={`صورة ${label}`}
-          onClick={() => setOpen(false)}
-        >
-          <button
-            type="button"
-            className="person-photo-lightbox-close"
+      {open &&
+        photoUrl &&
+        createPortal(
+          <div
+            className="person-photo-lightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`صورة ${label}`}
             onClick={() => setOpen(false)}
-            aria-label="إغلاق"
           >
-            ×
-          </button>
-          <img src={photoUrl} alt={label} onClick={(event) => event.stopPropagation()} />
-        </div>
-      )}
+            <button
+              type="button"
+              className="person-photo-lightbox-close"
+              onClick={() => setOpen(false)}
+              aria-label="إغلاق"
+            >
+              ×
+            </button>
+            <img src={photoUrl} alt={label} onClick={(event) => event.stopPropagation()} />
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
@@ -359,6 +387,36 @@ const servantNotificationStorageKey = (user) => `choir-notification-state-v2-${u
 const PARENT_NOTIFICATION_STORAGE_KEY = "parent-notification-state-v2";
 
 export default function App() {
+  if (publicQrToken) return <PublicAttendancePage token={publicQrToken} />;
+  if (["/ask-about-ritual", "/ask-about-ritual/"].includes(window.location.pathname))
+    return isChatUnlocked() ? (
+      <Suspense fallback={<LazyFallback />}>
+        <ChatPage apiUrl={apiUrl} autoFocus />
+      </Suspense>
+    ) : (
+      <ChatGate />
+    );
+  if (isLearningPage) return <PublicLearningPage />;
+  if (isBooksPage) return <PublicBooksPage />;
+  if (isHymnsPage) return <PublicHymnsPage />;
+  if (isBiblePage) return <PublicBiblePage />;
+  if (isMassSchedulePage) return <PublicMassSchedulePage />;
+  if (isReadingPage)
+    return (
+      <>
+        <PublicNavigation subtitle="قراءة الإنجيل اليومية" />
+        <Suspense fallback={<LazyFallback />}>
+          <ReadingPage apiUrl={apiUrl} />
+        </Suspense>
+      </>
+    );
+  if (window.location.pathname === "/life-of-saint-abanoub") return <SaintAbanoubStoryPage />;
+  if (window.location.pathname === "/league") return <PublicLeaguePage />;
+  if (!isAdminPage) return <PublicParentHome />;
+  return <AdminApp />;
+}
+
+function AdminApp() {
   // Older sessions were saved before the username header was required by the API.
   // Keep those sessions compatible with the backend's default username.
   const [username, setUsername] = useState(() => sessionStorage.getItem("choir-username") || "admin");
@@ -439,7 +497,7 @@ export default function App() {
     async (path, options = {}, auth = password, user = username) => {
       const isGet = !options.method || options.method.toUpperCase() === "GET";
       const cacheable = isGet && cacheableApiPath(path);
-      const cached = cacheable ? readApiCache(path) : null;
+      const cached = cacheable ? readApiCache(path, user) : null;
       if (cached !== null) return cached;
       const requestOptions = {
         ...options,
@@ -502,7 +560,7 @@ export default function App() {
         err.status = response.status;
         throw err;
       }
-      if (cacheable) writeApiCache(path, body);
+      if (cacheable) writeApiCache(path, body, user);
       if (!isGet && path.startsWith("/api/followup-notes"))
         localStorage.removeItem(apiCacheKey("/api/followup-notes"));
       if (!isGet) {
@@ -1348,24 +1406,6 @@ export default function App() {
     }
   }
 
-  if (publicQrToken) return <PublicAttendancePage token={publicQrToken} />;
-  if (["/ask-about-ritual", "/ask-about-ritual/"].includes(window.location.pathname))
-    return isChatUnlocked() ? <ChatPage apiUrl={apiUrl} autoFocus /> : <ChatGate />;
-  if (isLearningPage) return <PublicLearningPage />;
-  if (isBooksPage) return <PublicBooksPage />;
-  if (isHymnsPage) return <PublicHymnsPage />;
-  if (isBiblePage) return <PublicBiblePage />;
-  if (isMassSchedulePage) return <PublicMassSchedulePage />;
-  if (isReadingPage)
-    return (
-      <>
-        <PublicNavigation subtitle="قراءة الإنجيل اليومية" />
-        <ReadingPage apiUrl={apiUrl} />
-      </>
-    );
-  if (window.location.pathname === "/life-of-saint-abanoub") return <SaintAbanoubStoryPage />;
-  if (window.location.pathname === "/league") return <PublicLeaguePage />;
-  if (!isAdminPage) return <PublicParentHome />;
   if (!password || !username)
     return (
       <main className="login-screen">
@@ -1490,6 +1530,7 @@ export default function App() {
               title="تسجيل الخروج والعودة للرئيسية"
               aria-label="تسجيل الخروج والعودة للرئيسية"
               onClick={() => {
+                clearApiCache();
                 sessionStorage.removeItem("choir-password");
                 sessionStorage.removeItem("choir-username");
               }}
@@ -1546,7 +1587,13 @@ export default function App() {
           </div>
           <div className="top-actions">
             {mode === "reports" && (
-              <button className="copy-phone" title="تصدير التقرير" onClick={exportCsv}>
+              <button
+                className="copy-phone"
+                type="button"
+                aria-label="تصدير التقرير"
+                title="تصدير التقرير"
+                onClick={exportCsv}
+              >
                 <Copy size={14} />
               </button>
             )}
@@ -1759,23 +1806,31 @@ export default function App() {
             <button type="button" className="secondary-button" onClick={() => switchMode("content-admin")}>
               <ChevronRight size={17} /> العودة لإدارة الأنشطة
             </button>
-            <KnowledgeAdminPage apiUrl={apiUrl} username={username} password={password} />
-            <ChatInsightsPanel request={request} />
+            <Suspense fallback={<LazyFallback />}>
+              <KnowledgeAdminPage apiUrl={apiUrl} username={username} password={password} />
+              <ChatInsightsPanel request={request} />
+            </Suspense>
           </section>
         )}
         {mode === "quiz-admin" && (
-          <ReadingQuizAdminPage
-            request={request}
-            onBack={() => switchMode("content-admin")}
-            onOpenFollowup={() => switchMode("reading-followup")}
-            onOpenLog={() => switchMode("reading-log")}
-          />
+          <Suspense fallback={<LazyFallback />}>
+            <ReadingQuizAdminPage
+              request={request}
+              onBack={() => switchMode("content-admin")}
+              onOpenFollowup={() => switchMode("reading-followup")}
+              onOpenLog={() => switchMode("reading-log")}
+            />
+          </Suspense>
         )}
         {mode === "reading-followup" && (
-          <ReadingFollowupPage request={request} onBack={() => switchMode("quiz-admin")} />
+          <Suspense fallback={<LazyFallback />}>
+            <ReadingFollowupPage request={request} onBack={() => switchMode("quiz-admin")} />
+          </Suspense>
         )}
         {mode === "reading-log" && (
-          <ReadingLogPage request={request} onBack={() => switchMode("quiz-admin")} />
+          <Suspense fallback={<LazyFallback />}>
+            <ReadingLogPage request={request} onBack={() => switchMode("quiz-admin")} />
+          </Suspense>
         )}
         {mode === "learning-admin" && (
           <LearningManagementPage
@@ -2519,46 +2574,50 @@ function PublicBiblePage() {
           </section>
         )}
       </section>
-      {activeVideo && (
-        <div
-          className="bible-video-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeVideo.title}
-          onClick={() => setActiveVideo(null)}
-        >
-          <div className="bible-video-modal-card" onClick={(event) => event.stopPropagation()}>
-            <button
-              type="button"
-              className="bible-video-modal-close"
-              aria-label="إغلاق الفيديو"
-              onClick={() => setActiveVideo(null)}
-            >
-              ×
-            </button>
-            <div className="bible-video-modal-player">
-              {cloudinaryEmbed(activeVideo.url) ? (
-                <iframe
-                  title={activeVideo.title}
-                  src={activeVideo.url}
-                  allow="autoplay; fullscreen"
-                  allowFullScreen
-                />
-              ) : googleDriveFileId(activeVideo.url) ? (
-                <iframe
-                  title={activeVideo.title}
-                  src={`https://drive.google.com/file/d/${googleDriveFileId(activeVideo.url)}/preview`}
-                  allow="autoplay; fullscreen"
-                  allowFullScreen
-                />
-              ) : (
-                <video src={activeVideo.url} controls autoPlay playsInline />
-              )}
+      {activeVideo &&
+        createPortal(
+          <div
+            className="bible-video-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeVideo.title}
+            onClick={() => setActiveVideo(null)}
+          >
+            <div className="bible-video-modal-card" onClick={(event) => event.stopPropagation()}>
+              <button
+                type="button"
+                className="bible-video-modal-close"
+                aria-label="إغلاق الفيديو"
+                onClick={() => setActiveVideo(null)}
+              >
+                ×
+              </button>
+              <div className="bible-video-modal-player">
+                {cloudinaryEmbed(activeVideo.url) ? (
+                  <iframe
+                    title={activeVideo.title}
+                    src={activeVideo.url}
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
+                    allow="autoplay; fullscreen"
+                    allowFullScreen
+                  />
+                ) : googleDriveFileId(activeVideo.url) ? (
+                  <iframe
+                    title={activeVideo.title}
+                    src={`https://drive.google.com/file/d/${googleDriveFileId(activeVideo.url)}/preview`}
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
+                    allow="autoplay; fullscreen"
+                    allowFullScreen
+                  />
+                ) : (
+                  <video src={activeVideo.url} controls autoPlay playsInline />
+                )}
+              </div>
+              <h2>{activeVideo.title}</h2>
             </div>
-            <h2>{activeVideo.title}</h2>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </main>
   );
 }
@@ -2846,9 +2905,8 @@ function PublicBooksPage() {
 const churchHymnsUrl = "https://stgeorgesaman.com/libraries/hymns-library/";
 const hymnsCatalogUrl =
   "https://raw.githubusercontent.com/marcelinomaged25/Abanob_Mngm/main/react-app/src/hymnsCatalog.json";
-const bundledHymnsCatalog = hymnsCatalog;
-const chanterHymnUrl =
-  hymnsCatalog.hymnUrlTemplate || "https://www.copticchanter.com/hymn/?id=";
+const chanterHymnUrl = "https://www.copticchanter.com/hymn/?id=";
+const emptyHymnsCatalog = { shelves: [], hymns: {}, hymnUrlTemplate: chanterHymnUrl };
 
 function hymnSearchText(value) {
   return String(value || "")
@@ -2865,6 +2923,11 @@ function hymnSearchText(value) {
 // وبنكمل بالنسخة اللي جوه التطبيق بدل ما الصفحة تبوظ.
 function isHymnsCatalog(data) {
   if (!data || !Array.isArray(data.shelves) || !data.shelves.length)
+    return false;
+  if (
+    data.hymnUrlTemplate &&
+    (typeof data.hymnUrlTemplate !== "string" || !data.hymnUrlTemplate.startsWith("https://www.copticchanter.com/"))
+  )
     return false;
   if (
     !data.hymns ||
@@ -2894,12 +2957,20 @@ function isHymnsCatalog(data) {
   );
 }
 
-// الصفحة بتفتح فورًا بالنسخة المحلية، ولو وصلت نسخة أحدث سليمة من الريبو بتحل مكانها.
+// الصفحة بتحمّل النسخة المحلية ديناميكيًا عند فتح الألحان فقط، ولو وصلت نسخة أحدث سليمة من الريبو بتحل مكانها.
 function useHymnsCatalog() {
-  const [catalog, setCatalog] = useState(bundledHymnsCatalog);
+  const [catalog, setCatalog] = useState(emptyHymnsCatalog);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
+    import("./hymnsCatalog.json")
+      .then((mod) => {
+        const localData = mod?.default || mod;
+        if (active && isHymnsCatalog(localData)) {
+          setCatalog((current) => (current.shelves.length ? current : localData));
+        }
+      })
+      .catch(() => {});
     fetch(hymnsCatalogUrl, { signal: controller.signal, cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
@@ -4012,20 +4083,22 @@ function PublicNavigation({ subtitle, homeActions }) {
 
   return (
     <>
-      {menuOpen && (
-        <button
-          className="public-menu-backdrop"
-          type="button"
-          aria-label="إغلاق القائمة"
-          onClick={() => setMenuOpen(false)}
-        />
-      )}
-      <aside
-        id="public-main-menu"
-        className={`public-menu-drawer ${menuOpen ? "open" : ""}`}
-        aria-label="القائمة الرئيسية"
-        aria-hidden={!menuOpen}
-      >
+      {createPortal(
+        <>
+          {menuOpen && (
+            <button
+              className="public-menu-backdrop"
+              type="button"
+              aria-label="إغلاق القائمة"
+              onClick={() => setMenuOpen(false)}
+            />
+          )}
+          <aside
+            id="public-main-menu"
+            className={`public-menu-drawer ${menuOpen ? "open" : ""}`}
+            aria-label="القائمة الرئيسية"
+            aria-hidden={!menuOpen}
+          >
         <div className="public-menu-heading">
           <strong>القائمة الرئيسية</strong>
           <button type="button" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)}>
@@ -4092,9 +4165,12 @@ function PublicNavigation({ subtitle, homeActions }) {
           </a>
         </section>
       </aside>
+        </>,
+        document.body,
+      )}
       <header className="global-brand-header public-site-header">
         <a className="global-brand" href="/" aria-label="العودة للصفحة الرئيسية">
-          <img src="/saint-abanoub.png" alt="" />
+          <img src={isChristmasSeasonActive() ? "/app-icon-christmas.png" : "/saint-abanoub.png"} alt="" />
           <span>
             <strong>خورس القديس أبانوب</strong>
             <small>{subtitle}</small>
@@ -4175,8 +4251,13 @@ function PublicParentHome() {
         subtitle="متابعة حضور الأبناء"
         homeActions={<ParentNotificationCenter childToken={childToken} header />}
       />
+      <ChristmasGreetingBanner />
       <section className="public-home-content">
-        <img className="public-home-saint" src="/saint-abanoub.png" alt="القديس أبانوب" />
+        <img
+          className="public-home-saint"
+          src={isChristmasSeasonActive() ? "/app-icon-christmas.png" : "/saint-abanoub.png"}
+          alt="القديس أبانوب"
+        />
         <p className="section-kicker">أهلًا بكم</p>
         <h1>تابع حضور ابنك</h1>
         <p className="public-home-copy">اكتب اسم الابن للوصول إلى تقرير حضور الخورس والقداس.</p>
@@ -4235,17 +4316,57 @@ function ParentNotificationCenter({ childToken, header = false }) {
     loadNotificationState(PARENT_NOTIFICATION_STORAGE_KEY),
   );
   const [open, setOpen] = useState(false);
+  const [feedStyle, setFeedStyle] = useState(null);
+  const toggleRef = useRef(null);
+  const feedRef = useRef(null);
   const [permission, setPermission] = useState(() =>
     "Notification" in window ? Notification.permission : "unsupported",
   );
   const alertedIdsRef = useRef(new Set());
   useEffect(() => {
+    if (!open || !header) return undefined;
+    const updatePosition = () => {
+      const btn = toggleRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const width = Math.min(360, vw - 24);
+      const top = Math.round(rect.bottom + 8);
+      const preferredLeft = rect.left;
+      const left = Math.max(12, Math.min(preferredLeft, vw - width - 12));
+      setFeedStyle({ top: `${top}px`, left: `${left}px`, right: "auto", width: `${width}px` });
+    };
+    const onPointerDown = (event) => {
+      if (toggleRef.current?.contains(event.target) || feedRef.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition, { passive: true });
+    window.addEventListener("scroll", updatePosition, { passive: true });
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition);
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, header]);
+  useEffect(() => {
     let stopped = false;
+    let activeController = null;
     const refresh = async () => {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (document.hidden && permission !== "granted") return;
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
       try {
         const query = childToken ? `?token=${encodeURIComponent(childToken)}` : "";
-        const response = await fetch(`${apiUrl}/api/public/notifications${query}`);
+        const response = await fetch(`${apiUrl}/api/public/notifications${query}`, { signal: controller.signal });
         const body = await response.json().catch(() => []);
         if (!response.ok) throw new Error("تعذر تحميل التنبيهات");
         if (stopped) return;
@@ -4266,7 +4387,7 @@ function ParentNotificationCenter({ childToken, header = false }) {
             });
             alert.onclick = () => {
               window.focus();
-              window.location.assign(item.targetUrl);
+              window.location.assign(safeInternalUrl(item.targetUrl));
               alert.close();
             };
           });
@@ -4283,6 +4404,7 @@ function ParentNotificationCenter({ childToken, header = false }) {
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       stopped = true;
+      activeController?.abort();
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
@@ -4293,7 +4415,7 @@ function ParentNotificationCenter({ childToken, header = false }) {
     setNotificationState((current) =>
       markNotificationReadState(PARENT_NOTIFICATION_STORAGE_KEY, current, item.id),
     );
-    window.location.assign(item.targetUrl);
+    window.location.assign(safeInternalUrl(item.targetUrl));
   };
   const markAllRead = () => {
     setNotificationState((current) => markAllReadState(PARENT_NOTIFICATION_STORAGE_KEY, current, items));
@@ -4306,12 +4428,63 @@ function ParentNotificationCenter({ childToken, header = false }) {
     const nextPermission = await Notification.requestPermission();
     setPermission(nextPermission);
   };
+  const feedElement = open ? (
+    <div
+      ref={feedRef}
+      className={`parent-notification-feed ${header ? "parent-notification-feed--portal" : ""}`}
+      style={header && feedStyle ? feedStyle : undefined}
+      role="region"
+      aria-label="آخر التحديثات"
+    >
+      <header>
+        <strong>آخر التحديثات</strong>
+        <div className="parent-notification-actions">
+          {permission !== "unsupported" && permission !== "granted" && (
+            <button type="button" onClick={enableBrowserNotifications}>
+              تفعيل إشعارات المتصفح
+            </button>
+          )}
+          {unreadCount > 0 && (
+            <button type="button" onClick={markAllRead}>
+              تحديد الكل كمقروء
+            </button>
+          )}
+          <button type="button" onClick={clearNotifications} disabled={!visibleItems.length}>
+            مسح الكل
+          </button>
+        </div>
+      </header>
+      {visibleItems.map((item) => (
+        <button
+          type="button"
+          className={`parent-notification-item ${isNotificationRead(item, notificationState) ? "read" : "unread"}`}
+          key={item.id}
+          onClick={() => openItem(item)}
+        >
+          <span className="parent-notification-icon">
+            <Bell size={16} />
+          </span>
+          <span className="parent-notification-copy">
+            <strong>{item.title}</strong>
+            <small>{item.body}</small>
+            <time>{dateLabel(item.date)}</time>
+          </span>
+          <ChevronLeft size={17} />
+        </button>
+      ))}
+      {!visibleItems.length && <p className="parent-notification-empty">لا توجد تحديثات جديدة حاليًا.</p>}
+      {!childToken && visibleItems.length > 0 && (
+        <p className="parent-notification-hint">افتح تقرير ابنك مرة واحدة لتصلك تنبيهات درجاته هنا.</p>
+      )}
+    </div>
+  ) : null;
   return (
     <section
       className={`parent-notification-center ${header ? "header-parent-notification-center" : ""}`}
       aria-label="تنبيهات الخورس"
     >
       <button
+        ref={toggleRef}
         type="button"
         className="parent-notification-toggle"
         aria-label={`تنبيهات الخورس${unreadCount ? `، ${unreadCount} غير مقروءة` : ""}`}
@@ -4324,50 +4497,7 @@ function ParentNotificationCenter({ childToken, header = false }) {
         {!header && <span>تنبيهات الخورس</span>}
         {!header && <small>{open ? "إخفاء" : "عرض الجديد"}</small>}
       </button>
-      {open && (
-        <div className="parent-notification-feed">
-          <header>
-            <strong>آخر التحديثات</strong>
-            <div className="parent-notification-actions">
-              {permission !== "unsupported" && permission !== "granted" && (
-                <button type="button" onClick={enableBrowserNotifications}>
-                  تفعيل إشعارات المتصفح
-                </button>
-              )}
-              {unreadCount > 0 && (
-                <button type="button" onClick={markAllRead}>
-                  تحديد الكل كمقروء
-                </button>
-              )}
-              <button type="button" onClick={clearNotifications} disabled={!visibleItems.length}>
-                مسح الكل
-              </button>
-            </div>
-          </header>
-          {visibleItems.map((item) => (
-            <button
-              type="button"
-              className={`parent-notification-item ${isNotificationRead(item, notificationState) ? "read" : "unread"}`}
-              key={item.id}
-              onClick={() => openItem(item)}
-            >
-              <span className="parent-notification-icon">
-                <Bell size={16} />
-              </span>
-              <span className="parent-notification-copy">
-                <strong>{item.title}</strong>
-                <small>{item.body}</small>
-                <time>{dateLabel(item.date)}</time>
-              </span>
-              <ChevronLeft size={17} />
-            </button>
-          ))}
-          {!visibleItems.length && <p className="parent-notification-empty">لا توجد تحديثات جديدة حاليًا.</p>}
-          {!childToken && visibleItems.length > 0 && (
-            <p className="parent-notification-hint">افتح تقرير ابنك مرة واحدة لتصلك تنبيهات درجاته هنا.</p>
-          )}
-        </div>
-      )}
+      {header && feedElement ? createPortal(feedElement, document.body) : feedElement}
     </section>
   );
 }
@@ -4509,8 +4639,8 @@ function PublicParentScanner({ onClose }) {
           async (decoded) => {
             const value = String(decoded || "").trim();
             const token = value.includes("/qr/") ? value.split("/qr/").pop().split(/[?#]/)[0] : value;
-            if (!token) {
-              setScannerError("تعذر قراءة QR");
+            if (!isValidQrToken(token)) {
+              setScannerError("كود QR غير صالح");
               return;
             }
             await stop();
@@ -4676,80 +4806,83 @@ function PublicAttendancePage({ token }) {
           </a>
         </div>
       </section>
-      {showServants && (
-        <div
-          className="public-servant-picker-backdrop"
-          role="presentation"
-          onClick={() => setShowServants(false)}
-        >
-          <section
-            className="public-servant-picker"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="servant-picker-title"
-            onClick={(event) => event.stopPropagation()}
+      {showServants &&
+        createPortal(
+          <div
+            className="public-servant-picker-backdrop"
+            role="presentation"
+            onClick={() => setShowServants(false)}
           >
-            <div className="public-servant-picker-heading">
-              <div>
-                <p className="section-kicker">الاتصال المباشر</p>
-                <h2 id="servant-picker-title">اختر خادمًا للاتصال</h2>
+            <section
+              className="public-servant-picker"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="servant-picker-title"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="public-servant-picker-heading">
+                <div>
+                  <p className="section-kicker">الاتصال المباشر</p>
+                  <h2 id="servant-picker-title">اختر خادمًا للاتصال</h2>
+                </div>
+                <button
+                  type="button"
+                  className="public-picker-close"
+                  onClick={() => setShowServants(false)}
+                  aria-label="إغلاق"
+                >
+                  ×
+                </button>
               </div>
-              <button
-                type="button"
-                className="public-picker-close"
-                onClick={() => setShowServants(false)}
-                aria-label="إغلاق"
-              >
-                ×
-              </button>
-            </div>
-            <div className="public-servant-list">
-              {(data.servants || []).map((servant) => {
-                const phone = servant.phone1 || servant.phone2;
-                return (
-                  <a
-                    className="public-servant-contact"
-                    key={servant.id}
-                    href={phone ? `tel:${phoneHref(phone)}` : undefined}
-                    aria-disabled={!phone}
-                    onClick={(event) => {
-                      if (!phone) event.preventDefault();
-                    }}
-                  >
-                    <span className={`servant-presence-dot ${servant.choirStatus}`} aria-hidden="true" />
-                    <span className="public-servant-contact-info">
-                      <strong>{servant.name}</strong>
-                      <small>
-                        {servant.choirStatus === "present"
-                          ? "موجود في الخورس"
-                          : servant.choirStatus === "absent"
-                            ? "غير موجود في خورس اليوم"
-                            : "متاح للاتصال"}
-                      </small>
-                    </span>
-                    <span className="public-servant-contact-action">
-                      {phone ? <Phone size={17} /> : "بدون رقم"}
-                    </span>
-                  </a>
-                );
-              })}
-              {!(data.servants || []).length && <p className="empty-row">لا يوجد خدام مسجلون للاتصال</p>}
-            </div>
-            <p className="public-picker-note">
-              الحالة الخضراء أو الحمراء تظهر يوم الجمعة فقط، وفي باقي الأيام الخادم متاح للاتصال.
-            </p>
-          </section>
-        </div>
-      )}
-      {showFollowUp && (
-        <div className="public-followup-backdrop" role="presentation" onClick={() => setShowFollowUp(false)}>
-          <section
-            className="public-followup-request public-followup-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="followup-title"
-            onClick={(event) => event.stopPropagation()}
-          >
+              <div className="public-servant-list">
+                {(data.servants || []).map((servant) => {
+                  const phone = servant.phone1 || servant.phone2;
+                  return (
+                    <a
+                      className="public-servant-contact"
+                      key={servant.id}
+                      href={phone ? `tel:${phoneHref(phone)}` : undefined}
+                      aria-disabled={!phone}
+                      onClick={(event) => {
+                        if (!phone) event.preventDefault();
+                      }}
+                    >
+                      <span className={`servant-presence-dot ${servant.choirStatus}`} aria-hidden="true" />
+                      <span className="public-servant-contact-info">
+                        <strong>{servant.name}</strong>
+                        <small>
+                          {servant.choirStatus === "present"
+                            ? "موجود في الخورس"
+                            : servant.choirStatus === "absent"
+                              ? "غير موجود في خورس اليوم"
+                              : "متاح للاتصال"}
+                        </small>
+                      </span>
+                      <span className="public-servant-contact-action">
+                        {phone ? <Phone size={17} /> : "بدون رقم"}
+                      </span>
+                    </a>
+                  );
+                })}
+                {!(data.servants || []).length && <p className="empty-row">لا يوجد خدام مسجلون للاتصال</p>}
+              </div>
+              <p className="public-picker-note">
+                الحالة الخضراء أو الحمراء تظهر يوم الجمعة فقط، وفي باقي الأيام الخادم متاح للاتصال.
+              </p>
+            </section>
+          </div>,
+          document.body,
+        )}
+      {showFollowUp &&
+        createPortal(
+          <div className="public-followup-backdrop" role="presentation" onClick={() => setShowFollowUp(false)}>
+            <section
+              className="public-followup-request public-followup-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="followup-title"
+              onClick={(event) => event.stopPropagation()}
+            >
             <div className="public-followup-heading">
               <div>
                 <p className="section-kicker">مساعدة ومتابعة</p>
@@ -4794,8 +4927,9 @@ function PublicAttendancePage({ token }) {
               )}
             </form>
           </section>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
       <section className="public-attendance-summary">
         <PublicMetric
           label="حضور الخورس"
@@ -6077,7 +6211,7 @@ function Metric({ label, value, detail, tone, onClick }) {
   );
 }
 function DashboardPeopleModal({ metric, close }) {
-  return (
+  return createPortal(
     <div className="modal">
       <button className="modal-backdrop" aria-label="إغلاق القائمة" onClick={close} />
       <section className="report-dialog dashboard-people-dialog" role="dialog" aria-modal="true">
@@ -6097,7 +6231,8 @@ function DashboardPeopleModal({ metric, close }) {
           {!metric.people.length && <p className="empty-row">لا توجد أسماء في هذه القائمة</p>}
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 function DailyList({ title, metric, order = "desc", allPeople, openReport }) {
@@ -6966,7 +7101,7 @@ function QrScannerPage({ request, scanType, setScanType, scanDate, setScanDate }
           async (decoded) => {
             const value = String(decoded || "").trim();
             const token = value.includes("/qr/") ? value.split("/qr/").pop().split(/[?#]/)[0] : value;
-            if (!token || inflight.has(token)) return;
+            if (!isValidQrToken(token) || inflight.has(token)) return;
             const previous = lastSaved.get(token) || 0;
             if (Date.now() - previous < 4000) return;
             inflight.add(token);
@@ -7308,7 +7443,7 @@ function AttendanceCommentPanel({ rows, checks, date, type, save, remove, busy }
   );
 }
 
-function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServantReport, openPeople, loading }) {
+function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServantReport, openPeople, loading, request }) {
   const [scope, setScope] = useState("boy");
   const [showStats, setShowStats] = useState(false);
   const [servantPassword, setServantPassword] = useState("");
@@ -7355,15 +7490,19 @@ function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServant
     setServantPasswordError(false);
     setScope("servant-lock");
   };
-  const submitServantPassword = (event) => {
+  const submitServantPassword = async (event) => {
     event.preventDefault();
-    if (servantPassword !== "2004") {
+    try {
+      await request("/api/servant-reports/unlock", {
+        method: "POST",
+        body: JSON.stringify({ password: servantPassword }),
+      });
+      setServantUnlocked(true);
+      setServantPasswordError(false);
+      setScope("servant");
+    } catch {
       setServantPasswordError(true);
-      return;
     }
-    setServantUnlocked(true);
-    setServantPasswordError(false);
-    setScope("servant");
   };
   return (
     <section className="table-section members-directory">
@@ -7721,14 +7860,15 @@ function CallGroupsTable({
         ))}
         {!groups.length && <p className="empty-row">{loading ? "جاري تحميل البيانات" : "لا توجد نتائج"}</p>}
       </div>
-      {selectedNotes && (
-        <div className="call-notes-backdrop" onClick={() => setSelectedNotes(null)}>
-          <section
-            className="call-notes-dialog"
-            role="dialog"
-            aria-modal="true"
-            onClick={(event) => event.stopPropagation()}
-          >
+      {selectedNotes &&
+        createPortal(
+          <div className="call-notes-backdrop" onClick={() => setSelectedNotes(null)}>
+            <section
+              className="call-notes-dialog"
+              role="dialog"
+              aria-modal="true"
+              onClick={(event) => event.stopPropagation()}
+            >
             <header>
               <h3>ملاحظات {selectedNotes.name}</h3>
               <button
@@ -7803,8 +7943,9 @@ function CallGroupsTable({
               {noteSuccess && <span className="quick-note-success">{noteSuccess}</span>}
             </form>
           </section>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </section>
   );
 }
@@ -8070,7 +8211,7 @@ function ServantReportModal({ report, close }) {
     { key: "attendance", label: "سجل الحضور" },
     { key: "calls", label: "مين اتصل بمين" },
   ];
-  return (
+  return createPortal(
     <div className="modal">
       <button className="modal-backdrop" aria-label="إغلاق تقرير الخادم" onClick={close} />
       <section className="report-dialog servant-report-dialog" role="dialog" aria-modal="true">
@@ -8231,7 +8372,8 @@ function ServantReportModal({ report, close }) {
           </div>
         )}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -8360,7 +8502,7 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
       </button>
     );
   };
-  return (
+  return createPortal(
     <div className="modal">
       <button className="modal-backdrop" aria-label="إغلاق التقرير" onClick={close} />
       <section className="report-dialog" role="dialog" aria-modal="true">
@@ -8572,7 +8714,8 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
           </table>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

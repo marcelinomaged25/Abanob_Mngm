@@ -817,7 +817,7 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
               <p id={helpId}>
                 <span className="ritual-chat-enter-hint">Enter للإرسال · Shift + Enter لسطر جديد</span>
                 <span className="ritual-chat-character-count">
-                  <bdi>{question.length}/1000</bdi> حرف
+                  <bdi>{question.length}/1000</bdi>{"\u00A0"}حرف
                 </span>
               </p>
               {SpeechRecognitionApi && (

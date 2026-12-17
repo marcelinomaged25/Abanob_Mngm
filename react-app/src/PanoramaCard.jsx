@@ -1,35 +1,38 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Map as MapIcon, MapPin, Maximize2, X } from "lucide-react";
-import matthew from "./panorama/matthew.js";
-import mark from "./panorama/mark.js";
-import luke from "./panorama/luke.js";
-import john from "./panorama/john.js";
-import acts from "./panorama/acts.js";
-import romans from "./panorama/romans.js";
-import cor1 from "./panorama/cor1.js";
-import cor2 from "./panorama/cor2.js";
-import gal from "./panorama/gal.js";
-import eph from "./panorama/eph.js";
-import phil from "./panorama/phil.js";
-import col from "./panorama/col.js";
-import th1 from "./panorama/th1.js";
-import th2 from "./panorama/th2.js";
-import tim1 from "./panorama/tim1.js";
-import tim2 from "./panorama/tim2.js";
-import tit from "./panorama/tit.js";
-import phm from "./panorama/phm.js";
-import jud from "./panorama/jud.js";
-import jn2 from "./panorama/jn2.js";
-import jn3 from "./panorama/jn3.js";
-import pe2 from "./panorama/pe2.js";
-import jn1 from "./panorama/jn1.js";
-import pe1 from "./panorama/pe1.js";
-import jas from "./panorama/jas.js";
-import heb from "./panorama/heb.js";
-import rev from "./panorama/rev.js";
 
-// داتا الأسفار بتتحمّل مع المكوّن ده (React.lazy في صفحة القراءة)، مش مع الصفحة.
-const BOOKS = { "إنجيل متى": matthew, "إنجيل مرقس": mark, "إنجيل لوقا": luke, "إنجيل يوحنا": john, "أعمال الرسل": acts, "رسالة رومية": romans, "رسالة كورنثوس الأولى": cor1, "رسالة كورنثوس الثانية": cor2, "رسالة غلاطية": gal, "رسالة أفسس": eph, "رسالة فيلبي": phil, "رسالة كولوسي": col, "رسالة تسالونيكي الأولى": th1, "رسالة تسالونيكي الثانية": th2, "رسالة تيموثاوس الأولى": tim1, "رسالة تيموثاوس الثانية": tim2, "رسالة تيطس": tit, "رسالة فليمون": phm, "رسالة يهوذا": jud, "رسالة يوحنا الثانية": jn2, "رسالة يوحنا الثالثة": jn3, "رسالة بطرس الثانية": pe2, "رسالة يوحنا الأولى": jn1, "رسالة بطرس الأولى": pe1, "رسالة يعقوب": jas, "الرسالة إلى العبرانيين": heb, "سفر الرؤيا": rev };
+// تحميل كل سفر ديناميكيًا عند الحاجة فقط لتقليل حجم الـ Bundle (~250KB توفير)
+const BOOK_LOADERS = {
+  "إنجيل متى": () => import("./panorama/matthew.js"),
+  "إنجيل مرقس": () => import("./panorama/mark.js"),
+  "إنجيل لوقا": () => import("./panorama/luke.js"),
+  "إنجيل يوحنا": () => import("./panorama/john.js"),
+  "أعمال الرسل": () => import("./panorama/acts.js"),
+  "رسالة رومية": () => import("./panorama/romans.js"),
+  "رسالة كورنثوس الأولى": () => import("./panorama/cor1.js"),
+  "رسالة كورنثوس الثانية": () => import("./panorama/cor2.js"),
+  "رسالة غلاطية": () => import("./panorama/gal.js"),
+  "رسالة أفسس": () => import("./panorama/eph.js"),
+  "رسالة فيلبي": () => import("./panorama/phil.js"),
+  "رسالة كولوسي": () => import("./panorama/col.js"),
+  "رسالة تسالونيكي الأولى": () => import("./panorama/th1.js"),
+  "رسالة تسالونيكي الثانية": () => import("./panorama/th2.js"),
+  "رسالة تيموثاوس الأولى": () => import("./panorama/tim1.js"),
+  "رسالة تيموثاوس الثانية": () => import("./panorama/tim2.js"),
+  "رسالة تيطس": () => import("./panorama/tit.js"),
+  "رسالة فليمون": () => import("./panorama/phm.js"),
+  "رسالة يهوذا": () => import("./panorama/jud.js"),
+  "رسالة يوحنا الثانية": () => import("./panorama/jn2.js"),
+  "رسالة يوحنا الثالثة": () => import("./panorama/jn3.js"),
+  "رسالة بطرس الثانية": () => import("./panorama/pe2.js"),
+  "رسالة يوحنا الأولى": () => import("./panorama/jn1.js"),
+  "رسالة بطرس الأولى": () => import("./panorama/pe1.js"),
+  "رسالة يعقوب": () => import("./panorama/jas.js"),
+  "الرسالة إلى العبرانيين": () => import("./panorama/heb.js"),
+  "سفر الرؤيا": () => import("./panorama/rev.js"),
+};
+const BOOK_CACHE = new Map();
 
 // كارت بانوراما السفر: خريطة توضيحية لرحلة السفر بتظهر في صفحة القراءة
 // اليومية طول فترة قراءة السفر، وإصحاح النهارده متعلّم عليها.
@@ -389,7 +392,30 @@ function splitTitle(title) {
 }
 
 export default function PanoramaCard({ bookName, chapter }) {
-  const book = BOOKS[bookName] || null;
+  const [book, setBook] = useState(() => BOOK_CACHE.get(bookName) || null);
+  useEffect(() => {
+    const cached = BOOK_CACHE.get(bookName);
+    if (cached) {
+      setBook(cached);
+      return undefined;
+    }
+    const loader = BOOK_LOADERS[bookName];
+    if (!loader) {
+      setBook(null);
+      return undefined;
+    }
+    let cancelled = false;
+    loader().then((mod) => {
+      const loaded = mod?.default || null;
+      if (loaded) BOOK_CACHE.set(bookName, loaded);
+      if (!cancelled) setBook(loaded);
+    }).catch(() => {
+      if (!cancelled) setBook(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookName]);
   const map = book ? book.map : null;
   const scrollRef = useRef(null);
   const routeRef = useRef(null);
@@ -560,31 +586,33 @@ export default function PanoramaCard({ bookName, chapter }) {
       )}
 
       {/* شاشة التكبير: الخريطة لوحدها ملء الشاشة على خلفية برشمنت، من غير أي حاجة حواليها */}
-      {zoomOpen && (
-        <div className="map-zoom-overlay" role="dialog" aria-modal="true" aria-label={`خريطة ${book.book} مكبّرة`}>
-          <div className="map-zoom-bar">
-            <p className="map-zoom-title">خريطة {book.book}</p>
-            <button type="button" ref={closeBtnRef} className="map-zoom-close" onClick={closeZoom} aria-label="قفل التكبير">
-              <X size={19} />
-              <span>قفل</span>
-            </button>
-          </div>
-          <ZoomPan mapWidth={map.width} mapHeight={map.height} yOffset={-Number(map.viewBox.split(" ")[1])} center={layout?.today}>
-            <MapSvg
-              idSuffix="zoom"
-              map={map}
-              book={book}
-              layout={layout}
-              chapter={chapter}
-              selected={selected}
-              onSelect={setSelected}
-              routeRef={null}
-              todayRef={null}
-            />
-          </ZoomPan>
-          <p className="map-zoom-hint">قرّب بصباعين واتحرّك جوّه الخريطة · أي رقم إصحاح بيحدّد كارته</p>
-        </div>
-      )}
+      {zoomOpen &&
+        createPortal(
+          <div className="map-zoom-overlay" role="dialog" aria-modal="true" aria-label={`خريطة ${book.book} مكبّرة`}>
+            <div className="map-zoom-bar">
+              <p className="map-zoom-title">خريطة {book.book}</p>
+              <button type="button" ref={closeBtnRef} className="map-zoom-close" onClick={closeZoom} aria-label="قفل التكبير">
+                <X size={19} />
+                <span>قفل</span>
+              </button>
+            </div>
+            <ZoomPan mapWidth={map.width} mapHeight={map.height} yOffset={-Number(map.viewBox.split(" ")[1])} center={layout?.today}>
+              <MapSvg
+                idSuffix="zoom"
+                map={map}
+                book={book}
+                layout={layout}
+                chapter={chapter}
+                selected={selected}
+                onSelect={setSelected}
+                routeRef={null}
+                todayRef={null}
+              />
+            </ZoomPan>
+            <p className="map-zoom-hint">قرّب بصباعين واتحرّك جوّه الخريطة · أي رقم إصحاح بيحدّد كارته</p>
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }

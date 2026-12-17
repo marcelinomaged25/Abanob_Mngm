@@ -43,7 +43,7 @@ const STOP_SVG = (
 const CSS = `
 .dictation-mic {
   position: fixed;
-  z-index: 2147482000;
+  z-index: var(--z-dictation, 750);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -69,16 +69,15 @@ const CSS = `
   animation: dictation-pulse 1.5s ease-out infinite;
 }
 @keyframes dictation-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(217, 45, 32, 0.55); }
-  70% { box-shadow: 0 0 0 9px rgba(217, 45, 32, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(217, 45, 32, 0); }
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.08); opacity: 0.88; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dictation-mic.is-listening { animation: none; }
 }
 .dictation-notice {
   position: fixed;
-  z-index: 2147482001;
+  z-index: calc(var(--z-dictation, 750) + 1);
   direction: rtl;
   max-width: min(300px, 82vw);
   padding: 8px 11px;
@@ -386,8 +385,11 @@ export default function DictationLayer() {
       return undefined;
     }
     let lastKey = "";
+    let rafId = 0;
+    const rtl = getComputedStyle(field).direction === "rtl";
 
-    const place = () => {
+    const placeNow = () => {
+      rafId = 0;
       if (!document.contains(field)) {
         setBox(null);
         return;
@@ -402,7 +404,6 @@ export default function DictationLayer() {
         setBox(null);
         return;
       }
-      const rtl = getComputedStyle(field).direction === "rtl";
       const area = field.tagName === "TEXTAREA";
       const size = area ? MIC : Math.min(MIC, Math.max(24, rect.height - 12));
       const top = area ? rect.bottom - size - INSET : rect.top + (rect.height - size) / 2;
@@ -411,6 +412,10 @@ export default function DictationLayer() {
       if (key === lastKey) return;
       lastKey = key;
       setBox({ top, left, size });
+    };
+
+    const place = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(placeNow);
     };
 
     const reserve = () => {
@@ -425,19 +430,26 @@ export default function DictationLayer() {
       const current = parseFloat(cs.paddingInlineEnd) || 0;
       field.style.setProperty("padding-inline-end", `${Math.round(current + room)}px`, "important");
       if (field.getAttribute("type") === "search") field.classList.add("dictation-host");
-      place();
+      placeNow();
     };
 
     reserve();
-    place();
-    const timer = window.setInterval(place, 140);
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    ro?.observe(field);
+    window.addEventListener("scroll", place, { capture: true, passive: true });
+    window.addEventListener("resize", place, { passive: true });
+    window.visualViewport?.addEventListener("resize", place, { passive: true });
 
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("scroll", place, true);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener("scroll", place, { capture: true });
       window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+      if (noticeTimer.current) {
+        window.clearTimeout(noticeTimer.current);
+        noticeTimer.current = 0;
+      }
       const saved = paddingRef.current;
       if (saved && saved.el === field) {
         if (saved.value) saved.el.style.setProperty("padding-inline-end", saved.value, saved.priority);

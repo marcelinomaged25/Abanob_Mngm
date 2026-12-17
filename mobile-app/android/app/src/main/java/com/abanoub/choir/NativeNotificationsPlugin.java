@@ -191,7 +191,10 @@ public class NativeNotificationsPlugin extends Plugin {
         SharedPreferences.Editor editor = prefs.edit();
 
         if (call.hasOption("apiUrl")) {
-            editor.putString("api_url", call.getString("apiUrl", ""));
+            String candidateUrl = call.getString("apiUrl", "");
+            if (candidateUrl != null && candidateUrl.startsWith("https://")) {
+                editor.putString("api_url", candidateUrl);
+            }
         }
         if (call.hasOption("childToken")) {
             editor.putString("child_token", call.getString("childToken", ""));
@@ -263,9 +266,14 @@ public class NativeNotificationsPlugin extends Plugin {
         }
         intent.removeExtra(EXTRA_TARGET_URL);
         intent.removeExtra(EXTRA_TARGET_MODE);
+        String safeUrl = (targetUrl != null && targetUrl.startsWith("/") && !targetUrl.startsWith("//")) ? targetUrl : "";
+        String safeMode = (targetMode != null && (targetMode.isEmpty() || "requests".equals(targetMode) || "notes".equals(targetMode) || "notifications".equals(targetMode))) ? targetMode : "";
+        if (safeUrl.isEmpty() && safeMode.isEmpty()) {
+            return;
+        }
         JSObject data = new JSObject();
-        data.put("targetUrl", targetUrl != null ? targetUrl : "");
-        data.put("targetMode", targetMode != null ? targetMode : "");
+        data.put("targetUrl", safeUrl);
+        data.put("targetMode", safeMode);
         notifyListeners("notificationTap", data, true);
     }
 }

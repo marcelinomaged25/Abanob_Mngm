@@ -12,6 +12,7 @@ using static ApiHelpers;
 LoadEnvironmentFile(FindEnvironmentFile());
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "http://localhost:5080");
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1 * 1024 * 1024);
 var connectionString = ConnectionString(Environment.GetEnvironmentVariable("DATABASE_URL") ?? builder.Configuration.GetConnectionString("Database") ?? "");
 var kidsConnectionString = ConnectionString(Environment.GetEnvironmentVariable("KIDS_DATABASE_URL") ?? "");
 var appPassword = Environment.GetEnvironmentVariable("APP_PASSWORD") ?? "";
@@ -70,22 +71,61 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     foreach (var proxy in (builder.Configuration["CHAT_TRUSTED_PROXIES"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         if (IPAddress.TryParse(proxy, out var parsedProxy)) options.KnownProxies.Add(parsedProxy);
 });
+var allowedOrigins = new HashSet<string>(
+    frontendOrigin.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(o => o.TrimEnd('/')),
+    StringComparer.OrdinalIgnoreCase);
+var allowLocalhostCors = builder.Environment.IsDevelopment()
+    || allowedOrigins.Any(o => Uri.TryCreate(o, UriKind.Absolute, out var u)
+        && (u.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || u.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)));
 builder.Services.AddCors(options => options.AddPolicy("frontend", policy => policy
     .SetIsOriginAllowed(origin =>
     {
         if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
-        return uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-            || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
-            || uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)
-            || uri.ToString().TrimEnd('/').Equals(frontendOrigin.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+        var normalized = origin.TrimEnd('/');
+        if (allowedOrigins.Contains(normalized)) return true;
+        // Allow Capacitor Android WebView origins
+        if ((uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) || uri.Scheme.Equals("capacitor", StringComparison.OrdinalIgnoreCase))
+            && uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            && uri.IsDefaultPort) return true;
+        if (allowLocalhostCors
+            && (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)))
+            return true;
+        return false;
     })
-    .AllowAnyHeader().AllowAnyMethod()));
+    .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+    .WithHeaders("Content-Type", "Accept", "X-App-Username", "X-App-Password", "X-Chat-Session")));
 
 var app = builder.Build();
 app.Logger.LogInformation(qdrantOptions is null
     ? "Vector retrieval: Postgres (QDRANT_URL and QDRANT_API_KEY are not both set)."
     : "Vector retrieval: Qdrant collection {Collection} with Postgres fallback.", qdrantOptions?.Collection);
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    context.Response.ContentType = "application/json; charset=utf-8";
+    await context.Response.WriteAsJsonAsync(new { error = "حدث خطأ غير متوقع في الخادم" });
+}));
 app.UseForwardedHeaders();
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        var path = context.Request.Path.Value ?? "";
+        if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
+            && !path.StartsWith("/api/public/", StringComparison.OrdinalIgnoreCase)
+            && !path.Equals("/api/health", StringComparison.OrdinalIgnoreCase))
+        {
+            headers["Cache-Control"] = "no-store";
+        }
+        return Task.CompletedTask;
+    });
+    await next();
+});
 app.UseResponseCompression();
 app.UseCors("frontend");
 
@@ -224,9 +264,11 @@ app.MapGet("/api/public/qr/{token}", async (string token, NpgsqlDataSource db) =
 app.MapPost("/api/public/qr/{token}/followup-request", async (string token, FollowUpRequestSave payload, NpgsqlDataSource db) =>
 {
     if (payload.Type is not ("call" or "visit")) return Results.BadRequest(new { error = "اختر نوع المتابعة" });
+    var message = payload.Message?.Trim() ?? "";
+    if (message.Length > 1000) return Results.BadRequest(new { error = "الرسالة طويلة جدًا (الحد الأقصى 1000 حرف)" });
     await using var connection = await db.OpenConnectionAsync();
     await using var command = new NpgsqlCommand("insert into followup_requests(person_id,request_type,message) select id,$1,$2 from people where qr_token=$3 and is_active=true and role='boy' and not exists (select 1 from followup_requests r where r.person_id=people.id and r.status in ('new','in_progress') and r.created_at > now() - interval '7 days') returning id", connection);
-    command.Parameters.AddWithValue(payload.Type); command.Parameters.AddWithValue(payload.Message?.Trim() ?? ""); command.Parameters.AddWithValue(token);
+    command.Parameters.AddWithValue(payload.Type); command.Parameters.AddWithValue(message); command.Parameters.AddWithValue(token);
     var id = await command.ExecuteScalarAsync();
     return id is null ? Results.Conflict(new { error = "يوجد طلب متابعة قائم بالفعل خلال هذا الأسبوع" }) : Results.Ok(new { id });
 });
@@ -393,6 +435,11 @@ api.AddEndpointFilter(async (context, next) =>
             foreach (var kvp in failedAuthAttempts)
                 if (kvp.Value.LockedUntil <= now && now - kvp.Value.WindowStart > authWindow)
                     failedAuthAttempts.TryRemove(kvp.Key, out _);
+            if (failedAuthAttempts.Count > 4096)
+            {
+                foreach (var kvp in failedAuthAttempts.OrderBy(x => x.Value.WindowStart).Take(failedAuthAttempts.Count - 2048))
+                    failedAuthAttempts.TryRemove(kvp.Key, out _);
+            }
         }
         failedAuthAttempts.AddOrUpdate(
             clientIp,
@@ -415,6 +462,15 @@ api.AddEndpointFilter(async (context, next) =>
 });
 
 api.MapGet("/session", () => Results.Ok(new { role = "user" }));
+var servantReportsPassword = Environment.GetEnvironmentVariable("SERVANT_REPORTS_PASSWORD");
+var expectedServantReportsHash = SHA256.HashData(Encoding.UTF8.GetBytes(string.IsNullOrWhiteSpace(servantReportsPassword) ? "2004" : servantReportsPassword));
+api.MapPost("/servant-reports/unlock", (ServantUnlockRequest payload) =>
+{
+    var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(payload.Password ?? ""));
+    return CryptographicOperations.FixedTimeEquals(suppliedHash, expectedServantReportsHash)
+        ? Results.Ok(new { unlocked = true })
+        : Results.Json(new { error = "كلمة المرور غير صحيحة" }, statusCode: StatusCodes.Status403Forbidden);
+});
 KnowledgeEndpoints.Map(api);
 ChatInsightsEndpoints.Map(api);
 ReadingQuizEndpoints.Map(api);
@@ -1390,8 +1446,12 @@ api.MapPost("/attendance", async (AttendanceSave payload, NpgsqlDataSource db) =
     var attendanceType = payload.Type is "choir" or "mass" ? payload.Type : "";
     if (attendanceType.Length == 0) return Results.BadRequest(new { error = "اختر نوع الحضور" });
     var attendanceDate = ParseDate(payload.Date, CairoToday());
-    var checksJson = JsonSerializer.Serialize(payload.Checks ?? new Dictionary<string, bool>());
-    var statusesJson = JsonSerializer.Serialize(payload.Statuses ?? new Dictionary<string, string>());
+    var checksDict = payload.Checks ?? new Dictionary<string, bool>();
+    var statusesDict = payload.Statuses ?? new Dictionary<string, string>();
+    if (checksDict.Keys.Any(k => !int.TryParse(k, out _)) || statusesDict.Keys.Any(k => !int.TryParse(k, out _)))
+        return Results.BadRequest(new { error = "معرفات الحضور غير صالحة" });
+    var checksJson = JsonSerializer.Serialize(checksDict);
+    var statusesJson = JsonSerializer.Serialize(statusesDict);
     await using var connection = await db.OpenConnectionAsync();
     await using var transaction = await connection.BeginTransactionAsync();
     await using (var insert = new NpgsqlCommand("insert into attendance_records(person_id,attendance_type,attendance_date) select p.id,$1,$2 from jsonb_each_text($3::jsonb) checks join people p on p.record_key=checks.key::integer where checks.value='true' and p.is_active=true on conflict do nothing", connection, transaction))
@@ -1426,6 +1486,7 @@ api.MapPost("/evaluations", async (EvaluationSave payload, NpgsqlDataSource db) 
 {
     var evaluationDate = ParseDate(payload.Date, CairoToday());
     var scores = payload.Scores ?? new Dictionary<string, int>();
+    if (scores.Keys.Any(k => !int.TryParse(k, out _))) return Results.BadRequest(new { error = "معرفات التقييم غير صالحة" });
     if (scores.Values.Any(score => score is < 0 or > 10)) return Results.BadRequest(new { error = "التقييم يجب أن يكون من صفر إلى 10" });
     var scoresJson = JsonSerializer.Serialize(scores);
     await using var connection = await db.OpenConnectionAsync();
@@ -1455,9 +1516,11 @@ api.MapPost("/evaluations", async (EvaluationSave payload, NpgsqlDataSource db) 
 api.MapPost("/attendance-comment", async (AttendanceCommentSave payload, NpgsqlDataSource db) =>
 {
     if (payload.Type is not ("choir" or "mass") || string.IsNullOrWhiteSpace(payload.Comment)) return Results.BadRequest(new { error = "اكتب تعليقًا صحيحًا" });
+    var trimmedComment = payload.Comment.Trim();
+    if (trimmedComment.Length > 500) return Results.BadRequest(new { error = "التعليق طويل جدًا (الحد الأقصى 500 حرف)" });
     await using var connection = await db.OpenConnectionAsync();
     await using var command = new NpgsqlCommand("insert into attendance_comments(person_id,attendance_type,attendance_date,comment) select id,$1,$2,$3 from people where record_key=$4 and is_active=true on conflict(person_id,attendance_type,attendance_date) do update set comment=excluded.comment,recorded_at=now()", connection);
-    command.Parameters.AddWithValue(payload.Type); command.Parameters.AddWithValue(ParseDate(payload.Date, CairoToday())); command.Parameters.AddWithValue(payload.Comment.Trim()); command.Parameters.AddWithValue(payload.RecordKey);
+    command.Parameters.AddWithValue(payload.Type); command.Parameters.AddWithValue(ParseDate(payload.Date, CairoToday())); command.Parameters.AddWithValue(trimmedComment); command.Parameters.AddWithValue(payload.RecordKey);
     await command.ExecuteNonQueryAsync();
     return Results.Ok();
 });
@@ -1472,7 +1535,7 @@ api.MapDelete("/attendance-comment", async (string type, string date, int record
 api.MapGet("/followup-notes", async (NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
-    await using var command = new NpgsqlCommand("select n.id,n.note_date::text,n.note_type,n.servant,n.note,p.id,p.name,p.group_number from followup_notes n join people p on p.id=n.person_id where p.is_active=true order by n.note_date desc,n.id desc", connection);
+    await using var command = new NpgsqlCommand("select n.id,n.note_date::text,n.note_type,n.servant,n.note,p.id,p.name,p.group_number from followup_notes n join people p on p.id=n.person_id where p.is_active=true order by n.note_date desc,n.id desc limit 500", connection);
     await using var reader = await command.ExecuteReaderAsync();
     var notes = new List<object>();
     while (await reader.ReadAsync()) notes.Add(new { id = reader.GetInt64(0), date = reader.GetString(1), type = reader.GetString(2), servant = reader.GetString(3), note = reader.GetString(4), personId = reader.GetInt64(5), name = reader.GetString(6), group = reader.IsDBNull(7) ? "" : reader.GetString(7) });
@@ -1481,6 +1544,9 @@ api.MapGet("/followup-notes", async (NpgsqlDataSource db) =>
 api.MapPost("/followup-notes", async (FollowUpNoteSave payload, NpgsqlDataSource db) =>
 {
     if (string.IsNullOrWhiteSpace(payload.Note) || payload.Type is not ("visit" or "call")) return Results.BadRequest(new { error = "اكتب الملاحظة واختر نوع الافتقاد" });
+    var trimmedNote = payload.Note.Trim();
+    var trimmedServant = payload.Servant?.Trim() ?? "";
+    if (trimmedNote.Length > 2000 || trimmedServant.Length > 150) return Results.BadRequest(new { error = "النص يتجاوز الحد الأقصى المسموح به" });
     await using var connection = await db.OpenConnectionAsync();
     await using var transaction = await connection.BeginTransactionAsync();
     await using var command = new NpgsqlCommand("with inserted as (insert into followup_notes(person_id,servant,note_type,note_date,note) select id,$1,$2,$3,$4 from people where id=$5 and is_active=true returning id,person_id) select inserted.id,inserted.person_id,p.name from inserted join people p on p.id=inserted.person_id", connection, transaction);
@@ -1511,7 +1577,7 @@ api.MapDelete("/followup-notes/{id:long}", async (long id, NpgsqlDataSource db) 
 api.MapGet("/followup-requests", async (NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
-    await using var command = new NpgsqlCommand("select r.id,r.request_type,r.status,r.message,to_char(r.created_at at time zone 'Africa/Cairo','YYYY-MM-DD\"T\"HH24:MI:SS'),p.id,p.name,p.group_number from followup_requests r join people p on p.id=r.person_id where p.is_active=true order by r.created_at desc", connection);
+    await using var command = new NpgsqlCommand("select r.id,r.request_type,r.status,r.message,to_char(r.created_at at time zone 'Africa/Cairo','YYYY-MM-DD\"T\"HH24:MI:SS'),p.id,p.name,p.group_number from followup_requests r join people p on p.id=r.person_id where p.is_active=true order by r.created_at desc limit 500", connection);
     await using var reader = await command.ExecuteReaderAsync();
     var requests = new List<object>();
     while (await reader.ReadAsync()) requests.Add(new { id = reader.GetInt64(0), type = reader.GetString(1), status = reader.GetString(2), message = reader.GetString(3), createdAt = reader.GetString(4), personId = reader.GetInt64(5), name = reader.GetString(6), group = reader.IsDBNull(7) ? "" : reader.GetString(7) });
@@ -1555,7 +1621,8 @@ api.MapPut("/people/{personId:long}", async (long personId, PersonInput payload,
 
 api.MapPatch("/people/{personId:long}/photo", async (long personId, PhotoInput payload, NpgsqlDataSource db) =>
 {
-    if (string.IsNullOrWhiteSpace(payload.PhotoUrl) || !Uri.TryCreate(payload.PhotoUrl, UriKind.Absolute, out var photoUri) || photoUri.Scheme != Uri.UriSchemeHttps)
+    var trimmedPhoto = payload.PhotoUrl?.Trim() ?? "";
+    if (string.IsNullOrWhiteSpace(trimmedPhoto) || trimmedPhoto.Length > 2000 || !Uri.TryCreate(trimmedPhoto, UriKind.Absolute, out var photoUri) || photoUri.Scheme != Uri.UriSchemeHttps)
         return Results.BadRequest(new { error = "رابط الصورة غير صحيح" });
     await using var connection = await db.OpenConnectionAsync();
     await using var command = new NpgsqlCommand("update people set photo_url=$1,updated_at=now() where id=$2 and is_active=true", connection);
@@ -1575,6 +1642,8 @@ api.MapDelete("/people/{personId:long}", async (long personId, NpgsqlDataSource 
 
 api.MapPost("/visits", async (VisitSave payload, NpgsqlDataSource db) =>
 {
+    var visitChecks = payload.Checks ?? new Dictionary<string, bool>();
+    if (visitChecks.Keys.Any(k => !int.TryParse(k, out _))) return Results.BadRequest(new { error = "معرفات الزيارات غير صالحة" });
     var date = ParseDate(payload.Date, CairoToday());
     await using var connection = await db.OpenConnectionAsync();
     await using var transaction = await connection.BeginTransactionAsync();
@@ -1701,6 +1770,7 @@ api.MapPost("/calls", async (CallSave payload, NpgsqlDataSource db) =>
     await SetSetting(connection, transaction, "callSelectedServants", servants);
 
     var checks = payload.Checks ?? new Dictionary<string, bool>();
+    if (checks.Keys.Any(k => !int.TryParse(k, out _))) return Results.BadRequest(new { error = "معرفات الاتصالات غير صالحة" });
     await using (var deleteCalls = new NpgsqlCommand("delete from call_records where week_start=$1 and person_id in (select p.id from people p join jsonb_each_text($2::jsonb) checks on checks.key::integer=p.record_key where p.is_active=true and p.role='boy' and checks.value='false')", connection, transaction))
     {
         deleteCalls.Parameters.AddWithValue(week);
@@ -1755,3 +1825,4 @@ record MoveContentRequest(string Direction);
 record MassScheduleSave(string Date, string Time, string Location);
 record FollowUpRequestStatus(string Status);
 record PublicAttendanceItem(string Type, string Date, string RecordedAt, string Comment, string? Status);
+record ServantUnlockRequest(string? Password);

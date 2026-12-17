@@ -145,6 +145,7 @@ async function checkForOtaUpdate() {
     if (!response.ok) return;
     const manifest = await response.json();
     if (!manifest?.version || !manifest?.url) return;
+    if (typeof manifest.url !== "string" || !manifest.url.startsWith("https://github.com/marcelinomaged25/Abanob_Mngm/releases/download/")) return;
 
     const current = await CapacitorUpdater.current();
     if (current?.bundle?.version === manifest.version) return;
@@ -152,6 +153,7 @@ async function checkForOtaUpdate() {
     const downloaded = await CapacitorUpdater.download({
       url: manifest.url,
       version: manifest.version,
+      ...(manifest.checksum ? { checksum: manifest.checksum } : {}),
     });
     // Apply smoothly on the next app launch/background-resume so we never interrupt the user mid-screen.
     await CapacitorUpdater.next({ id: downloaded.id });

@@ -203,7 +203,6 @@ body {
     radial-gradient(1100px 640px at -8% 6%, rgba(26, 70, 124, 0.14), transparent 60%),
     radial-gradient(900px 700px at 50% 118%, rgba(211, 166, 58, 0.08), transparent 62%),
     linear-gradient(180deg, #f3f5f9 0%, #eceff5 44%, #f1f0eb 100%);
-  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14.5px;
@@ -3883,7 +3882,7 @@ input[type="file"]:hover::file-selector-button {
     padding: 36px 30px 44px;
   }
 }
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   :root {
     --sidebar-w: 0px;
   }
@@ -5100,7 +5099,7 @@ table tbody td[colspan] {
 }
 
 /* Mobile drawer must leave the document flow so the workspace starts at the top. */
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .app-shell .app-sidebar,
   .app-shell:not(.dark-mode) .app-sidebar,
   .dark-mode .app-sidebar,
@@ -5297,4 +5296,195 @@ table tbody td[colspan] {
   line-height: 1.6;
   white-space: pre-wrap;
   text-align: left;
+}
+
+/* ==========================================================================
+   Unified Z-Index Hierarchy, Layout Hardening, Safe-Area, RTL & Mobile Perf
+   ========================================================================== */
+:root {
+  --z-base: 1;
+  --z-sticky: 100;
+  --z-fab: 200;
+  --z-popover: 300;
+  --z-drawer-bg: 400;
+  --z-drawer: 410;
+  --z-modal: 500;
+  --z-lightbox: 600;
+  --z-toast: 700;
+  --z-dictation: 750;
+}
+
+/* Use overflow-x: clip instead of hidden so position: sticky works cleanly */
+html,
+body,
+#root,
+.app-shell,
+.app-content {
+  overflow-x: clip;
+}
+
+/* Enforce clean z-index stacking across every overlay layer */
+.topbar,
+.rq-picker,
+.ritual-chat-panel-bar {
+  z-index: var(--z-sticky);
+}
+.chat-mascot {
+  z-index: var(--z-fab);
+}
+.parent-notification-feed--portal,
+.report-detail-popover,
+.ritual-chat-history {
+  z-index: var(--z-popover);
+}
+.mobile-sidebar-backdrop,
+.public-menu-backdrop {
+  z-index: var(--z-drawer-bg);
+}
+.public-menu-drawer {
+  z-index: var(--z-drawer);
+  padding-top: calc(18px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+}
+.modal,
+.login-screen,
+.public-servant-picker-backdrop,
+.public-followup-backdrop,
+.call-notes-backdrop {
+  z-index: var(--z-modal);
+}
+.person-photo-lightbox,
+.bible-video-modal,
+.map-zoom-overlay {
+  z-index: var(--z-lightbox);
+}
+.toast {
+  z-index: var(--z-toast);
+  border-left: 0;
+  border-inline-start: 3px solid var(--gold);
+  right: auto;
+  inset-inline-end: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  max-width: min(420px, calc(100vw - 32px));
+}
+
+/* Portaled header notification dropdown anchored below bell button */
+.parent-notification-feed--portal {
+  position: fixed;
+  display: grid;
+  gap: 8px;
+  max-height: min(72dvh, 480px);
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid rgba(18, 33, 56, 0.12);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 22px 48px -18px rgba(10, 25, 48, 0.34);
+  color: var(--ink);
+  direction: rtl;
+}
+.dark-mode .parent-notification-feed--portal {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(16, 26, 44, 0.97);
+  color: #eef3fa;
+}
+
+/* Remove double-border box inside pill search wrappers */
+.hymns-search > input,
+.reading-search > input,
+.league-search > input {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  min-width: 0;
+}
+
+/* Prevent sidebar dark-mode button text wrapping onto two lines */
+.theme-toggle {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Keep /league month input readable on 360px phones */
+.league-month input {
+  width: auto !important;
+  min-width: 178px;
+  max-width: 100%;
+}
+
+/* Bottom clearance so floating chat mascot never traps bottom buttons/cards */
+.app-content,
+.public-parent-home,
+.public-page,
+.hymns-page,
+.league-page,
+.reading-page,
+.saint-story-page,
+.knowledge-admin-page {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Safe-area support on fixed/top mobile headers */
+.global-brand-header,
+.mobile-app-header {
+  padding-top: max(10px, env(safe-area-inset-top, 0px));
+}
+
+/* Prevent horizontal overflow on tablet split grids */
+.dashboard-attendance-split {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+@media (max-width: 1100px) {
+  .dashboard-attendance-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .app-shell .app-sidebar,
+  .app-shell:not(.dark-mode) .app-sidebar,
+  .dark-mode .app-sidebar,
+  .app-shell.dark-mode .app-sidebar {
+    z-index: var(--z-drawer) !important;
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Resolve contradicting modal alignment rules: anchor cleanly from top with safe-area */
+  .modal {
+    align-items: flex-start;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .rq-chapters {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+}
+
+/* Reduce GPU/backdrop-filter compositing cost on mobile web browsers */
+@media (max-width: 768px) {
+  .global-brand-header,
+  .public-site-header,
+  .topbar,
+  .panel,
+  .public-student-heading,
+  .call-group,
+  .monthly-champion,
+  .league-table-section {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .book-admin-item {
+    grid-template-columns: 54px minmax(0, 1fr);
+  }
+  .toast {
+    inset-inline: 12px;
+    max-width: none;
+  }
 }

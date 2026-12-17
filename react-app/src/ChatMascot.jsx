@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isChatPath, unlockChat } from "./chatAccess.js";
+import { isChristmasSeasonActive } from "./christmasTheme.js";
 import "./chatMascot.css";
 
 const STORAGE_KEY = "abanoub-chat-mascot-position";
@@ -7,11 +8,15 @@ const EDGE = 8;
 const DRAG_THRESHOLD = 6;
 
 function clampPosition(x, y, width, height) {
-  const maxX = Math.max(EDGE, window.innerWidth - width - EDGE);
-  const maxY = Math.max(EDGE, window.innerHeight - height - EDGE);
+  const vw = window.visualViewport?.width || window.innerWidth;
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const topSafe = Math.max(EDGE, 12);
+  const bottomSafe = Math.max(EDGE, 16);
+  const maxX = Math.max(EDGE, vw - width - EDGE);
+  const maxY = Math.max(topSafe, vh - height - bottomSafe);
   return {
     x: Math.min(Math.max(x, EDGE), maxX),
-    y: Math.min(Math.max(y, EDGE), maxY),
+    y: Math.min(Math.max(y, topSafe), maxY),
   };
 }
 
@@ -122,6 +127,7 @@ export default function ChatMascot() {
   };
 
   if (onChat) return null;
+  const christmas = isChristmasSeasonActive();
 
   return (
     <a
@@ -136,12 +142,19 @@ export default function ChatMascot() {
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
       aria-label="افتح الشات مع خادم الكنيسة. تقدر تسحب الأيقونة وتحركها في المكان اللي تحبه."
-      title="شات مع خادم"
+      title={christmas ? "ميلاد مجيد ✦ شات مع خادم" : "شات مع خادم"}
     >
       <span className="chat-mascot-ripple" aria-hidden="true" />
-      <img src="/app-icon.png" alt="" width="76" height="76" draggable="false" />
+      <img
+        src={christmas ? "/app-icon-christmas-160.webp" : "/app-icon-160.webp"}
+        alt=""
+        width="76"
+        height="76"
+        decoding="async"
+        draggable="false"
+      />
       <span className="chat-mascot-label" aria-hidden="true">
-        شات مع خادم
+        {christmas ? "ميلاد مجيد ✦ شات مع خادم" : "شات مع خادم"}
       </span>
     </a>
   );

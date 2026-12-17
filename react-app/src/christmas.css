@@ -1,0 +1,237 @@
+/* ==========================================================================
+   Coptic Christmas / Nativity Seasonal Theme (auto-expires after Jan 7)
+   100% scoped under html.christmas-mode — zero impact when inactive.
+   ========================================================================== */
+
+/* Festive top fairy-light garland (non-blocking, subtle, GPU-friendly) */
+.christmas-garland {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  inset-inline: 0;
+  z-index: 150;
+  height: 28px;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+}
+
+.christmas-garland svg {
+  display: block;
+  width: 100%;
+  height: 28px;
+}
+
+.christmas-bulb {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: christmas-twinkle 3.2s ease-in-out infinite;
+}
+
+.christmas-bulb--b2 {
+  animation-delay: 0.7s;
+}
+
+.christmas-bulb--b3 {
+  animation-delay: 1.4s;
+}
+
+.christmas-bulb--b4 {
+  animation-delay: 2.1s;
+}
+
+@keyframes christmas-twinkle {
+  0%,
+  100% {
+    opacity: 0.96;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Lightweight GPU-composited snowfall overlay */
+.christmas-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+}
+
+.christmas-flake {
+  position: absolute;
+  top: -18px;
+  left: var(--x, 50%);
+  width: var(--sz, 6px);
+  height: var(--sz, 6px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, rgba(255, 250, 232, 0.85) 55%, rgba(215, 232, 255, 0) 100%);
+  opacity: var(--op, 0.72);
+  will-change: transform;
+  animation: christmas-fall var(--dur, 12s) linear var(--delay, 0s) infinite;
+}
+
+.christmas-flake--star {
+  background: none;
+  color: rgba(246, 212, 114, 0.78);
+  font-size: calc(var(--sz, 9px) * 1.35);
+  line-height: 1;
+  width: auto;
+  height: auto;
+}
+
+@keyframes christmas-fall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--drift, 18px), 52vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(calc(var(--drift, 18px) * -0.5), 104vh, 0) rotate(360deg);
+  }
+}
+
+/* Dismissible Coptic Nativity greeting banner */
+.christmas-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(760px, calc(100% - 24px));
+  margin: 12px auto 4px;
+  padding: 9px 38px 9px 16px;
+  border: 1px solid rgba(226, 182, 74, 0.48);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(11, 34, 62, 0.95) 0%, rgba(20, 56, 46, 0.94) 55%, rgba(124, 24, 38, 0.92) 100%);
+  box-shadow: 0 10px 24px -14px rgba(10, 24, 48, 0.45);
+  color: #fff8e6;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  direction: rtl;
+}
+
+.christmas-banner-star {
+  flex-shrink: 0;
+  color: #f8d26a;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.christmas-banner-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.christmas-banner-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(248, 210, 106, 0.18);
+  border: 1px solid rgba(248, 210, 106, 0.42);
+  color: #ffe394;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.christmas-banner-close {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff6dc;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+
+.christmas-banner-close:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Interior festive refinements while christmas-mode is active */
+html.christmas-mode body {
+  background-image:
+    radial-gradient(900px 520px at 90% -10%, rgba(226, 178, 62, 0.22), transparent 62%),
+    radial-gradient(960px 600px at 8% 4%, rgba(168, 28, 44, 0.1), transparent 58%),
+    radial-gradient(900px 680px at 50% 114%, rgba(22, 104, 64, 0.11), transparent 60%),
+    linear-gradient(180deg, #f3f6fb 0%, #eef2f7 48%, #f5f1ea 100%);
+}
+
+html.christmas-mode .global-brand-header,
+html.christmas-mode .public-site-header {
+  border-bottom: 1px solid rgba(218, 173, 66, 0.38);
+}
+
+html.christmas-mode .global-brand img {
+  box-shadow:
+    0 0 0 2px rgba(28, 118, 68, 0.72),
+    0 0 0 4px rgba(240, 196, 84, 0.55);
+}
+
+html.christmas-mode .public-hero-avatar,
+html.christmas-mode .login-brand img {
+  box-shadow:
+    0 0 0 3px rgba(242, 198, 86, 0.78),
+    0 0 0 7px rgba(22, 106, 62, 0.34),
+    0 16px 34px -14px rgba(154, 28, 42, 0.35);
+}
+
+html.christmas-mode .topbar {
+  border-color: rgba(220, 176, 68, 0.35);
+}
+
+html.christmas-mode .chat-mascot {
+  box-shadow: 0 8px 22px rgba(18, 84, 52, 0.32), 0 0 14px rgba(244, 200, 82, 0.35);
+}
+
+html.christmas-mode .chat-mascot-label {
+  background: linear-gradient(135deg, #0f2c4a, #7d1b28);
+  border: 1px solid rgba(244, 204, 96, 0.55);
+  color: #fff3cf;
+}
+
+/* Mobile optimizations: fewer flakes, compact banner */
+@media (max-width: 720px) {
+  .christmas-garland {
+    height: 22px;
+  }
+  .christmas-garland svg {
+    height: 22px;
+  }
+  .christmas-flake:nth-child(n + 8) {
+    display: none;
+  }
+  .christmas-banner {
+    border-radius: 14px;
+    margin: 6px auto 0;
+    padding: 6px 32px 6px 10px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow,
+  .christmas-bulb {
+    animation: none !important;
+  }
+  .christmas-snow {
+    display: none;
+  }
+}

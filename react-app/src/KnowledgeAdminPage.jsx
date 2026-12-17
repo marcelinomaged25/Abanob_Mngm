@@ -501,8 +501,8 @@ export default function KnowledgeAdminPage({ apiUrl, username, password }) {
   useEffect(() => {
     if (!hasCredentials || !loaded || authFailure || listError || busyAction || !processingCount) return;
     const interval = setInterval(() => {
-      // A slow request must not overlap with the next poll.
-      if (!listController.current && !actionLock.current) loadSources(true);
+      // A slow request must not overlap with the next poll, and skip while tab is hidden.
+      if (!document.hidden && !listController.current && !actionLock.current) loadSources(true);
     }, 4000);
     return () => clearInterval(interval);
   }, [hasCredentials, loaded, authFailure, listError, busyAction, processingCount, loadSources]);

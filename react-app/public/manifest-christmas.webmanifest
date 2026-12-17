@@ -1,0 +1,14 @@
+{
+  "name": "خورس القديس أبانوب — ميلاد مجيد",
+  "short_name": "خورس أبانوب",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fb",
+  "theme_color": "#0b2238",
+  "icons": [
+    { "src": "/app-icon-christmas.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-christmas-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

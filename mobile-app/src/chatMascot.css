@@ -2,10 +2,10 @@
   position: fixed;
   left: 14px;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 8;
+  z-index: var(--z-fab, 200);
   display: block;
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   filter: drop-shadow(0 12px 18px rgba(12, 32, 58, 0.28));
   animation: chat-mascot-drift 11s ease-in-out infinite;
@@ -45,9 +45,9 @@
 }
 .chat-mascot-label {
   position: absolute;
-  left: 50%;
+  left: 0;
   bottom: calc(100% + 8px);
-  transform: translate(-50%, 4px);
+  transform: translateY(4px);
   padding: 5px 10px;
   border-radius: 999px;
   background: #0e2a47;
@@ -64,7 +64,7 @@
 .chat-mascot:hover .chat-mascot-label,
 .chat-mascot:focus-visible .chat-mascot-label {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translateY(0);
 }
 .chat-mascot:hover,
 .chat-mascot:focus-visible {
@@ -114,6 +114,17 @@
     height: 76px;
   }
 }
+@media (max-width: 719px) {
+  .chat-mascot {
+    filter: none;
+    box-shadow: 0 8px 18px rgba(12, 32, 58, 0.28);
+    animation: none;
+  }
+  .chat-mascot-ripple {
+    animation: none;
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-mascot,
   .chat-mascot-ripple {
@@ -121,18 +132,9 @@
   }
 }
 
-html.native-app .chat-mascot {
-  animation: none;
-  filter: none;
-  box-shadow: 0 8px 18px rgba(12, 32, 58, 0.25);
-  will-change: auto;
-}
-html.native-app .chat-mascot-ripple {
-  display: none;
-}
-
 .chat-gate {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 24px 18px;

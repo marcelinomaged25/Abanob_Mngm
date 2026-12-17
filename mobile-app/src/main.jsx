@@ -2,6 +2,8 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import ChatMascot from "./ChatMascot.jsx";
+import ChristmasDecor from "./ChristmasDecor.jsx";
+import { applyChristmasTheme } from "./christmasTheme.js";
 import DictationLayer from "./dictation.jsx";
 import { setupNative } from "./native.js";
 import { installNativeSpeech } from "./nativeSpeech.js";
@@ -34,12 +36,14 @@ class AppBoundary extends React.Component {
               العودة إلى الصفحة الرئيسية
             </a>
           </div>
-          <details className="app-error-details">
-            <summary>تفاصيل تقنية</summary>
-            <pre dir="ltr">
-              {String(this.state.error?.stack || this.state.error?.message || "خطأ غير معروف")}
-            </pre>
-          </details>
+          {import.meta.env.DEV && (
+            <details className="app-error-details">
+              <summary>تفاصيل تقنية</summary>
+              <pre dir="ltr">
+                {String(this.state.error?.stack || this.state.error?.message || "خطأ غير معروف")}
+              </pre>
+            </details>
+          )}
         </section>
       </main>
     ) : (
@@ -48,12 +52,14 @@ class AppBoundary extends React.Component {
   }
 }
 
+applyChristmasTheme();
 void setupNative();
 installNativeSpeech();
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <AppBoundary>
+      <ChristmasDecor />
       <App />
       <ChatMascot />
       <DictationLayer />

@@ -35,6 +35,7 @@ alter table parent_notifications add column if not exists servant_only boolean n
 alter table parent_notifications add column if not exists target_mode text not null default 'notifications';
 update parent_notifications set servant_only=true, target_mode='notes' where title='ملاحظة افتقاد جديدة';
 create index if not exists parent_notifications_feed_idx on parent_notifications(created_at desc, person_id);
+create index if not exists parent_notifications_servant_feed_idx on parent_notifications(servant_only, created_at desc, person_id);
 create unique index if not exists parent_notifications_event_key_idx on parent_notifications(event_key) where event_key is not null;
 create table if not exists attendance_comments (person_id bigint not null references people(id) on delete cascade, attendance_type text not null check (attendance_type in ('choir','mass')), attendance_date date not null, comment text not null default '', recorded_at timestamptz not null default now(), primary key (person_id, attendance_type, attendance_date));
 create table if not exists followup_notes (id bigserial primary key, person_id bigint not null references people(id) on delete cascade, servant text not null default '', note_type text not null check (note_type in ('visit','call')), note_date date not null, note text not null, created_at timestamptz not null default now());
