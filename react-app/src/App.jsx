@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import ChatPage from "./ChatPage";
 import "./servant-report.css";
 import ChatGate from "./ChatGate";
@@ -5375,7 +5376,8 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
           </button>
         </div>
       </div>
-      {composerOpen && (
+      {composerOpen &&
+        createPortal(
         <div className="modal">
           <button
             className="modal-backdrop"
@@ -5389,7 +5391,9 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
             </button>
             <NotificationComposer request={request} boys={boys} onDone={() => setComposerOpen(false)} />
           </section>
-        </div>
+        </div>,
+        document.body,
+        )}
       )}
       <div className="notification-feed">
         {notifications.map((item, index) => {
