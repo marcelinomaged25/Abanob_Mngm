@@ -11968,3 +11968,44 @@ textarea {
     width: 100%;
   }
 }
+
+/* Keep the sidebar menu reachable at every phone-sized viewport, whichever way the phone is held.
+   The header used to be hidden in landscape while the sidebar stayed off-canvas, which left no way
+   to open the menu at all. */
+@media (max-width: 900px) {
+  .mobile-app-header {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    margin-bottom: 12px;
+    gap: 10px;
+    direction: rtl;
+  }
+  .mobile-sidebar-close {
+    display: grid;
+  }
+  .app-sidebar {
+    position: fixed;
+    inset-block: 0;
+    right: 0;
+    left: auto;
+    z-index: 110;
+    display: flex;
+    width: min(84vw, 320px);
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(105%);
+    visibility: hidden;
+    transition:
+      transform 0.22s ease,
+      visibility 0.22s ease;
+    box-shadow: -16px 0 36px rgba(4, 18, 42, 0.22);
+  }
+  .app-sidebar.mobile-open {
+    transform: translateX(0);
+    visibility: visible;
+  }
+}
