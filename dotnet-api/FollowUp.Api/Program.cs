@@ -1154,6 +1154,85 @@ api.MapGet("/visit-reports", async (int? year, string? month, NpgsqlDataSource d
     return Results.Ok(new { year = selectedYear, month = monthStart.ToString("yyyy-MM"), totalPeople, daily, visitDetails, visitMonthlyDetails, visitYearlyDetails, monthly, yearly, callDaily, callDetails, callMonthlyDetails, callYearlyDetails, callMonthly, callYearly, servantStats, totals = new { daily = dailyTotal, monthly = monthlyTotal, yearly = yearlyTotal, monthlyCalls, yearlyCalls } });
 });
 
+api.MapGet("/servant-report/{personId:long}", async (long personId, NpgsqlDataSource db) =>
+{
+    var attendanceStart = new DateOnly(2026, 10, 2);
+    var attendanceThrough = CairoToday();
+    await using var connection = await db.OpenConnectionAsync();
+    await using var personCommand = new NpgsqlCommand("select id,record_key,name,phone1,phone2,coalesce(group_number,''),coalesce(photo_url,''),role from people where id=$1 and is_active=true", connection);
+    personCommand.Parameters.AddWithValue(personId);
+    await using var personReader = await personCommand.ExecuteReaderAsync();
+    if (!await personReader.ReadAsync()) return Results.NotFound(new { error = "الخادم غير موجود" });
+    var person = new { id = personReader.GetInt64(0), recordKey = personReader.GetInt32(1), name = personReader.GetString(2), phone1 = personReader.GetString(3), phone2 = personReader.GetString(4), group = personReader.GetString(5), photoUrl = personReader.GetString(6), role = personReader.GetString(7) };
+    await personReader.CloseAsync();
+
+    var attendance = new List<object>();
+    var choirCount = 0;
+    var massCount = 0;
+    await using (var command = new NpgsqlCommand("select attendance_date::text,bool_or(attendance_type='choir'),bool_or(attendance_type='mass') from attendance_records where person_id=$1 and attendance_date >= $2 and attendance_date <= $3 group by attendance_date order by attendance_date desc", connection))
+    {
+        command.Parameters.AddWithValue(personId);
+        command.Parameters.AddWithValue(attendanceStart);
+        command.Parameters.AddWithValue(attendanceThrough);
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var choir = reader.GetBoolean(1);
+            var mass = reader.GetBoolean(2);
+            if (choir) choirCount++;
+            if (mass) massCount++;
+            attendance.Add(new { date = reader.GetString(0), choir, mass });
+        }
+    }
+
+    // The same name key the rest of the API uses: call rows carry the servant name, not an id.
+    static string Key(string column) => $"regexp_replace(translate({column},'إأآ','ااا'),'\\s+','','g')";
+
+    var callRows = new List<(string Date, long Id, int RecordKey, string Name, string Group)>();
+    await using (var command = new NpgsqlCommand($"select (c.recorded_at at time zone 'Africa/Cairo')::date::text,p.id,p.record_key,p.name,coalesce(p.group_number,'') from call_records c join people p on p.id=c.person_id where {Key("c.servant")}={Key("p.name")} and {Key("p.name")}={Key("$1")} order by 1 desc,p.record_key", connection))
+    {
+        command.Parameters.AddWithValue(person.name);
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync()) callRows.Add((reader.GetString(0), reader.GetInt64(1), reader.GetInt32(2), reader.GetString(3), reader.GetString(4)));
+    }
+    var callDays = callRows
+        .GroupBy(row => row.Date)
+        .Select(group => (object)new { date = group.Key, boys = group.Select(row => new { id = row.Id, recordKey = row.RecordKey, name = row.Name, group = row.Group }).ToArray() })
+        .ToList();
+
+    var weeks = new List<object>();
+    await using (var command = new NpgsqlCommand($@"
+        with k as (select {Key("$1")} key),
+        w as (
+            select week_start from call_assignments where {Key("servant")}=(select key from k)
+            union select week_start from call_records where {Key("servant")}=(select key from k)
+        )
+        select w.week_start::text,
+               coalesce(a.group_number,'') grp,
+               coalesce((select count(*) from people bp where bp.is_active=true and bp.role='boy' and bp.group_number=a.group_number),0) total,
+               (select count(distinct c.person_id) from call_records c where c.week_start=w.week_start and {Key("c.servant")}=(select key from k)) followed
+        from w left join lateral (select group_number from call_assignments ca where ca.week_start=w.week_start and {Key("ca.servant")}=(select key from k) limit 1) a on true
+        order by w.week_start desc", connection))
+    {
+        command.Parameters.AddWithValue(person.name);
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var group = reader.GetString(1);
+            var total = reader.GetInt64(2);
+            var followed = reader.GetInt64(3);
+            var weekStart = reader.GetString(0);
+            var weekEnd = DateOnly.ParseExact(weekStart, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture).AddDays(6).ToString("yyyy-MM-dd");
+            weeks.Add(new { weekStart, weekEnd, group, total, followed, hasAssignment = !string.IsNullOrWhiteSpace(group) });
+        }
+    }
+
+    var expectedFridays = 0;
+    for (var session = attendanceStart; session <= attendanceThrough; session = session.AddDays(7)) expectedFridays++;
+    var summary = new { choir = choirCount, mass = massCount, sessions = expectedFridays, calls = callRows.Count, weeks = weeks.Count };
+    return Results.Ok(new { person, attendance, attendanceSummary = summary, weeks, callDays });
+});
+
 api.MapGet("/history/{personId:long}", async (long personId, NpgsqlDataSource db) =>
 {
     var attendanceStart = new DateOnly(2026, 10, 2);
