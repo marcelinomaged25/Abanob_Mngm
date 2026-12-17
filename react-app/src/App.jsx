@@ -5174,7 +5174,25 @@ function NotificationComposer({ request, boys }) {
   const [busy, setBusy] = useState(false);
   const [sentNotice, setSentNotice] = useState("");
   const [error, setError] = useState("");
-  const people = boys || [];
+  const [people, setPeople] = useState(boys || []);
+  useEffect(() => {
+    if (boys && boys.length) setPeople(boys);
+  }, [boys]);
+  useEffect(() => {
+    if ((boys || []).length) return undefined;
+    let alive = true;
+    (async () => {
+      try {
+        const data = await request("/api/state");
+        if (alive) setPeople((data.rows || []).filter((person) => person.role === "boy"));
+      } catch {
+        /* keep whatever we already have */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [boys, request]);
   const groupOptions = [...new Set(people.map((person) => person.group).filter(Boolean))].sort((a, b) =>
     String(a).localeCompare(String(b), "ar"),
   );
