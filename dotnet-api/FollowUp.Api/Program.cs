@@ -159,12 +159,12 @@ app.MapGet("/api/public/qr/{token}", async (string token, NpgsqlDataSource db) =
     var attendanceStart = new DateOnly(2026, 10, 2);
     var attendanceThrough = CairoToday();
     await using var connection = await db.OpenConnectionAsync();
-    await using var personCommand = new NpgsqlCommand("select id,record_key,name,group_number,photo_url from people where qr_token=$1 and is_active=true and role='boy'", connection);
+    await using var personCommand = new NpgsqlCommand("select id,record_key,name,group_number,photo_url,coalesce(birth_date::text,'') from people where qr_token=$1 and is_active=true and role='boy'", connection);
     personCommand.Parameters.AddWithValue(token);
     await using var personReader = await personCommand.ExecuteReaderAsync();
     if (!await personReader.ReadAsync()) return Results.NotFound(new { error = "QR code غير صالح أو الاسم غير متاح" });
     var personId = personReader.GetInt64(0);
-    var person = new { recordKey = personReader.GetInt32(1), name = personReader.GetString(2), group = personReader.IsDBNull(3) ? "" : personReader.GetString(3), photoUrl = personReader.IsDBNull(4) ? "" : personReader.GetString(4) };
+    var person = new { recordKey = personReader.GetInt32(1), name = personReader.GetString(2), group = personReader.IsDBNull(3) ? "" : personReader.GetString(3), photoUrl = personReader.IsDBNull(4) ? "" : personReader.GetString(4), birthDate = personReader.GetString(5) };
     await personReader.CloseAsync();
 
     var attendance = new List<PublicAttendanceItem>();
