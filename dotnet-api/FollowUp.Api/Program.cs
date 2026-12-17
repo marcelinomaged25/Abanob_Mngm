@@ -1189,7 +1189,7 @@ api.MapGet("/servant-report/{personId:long}", async (long personId, NpgsqlDataSo
     static string Key(string column) => $"regexp_replace(translate({column},'إأآ','ااا'),'\\s+','','g')";
 
     var callRows = new List<(string Date, long Id, int RecordKey, string Name, string Group)>();
-    await using (var command = new NpgsqlCommand($"select (c.recorded_at at time zone 'Africa/Cairo')::date::text,p.id,p.record_key,p.name,coalesce(p.group_number,'') from call_records c join people p on p.id=c.person_id where {Key("c.servant")}={Key("p.name")} and {Key("p.name")}={Key("$1")} order by 1 desc,p.record_key", connection))
+    await using (var command = new NpgsqlCommand($"select (c.recorded_at at time zone 'Africa/Cairo')::date::text,p.id,p.record_key,p.name,coalesce(p.group_number,'') from call_records c join people p on p.id=c.person_id where {Key("c.servant")}={Key("$1")} order by 1 desc,p.record_key", connection))
     {
         command.Parameters.AddWithValue(person.name);
         await using var reader = await command.ExecuteReaderAsync();
