@@ -440,6 +440,51 @@ api.MapGet("/notifications", async (NpgsqlDataSource db) =>
     }
     return Results.Ok(notifications);
 });
+api.MapPost("/notifications/broadcast", async (NotificationBroadcast payload, NpgsqlDataSource db) =>
+{
+    var title = (payload.Title ?? "").Trim();
+    var body = (payload.Body ?? "").Trim();
+    if (title.Length is 0 or > 120) return Results.BadRequest(new { error = "اكتب عنوان للتنبيه من 1 إلى 120 حرف" });
+    if (body.Length is 0 or > 1000) return Results.BadRequest(new { error = "اكتب نص التنبيه من 1 إلى 1000 حرف" });
+    var audience = payload.Audience is "group" or "people" ? payload.Audience : "all";
+    var group = (payload.Group ?? "").Trim();
+    var personIds = (payload.PersonIds ?? Array.Empty<long>()).Distinct().ToArray();
+    if (audience == "group" && group.Length == 0) return Results.BadRequest(new { error = "اختار الجروب" });
+    if (audience == "people" && personIds.Length == 0) return Results.BadRequest(new { error = "اختار اسم واحد على الأقل" });
+    await using var connection = await db.OpenConnectionAsync();
+    long sent;
+    if (audience == "all")
+    {
+        await using (var insertAll = new NpgsqlCommand("insert into parent_notifications(person_id,title,body,target_url,target_mode,servant_only) values (null,$1,$2,'','manual',false)", connection))
+        {
+            insertAll.Parameters.AddWithValue(title);
+            insertAll.Parameters.AddWithValue(body);
+            await insertAll.ExecuteNonQueryAsync();
+        }
+        await using var countAll = new NpgsqlCommand("select count(*) from people where is_active=true and role='boy'", connection);
+        sent = (long)(await countAll.ExecuteScalarAsync() ?? 0L);
+    }
+    else
+    {
+        await using var insertSome = new NpgsqlCommand(@"
+            with target as (
+                select id from people where is_active=true and role='boy'
+                  and (($3='group' and group_number=$4) or ($3='people' and id = any($5::bigint[])))
+            ), added as (
+                insert into parent_notifications(person_id,title,body,target_url,target_mode,servant_only)
+                select id,$1,$2,'','manual',false from target
+                returning id
+            )
+            select count(*) from added", connection);
+        insertSome.Parameters.AddWithValue(title);
+        insertSome.Parameters.AddWithValue(body);
+        insertSome.Parameters.AddWithValue(audience);
+        insertSome.Parameters.AddWithValue(group);
+        insertSome.Parameters.AddWithValue(personIds);
+        sent = (long)(await insertSome.ExecuteScalarAsync() ?? 0L);
+    }
+    return Results.Ok(new { sent, audience });
+});
 api.MapGet("/whatsapp-template", async (NpgsqlDataSource db) =>
 {
     await using var connection = await db.OpenConnectionAsync();
@@ -1701,6 +1746,7 @@ record AttendanceCommentSave(string Type, string Date, int RecordKey, string Com
 record FollowUpNoteSave(long PersonId, string? Servant, string Type, string Date, string Note);
 record FollowUpRequestSave(string Type, string? Message);
 record WhatsAppTemplateSave(string? Message);
+record NotificationBroadcast(string? Title, string? Body, string? Audience, string? Group, long[]? PersonIds);
 record LearningItemSave(string Date, string Category, string Title, string Url, string? Description, string? BackgroundUrl, List<LearningResourceLink>? Links);
 record LearningResourceLink(string Label, string Url);
 record BookSave(string Title, string Url, string? CoverUrl, string? Description);
