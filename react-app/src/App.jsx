@@ -380,7 +380,11 @@ function parentRequestNotifications(requests = []) {
 }
 
 function isServantRelevantNotification(item) {
-  return item?.targetMode === "notes" || item?.title === "ملاحظة افتقاد جديدة";
+  return (
+    item?.targetMode === "notes" ||
+    item?.targetMode === "manual" ||
+    item?.title === "ملاحظة افتقاد جديدة"
+  );
 }
 
 const servantNotificationStorageKey = (user) => `choir-notification-state-v2-${user || "admin"}`;
@@ -1066,6 +1070,15 @@ function AdminApp() {
   function clearNotifications() {
     const storageKey = servantNotificationStorageKey(username);
     setNotificationState((current) => dismissAllState(storageKey, current, notificationItems));
+  }
+
+  async function deleteBroadcastNotification(item) {
+    if (!item?.batchKey) throw new Error("مفيش تنبيه محدد");
+    await request(`/api/notifications/${encodeURIComponent(item.batchKey)}`, { method: "DELETE" });
+    setNotificationItems((current) => current.filter((entry) => entry.batchKey !== item.batchKey));
+    setNotificationState((current) =>
+      dismissAllState(servantNotificationStorageKey(username), current, [item]),
+    );
   }
 
   async function markAttendance(recordKey, present, type = attendanceType, date = attendanceDate, status) {
@@ -1913,6 +1926,7 @@ function AdminApp() {
             onOpen={openNotification}
             onMarkAllRead={markAllNotificationsRead}
             onClear={clearNotifications}
+            onDelete={deleteBroadcastNotification}
             request={request}
             boys={state.rows.filter((person) => person.role === "boy")}
             loading={loading}
@@ -5519,9 +5533,29 @@ function NotificationComposer({ request, boys, onDone }) {
   );
 }
 
-function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear, request, boys, loading }) {
+function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear, onDelete, request, boys, loading }) {
   const unreadCount = notifications.filter((item) => !isNotificationRead(item, notificationState)).length;
   const [composerOpen, setComposerOpen] = useState(false);
+  const [confirmingId, setConfirmingId] = useState("");
+  const [deletingId, setDeletingId] = useState("");
+  const [deleteNotice, setDeleteNotice] = useState("");
+  const flashDeleteNotice = (message) => {
+    setDeleteNotice(message);
+    window.setTimeout(() => setDeleteNotice(""), 4000);
+  };
+  const removeNotification = async (item) => {
+    if (!onDelete || deletingId) return;
+    setDeletingId(item.id);
+    try {
+      await onDelete(item);
+      setConfirmingId("");
+      flashDeleteNotice("اتحذف التنبيه، ومش هيظهر للأولاد تاني");
+    } catch {
+      flashDeleteNotice("مقدرناش نحذف التنبيه، جرّب تاني");
+    } finally {
+      setDeletingId("");
+    }
+  };
   return (
     <section className="notification-center">
       <div className="section-title-row notification-center-heading">
@@ -5586,10 +5620,36 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
             <div className="notification-entry-content">
               <div className="notification-entry-meta">
                 <span>{item.sourceLabel}</span>
+                {item.recipientCount ? <span className="notification-reach">وصل لـ {item.recipientCount}</span> : null}
                 <time>{createdAtLabel(item.createdAt || item.date || "")}</time>
               </div>
               <h2>{item.title}</h2>
               <p>{item.body}</p>
+              {item.batchKey &&
+                (confirmingId === item.id ? (
+                  <div className="notification-delete-confirm" role="group" aria-label="تأكيد حذف التنبيه">
+                    <span>حذف التنبيه؟ هيختفي من قائمة الأولاد</span>
+                    <button
+                      className="notification-delete-yes"
+                      type="button"
+                      disabled={deletingId === item.id}
+                      onClick={() => removeNotification(item)}
+                    >
+                      {deletingId === item.id ? "بيحذف…" : "حذف"}
+                    </button>
+                    <button className="notification-delete-no" type="button" onClick={() => setConfirmingId("")}>
+                      إلغاء
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    className="notification-delete-button"
+                    type="button"
+                    onClick={() => setConfirmingId(item.id)}
+                  >
+                    <Trash2 size={15} /> حذف التنبيه
+                  </button>
+                ))}
             </div>
             {item.eventType === "birthday" ? (
               birthdayWhatsAppHref(item.person) && (
@@ -5613,6 +5673,11 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
         })}
         {!notifications.length && (
           <p className="empty-row">{loading ? "جاري تحميل التنبيهات…" : "لا توجد تنبيهات حتى الآن"}</p>
+        )}
+        {deleteNotice && (
+          <p className="notification-delete-notice" role="status">
+            {deleteNotice}
+          </p>
         )}
       </div>
     </section>
