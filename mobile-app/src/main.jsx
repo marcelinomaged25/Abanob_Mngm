@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import ChatMascot from "./ChatMascot.jsx";
+import DictationLayer from "./dictation.jsx";
 import { setupNative } from "./native.js";
 import "./styles.css";
 import "./theme.css";
@@ -53,6 +54,7 @@ createRoot(document.getElementById("root")).render(
     <AppBoundary>
       <App />
       <ChatMascot />
+      <DictationLayer />
     </AppBoundary>
   </React.StrictMode>,
 );
