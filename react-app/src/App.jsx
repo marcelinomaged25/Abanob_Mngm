@@ -453,21 +453,39 @@ export default function App() {
       };
       let response;
       let lastNetworkError;
+      // A request that never settles would leave the screen on a spinner for good:
+      // the installed app has no address bar and no reload button, so a stalled
+      // fetch reads as a frozen app. Bound every attempt and retry.
       for (let attempt = 0; attempt < 3; attempt += 1) {
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const abortTimer = controller ? window.setTimeout(() => controller.abort(), 20000) : null;
         try {
-          response = await fetch(`${apiUrl}${path}`, requestOptions);
+          response = await fetch(
+            `${apiUrl}${path}`,
+            controller ? { ...requestOptions, signal: controller.signal } : requestOptions,
+          );
           break;
         } catch (fetchError) {
-          lastNetworkError = fetchError;
-          if (attempt === 2) {
-            throw new Error(
-              `تعذر الاتصال بالخادم أثناء تحميل ${path} (${fetchError?.message || "Network error"})`,
-            );
-          }
+          lastNetworkError =
+            fetchError?.name === "AbortError"
+              ? Object.assign(new Error("انتهت مهلة الاتصال"), { timedOut: true })
+              : fetchError;
+          if (attempt === 2) break;
           await new Promise((resolve) => window.setTimeout(resolve, 700 * (attempt + 1)));
+        } finally {
+          if (abortTimer) window.clearTimeout(abortTimer);
         }
       }
-      if (!response) throw lastNetworkError || new Error("تعذر الاتصال بالخادم");
+      if (!response) {
+        const failure = lastNetworkError;
+        const requestError = new Error(
+          failure?.timedOut
+            ? "الخادم لا يستجيب. تحقق من الاتصال ثم أعد المحاولة"
+            : `تعذر الاتصال بالخادم أثناء تحميل ${path} (${failure?.message || "Network error"})`,
+        );
+        requestError.timedOut = Boolean(failure?.timedOut);
+        throw requestError;
+      }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         const message =
@@ -1868,6 +1886,27 @@ export default function App() {
         {(error || notice) && (
           <div className={`toast visible ${error ? "error" : ""}`} role="status">
             {error || notice}
+            {error ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  load(mode, mode === "attendance" ? attendanceDate : selectedDate, password);
+                }}
+                style={{
+                  marginInlineStart: 12,
+                  padding: "4px 14px",
+                  borderRadius: 999,
+                  border: "1px solid currentColor",
+                  background: "transparent",
+                  color: "inherit",
+                  font: "inherit",
+                  cursor: "pointer",
+                }}
+              >
+                إعادة المحاولة
+              </button>
+            ) : null}
           </div>
         )}
         {report && (
