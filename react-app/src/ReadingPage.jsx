@@ -96,7 +96,42 @@ function dropUrlToken() {
   window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
-function ChildPicker({ apiUrl, onPick }) {
+// كتاب مقدس مفتوح وورقة بتتقلب: رسم CSS صافي جوه زرار واحد.
+// شكله ثابت (open book) لما المتصفح يطلب تقليل الحركة.
+function BibleFlip({ onOpen }) {
+  return (
+    <button type="button" className="bible-flip" onClick={onOpen} aria-label="افتح قراءة إنجيل النهارده">
+      <span className="bible-flip-stage" aria-hidden="true">
+        <span className="bible-flip-halo" />
+        <span className="bible-flip-shadow" />
+        <span className="bible-flip-cover" />
+        <span className="bible-flip-book">
+          <span className="bible-flip-page bible-flip-page-left">
+            <span className="bible-flip-lines" />
+          </span>
+          <span className="bible-flip-page bible-flip-page-right">
+            <span className="bible-flip-lines" />
+          </span>
+          <span className="bible-flip-leaf">
+            <span className="bible-flip-face bible-flip-face-front">
+              <span className="bible-flip-lines" />
+            </span>
+            <span className="bible-flip-face bible-flip-face-back">
+              <span className="bible-flip-lines" />
+            </span>
+          </span>
+          <span className="bible-flip-spine" />
+        </span>
+      </span>
+      <span className="bible-flip-caption">
+        <strong>اقرأ إصحاح النهارده</strong>
+        <small>اكتب اسمك فوق ونفتحه لك</small>
+      </span>
+    </button>
+  );
+}
+
+function ChildPicker({ apiUrl, onPick, searchRef }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -135,6 +170,7 @@ function ChildPicker({ apiUrl, onPick }) {
       <label className="reading-search">
         <Search size={19} />
         <input
+          ref={searchRef}
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -367,6 +403,7 @@ function Quiz({ questions, onSubmit, submitting, error }) {
 }
 
 export default function ReadingPage({ apiUrl }) {
+  const pickerSearchRef = useRef(null);
   const [token, setToken] = useState(urlToken);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -388,6 +425,17 @@ export default function ReadingPage({ apiUrl }) {
 
   // رجوع لشاشة البحث عن الاسم: بنمسح الاسم من اللينك ومن المتصفح
   // ونرجّع الواجهة لحالة ما قبل الاختيار، فتظهر شاشة البحث من تلقاء نفسها.
+  // مفيش صفحة قراءة من غير اسم، فالدوس على الكتاب في المساحة الفاضية
+  // بيوَدّي لمكان كتابة الاسم ويعمل focus عليه.
+  const openPickerSearch = useCallback(() => {
+    const input = pickerSearchRef.current;
+    if (!input) return;
+    const reduceMotion =
+      typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    input.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    window.setTimeout(() => input.focus({ preventScroll: true }), reduceMotion ? 0 : 320);
+  }, []);
+
   const backToPicker = useCallback(() => {
     forgetStoredToken();
     dropUrlToken();
@@ -537,11 +585,13 @@ export default function ReadingPage({ apiUrl }) {
       <main className="reading-page" dir="rtl">
         <ChildPicker
           apiUrl={apiUrl}
+          searchRef={pickerSearchRef}
           onPick={(picked) => {
             setLoading(true);
             setToken(picked);
           }}
         />
+        <BibleFlip onOpen={openPickerSearch} />
       </main>
     );
   // Every path without data yet (first visit, a child just picked, a refetch in
