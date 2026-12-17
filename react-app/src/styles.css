@@ -12307,3 +12307,43 @@ textarea {
     padding: 16px;
   }
 }
+
+/* Header row: title on one side, actions on the other, never squeezed into a column */
+.notification-center-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 20px;
+}
+.notification-center-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: auto;
+}
+.notification-center-actions > button {
+  flex: 0 0 auto;
+  width: auto;
+}
+@media (max-width: 900px) {
+  .notification-center-heading {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 14px;
+  }
+  .notification-center-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .notification-center-actions > button {
+    width: 100%;
+    justify-content: center;
+  }
+  .notification-center-actions > .primary-button {
+    grid-column: 1 / -1;
+  }
+}
