@@ -12009,3 +12009,22 @@ textarea {
     visibility: visible;
   }
 }
+
+/* The tab strip must never clip at phone width: let the tabs wrap, and scroll if a device's font
+   metrics make them wider than the row. */
+@media (max-width: 680px) {
+  .table-title-row {
+    overflow: visible;
+  }
+  .table-title-row .segmented-control {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .table-title-row .segmented-control button {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
+}
