@@ -12118,3 +12118,125 @@ textarea {
   background: #1d3a5c;
   color: #cfe2ff;
 }
+
+/* التنبيهات: restyled centre — day grouping, calmer cards, clearer hierarchy */
+.notification-center {
+  gap: 14px;
+}
+.notification-center-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 2px 2px 14px;
+}
+.notification-center-heading h1 {
+  font-size: 24px;
+  letter-spacing: -0.2px;
+}
+.notification-center-sub {
+  margin: 5px 0 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.notification-center-actions .secondary-button {
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+.notification-feed {
+  gap: 12px;
+}
+.notification-item-wrap {
+  display: grid;
+  gap: 8px;
+}
+.notification-day-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.notification-day-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.notification-entry {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(22, 44, 72, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.notification-entry:hover {
+  box-shadow: 0 8px 20px rgba(22, 44, 72, 0.08);
+}
+.notification-entry.unread {
+  border-inline-start: 3px solid var(--teal);
+}
+.notification-entry.read {
+  opacity: 1;
+  background: color-mix(in srgb, var(--paper) 98%, #eceae4);
+}
+.notification-entry.read h2 {
+  font-weight: 600;
+}
+.notification-entry-mark {
+  width: 32px;
+  height: 32px;
+  margin-top: 2px;
+}
+.notification-entry-meta {
+  font-size: 10.5px;
+}
+.notification-entry-meta span {
+  font-weight: 700;
+  color: color-mix(in srgb, var(--teal) 68%, var(--ink));
+}
+.notification-entry h2 {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.notification-entry p {
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.notification-open-button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+.notification-composer {
+  max-width: 780px;
+}
+.dark-mode .notification-entry.read {
+  background: #14232c;
+}
+@media (max-width: 680px) {
+  .notification-center-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .notification-center-actions {
+    justify-content: flex-start;
+  }
+  .notification-entry {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+  .notification-entry .notification-open-button,
+  .notification-entry .stray-whatsapp-button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
