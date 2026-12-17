@@ -114,6 +114,14 @@ const isBirthdayToday = (value) => {
   const date = String(value || "").slice(0, 10);
   return date.length === 10 && date.slice(5) === today().slice(5);
 };
+const birthdayWhatsAppText = (name) => {
+  const firstName = String(name || "").trim().split(/\s+/)[0] || "";
+  return `كل سنة وانت طيب يا ${firstName}\nسنة حلوة مع يسوع`;
+};
+const birthdayWhatsAppHref = (person) => {
+  const digits = String(person?.phone1 || "").replace(/\D/g, "").replace(/^0/, "20");
+  return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(birthdayWhatsAppText(person?.name))}` : "";
+};
 const dateLabel = (value) =>
   value
     ? new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(
@@ -810,7 +818,39 @@ export default function App() {
   const checkedCount = followUpRows.filter((row) => (mode === "visit" ? row.visited : row.called)).length;
   const percent = followUpRows.length ? Math.round((checkedCount * 100) / followUpRows.length) : 0;
   const followUpMode = mode === "visit" || mode === "call";
-  const visibleNotificationItems = notificationItems.filter(
+  const birthdaysToday = useMemo(() => {
+    const key = today().slice(5);
+    const rows = (dashboard && dashboard.people && dashboard.people.length
+      ? dashboard.people
+      : state.rows) || [];
+    return rows.filter(
+      (row) =>
+        row.role !== "servant" &&
+        row.birthDate &&
+        String(row.birthDate).slice(5) === key,
+    );
+  }, [dashboard, state.rows]);
+
+  const birthdayNotifications = useMemo(
+    () =>
+      birthdaysToday.map((row) => ({
+        id: `birthday-${row.id}-${today()}`,
+        eventType: "birthday",
+        title: `كل سنة وانت طيب يا ${row.name}`,
+        body: "سنة حلوة مع يسوع",
+        createdAt: `${today()}T00:00:00`,
+        sourceLabel: "أعياد الميلاد",
+        targetMode: "home",
+        sourceId: row.id,
+        person: row,
+      })),
+    [birthdaysToday],
+  );
+  const allNotificationItems = useMemo(
+    () => sortNotificationsDesc([...birthdayNotifications, ...notificationItems]),
+    [birthdayNotifications, notificationItems],
+  );
+  const visibleNotificationItems = allNotificationItems.filter(
     (item) => !isNotificationDismissed(item, notificationState),
   );
   const unreadNotificationCount = visibleNotificationItems.filter(
@@ -1259,19 +1299,6 @@ export default function App() {
     if (mode === "attendance" || mode === "visit" || mode === "call") return;
     load(mode);
   }
-
-  const birthdaysToday = useMemo(() => {
-    const key = today().slice(5);
-    const rows = (dashboard && dashboard.people && dashboard.people.length
-      ? dashboard.people
-      : state.rows) || [];
-    return rows.filter(
-      (row) =>
-        row.role !== "servant" &&
-        row.birthDate &&
-        String(row.birthDate).slice(5) === key,
-    );
-  }, [dashboard, state.rows]);
 
   async function openReport(person) {
     try {
@@ -5156,9 +5183,22 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
               <h2>{item.title}</h2>
               <p>{item.body}</p>
             </div>
-            <button className="notification-open-button" type="button" onClick={() => onOpen(item)}>
-              فتح {item.sourceLabel}
-            </button>
+            {item.eventType === "birthday" ? (
+              birthdayWhatsAppHref(item.person) && (
+                <a
+                  className="stray-whatsapp-button"
+                  href={birthdayWhatsAppHref(item.person)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle size={15} /> هنّئه على واتساب
+                </a>
+              )
+            ) : (
+              <button className="notification-open-button" type="button" onClick={() => onOpen(item)}>
+                فتح {item.sourceLabel}
+              </button>
+            )}
           </article>
         ))}
         {!notifications.length && <p className="empty-row">لا توجد تنبيهات حتى الآن</p>}
