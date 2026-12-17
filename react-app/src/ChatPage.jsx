@@ -14,12 +14,6 @@ import {
 } from "lucide-react";
 import "./knowledge.css";
 
-const SAMPLE_QUESTIONS = [
-  "من هو مارمرقس؟",
-  "ما هي أسرار الكنيسة السبعة؟",
-  "ما معنى الإبصالتس؟",
-  "لماذا نصوم؟",
-];
 const SpeechRecognitionApi =
   typeof window === "undefined" ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const textValue = (value) => (typeof value === "string" || typeof value === "number" ? String(value) : "");
@@ -718,20 +712,6 @@ export default function ChatPage({ apiUrl, autoFocus = false }) {
                 </span>
                 <h2>تحب تعرف إيه النهارده؟</h2>
                 <p>اسأل عن الكتاب المقدس، أو القديسين، أو الطقس، أو الألحان، أو أي موضوع في الكنيسة.</p>
-                <div className="ritual-chat-samples">
-                  {SAMPLE_QUESTIONS.map((sample) => (
-                    <button
-                      className="ritual-chat-sample"
-                      type="button"
-                      key={sample}
-                      onClick={() => sendQuestion(sample)}
-                      disabled={busy}
-                    >
-                      {sample}
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
             {messages.map((message) => (
