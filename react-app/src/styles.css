@@ -12489,3 +12489,47 @@ textarea {
     overflow-y: auto;
   }
 }
+
+/* Composer fields: one soft field style for every input in the modal, no heavy outline */
+.notification-composer-field input:not([type="checkbox"]):not([type="radio"]),
+.notification-composer-field textarea,
+.notification-composer-field select,
+.notification-composer-people > input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd3df;
+  border-radius: 11px;
+  background: #fbfcfe;
+  color: var(--ink);
+  outline: none;
+  box-shadow: none;
+}
+.notification-composer-field textarea {
+  min-height: 116px;
+  line-height: 1.75;
+  resize: vertical;
+}
+.notification-composer :is(input, textarea, select):focus,
+.notification-composer :is(input, textarea, select):focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(36, 82, 223, 0.13);
+}
+.notification-composer-list input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.dark-mode .notification-composer-field input:not([type="checkbox"]):not([type="radio"]),
+.dark-mode .notification-composer-field textarea,
+.dark-mode .notification-composer-field select,
+.dark-mode .notification-composer-people > input {
+  background: #16262f;
+  border-color: #2b3b48;
+  color: #e6eef5;
+}
+.dark-mode .notification-composer :is(input, textarea, select):focus,
+.dark-mode .notification-composer :is(input, textarea, select):focus-visible {
+  border-color: #4d7fd6;
+  box-shadow: 0 0 0 3px rgba(77, 127, 214, 0.22);
+}
