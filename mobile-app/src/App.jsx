@@ -1854,6 +1854,8 @@ export default function App() {
             onOpen={openNotification}
             onMarkAllRead={markAllNotificationsRead}
             onClear={clearNotifications}
+            request={request}
+            boys={state.rows.filter((person) => person.role === "boy")}
           />
         )}
         {mode === "requests" && (
@@ -5209,7 +5211,154 @@ function FollowUpRequestsPage({ requests, request, password, reload }) {
   );
 }
 
-function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear }) {
+function NotificationComposer({ request, boys }) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [audience, setAudience] = useState("all");
+  const [group, setGroup] = useState("");
+  const [selected, setSelected] = useState([]);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sentNotice, setSentNotice] = useState("");
+  const [error, setError] = useState("");
+  const people = boys || [];
+  const groupOptions = [...new Set(people.map((person) => person.group).filter(Boolean))].sort((a, b) =>
+    String(a).localeCompare(String(b), "ar"),
+  );
+  const recipients =
+    audience === "all"
+      ? people.length
+      : audience === "group"
+        ? people.filter((person) => person.group === group).length
+        : selected.length;
+  const matches = query.trim()
+    ? people.filter((person) => `${person.name} ${person.group}`.includes(query.trim()))
+    : people;
+  const toggle = (id) =>
+    setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
+  const send = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSentNotice("");
+    if (!title.trim() || !body.trim()) {
+      setError("اكتب العنوان ونص التنبيه");
+      return;
+    }
+    if (!recipients) {
+      setError("مفيش حد متحدد يوصل له التنبيه");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await request("/api/notifications/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          title: title.trim(),
+          body: body.trim(),
+          audience,
+          group,
+          personIds: selected,
+        }),
+      });
+      setSentNotice(`التنبيه اتبعت لـ ${result.sent} ولد`);
+      setTitle("");
+      setBody("");
+      setSelected([]);
+    } catch (sendError) {
+      setError(sendError?.message || "تعذر إرسال التنبيه");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="notification-composer" onSubmit={send}>
+      <div className="notification-composer-head">
+        <div>
+          <p className="section-kicker">تنبيه جديد</p>
+          <h2>ابعت تنبيه بنفسك</h2>
+        </div>
+        <span className="notification-composer-count">{recipients} ولد هيوصله</span>
+      </div>
+      <label className="notification-composer-field">
+        العنوان
+        <input
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder="مثال: مناسبة عيد الميلاد"
+        />
+      </label>
+      <label className="notification-composer-field">
+        نص التنبيه
+        <textarea
+          rows={3}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          placeholder="اكتب التنبيه اللي هيوصل للأولاد"
+        />
+      </label>
+      <div className="segmented-control notification-composer-audience">
+        <button type="button" className={audience === "all" ? "active" : ""} onClick={() => setAudience("all")}>
+          كل الأولاد
+        </button>
+        <button type="button" className={audience === "group" ? "active" : ""} onClick={() => setAudience("group")}>
+          جروب
+        </button>
+        <button type="button" className={audience === "people" ? "active" : ""} onClick={() => setAudience("people")}>
+          أشخاص
+        </button>
+      </div>
+      {audience === "group" && (
+        <label className="notification-composer-field">
+          الجروب
+          <select value={group} onChange={(event) => setGroup(event.target.value)}>
+            <option value="">اختار الجروب</option>
+            {groupOptions.map((item) => (
+              <option key={item} value={item}>
+                جروب {item}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {audience === "people" && (
+        <div className="notification-composer-people">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="ابحث بالاسم"
+          />
+          <div className="notification-composer-list">
+            {matches.map((person) => (
+              <label key={person.id} className={selected.includes(person.id) ? "selected" : ""}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(person.id)}
+                  onChange={() => toggle(person.id)}
+                />
+                {person.name}
+              </label>
+            ))}
+            {!matches.length && <p className="empty-row">مفيش أسماء مطابقة</p>}
+          </div>
+        </div>
+      )}
+      <div className="notification-composer-actions">
+        <button className="primary-button" type="submit" disabled={busy}>
+          {busy ? "جاري الإرسال…" : "ابعت التنبيه"}
+        </button>
+        {sentNotice && <p className="notification-composer-notice">{sentNotice}</p>}
+        {error && (
+          <p className="login-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear, request, boys }) {
   const unreadCount = notifications.filter((item) => !isNotificationRead(item, notificationState)).length;
   return (
     <section className="notification-center">
@@ -5232,6 +5381,7 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
           </button>
         </div>
       </div>
+      <NotificationComposer request={request} boys={boys} />
       <div className="notification-feed">
         {notifications.map((item) => (
           <article
