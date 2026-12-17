@@ -12347,3 +12347,13 @@ textarea {
     grid-column: 1 / -1;
   }
 }
+
+/* Actions row: one height for every button so the row reads as a single line */
+.notification-center-actions > button {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
