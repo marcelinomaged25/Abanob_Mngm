@@ -378,6 +378,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [report, setReport] = useState(null);
+  const [servantReport, setServantReport] = useState(null);
   const [editingPerson, setEditingPerson] = useState(null);
   const [personDraft, setPersonDraft] = useState(emptyPerson);
   const [attendanceType, setAttendanceType] = useState("choir");
@@ -1319,6 +1320,14 @@ export default function App() {
     }
   }
 
+  async function openServantReport(person) {
+    try {
+      setServantReport(await request(`/api/servant-report/${person.id}`));
+    } catch (reportError) {
+      setError(reportError.message);
+    }
+  }
+
   if (publicQrToken) return <PublicAttendancePage token={publicQrToken} />;
   if (["/ask-about-ritual", "/ask-about-ritual/"].includes(window.location.pathname))
     return isChatUnlocked() ? <ChatPage apiUrl={apiUrl} autoFocus /> : <ChatGate />;
@@ -1838,6 +1847,7 @@ export default function App() {
             query={query}
             setQuery={setQuery}
             openReport={openReport}
+            openServantReport={openServantReport}
             loading={loading}
             request={request}
           />
@@ -1857,6 +1867,9 @@ export default function App() {
             loadReading={loadReadingProgress}
             onSaved={refreshAfterReportEdit}
           />
+        )}
+        {servantReport && (
+          <ServantReportModal report={servantReport} close={() => setServantReport(null)} />
         )}
       </section>
     </main>
@@ -7041,7 +7054,7 @@ function AttendanceCommentPanel({ rows, checks, date, type, save, remove, busy }
   );
 }
 
-function MembersDirectoryByRole({ rows, query, setQuery, openReport, loading }) {
+function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServantReport, loading }) {
   const [scope, setScope] = useState("boy");
   const [showStats, setShowStats] = useState(false);
   const [servantPassword, setServantPassword] = useState("");
@@ -7239,18 +7252,14 @@ function MembersDirectoryByRole({ rows, query, setQuery, openReport, loading }) 
               <thead>
                 <tr>
                   <th>الاسم</th>
-                  <th>آخر حضور خورس</th>
-                  <th>عدد حضور الخورس</th>
-                  <th>آخر حضور قداس</th>
-                  <th>عدد حضور القداس</th>
                   {scope === "servant" ? (
-                    <>
-                      <th>عدد الاتصالات</th>
-                      <th>إجمالي النشاط</th>
-                      <th>الالتزام</th>
-                    </>
+                    <th>الالتزام</th>
                   ) : (
                     <>
+                      <th>آخر حضور خورس</th>
+                      <th>عدد حضور الخورس</th>
+                      <th>آخر حضور قداس</th>
+                      <th>عدد حضور القداس</th>
                       <th>آخر زيارة</th>
                       <th>آخر اتصال</th>
                     </>
@@ -7267,35 +7276,31 @@ function MembersDirectoryByRole({ rows, query, setQuery, openReport, loading }) 
                     <tr key={row.id}>
                       <td className="name-cell">
                         {scope === "servant" ? (
-                          <strong>{row.name}</strong>
+                          <button className="person-link" onClick={() => openServantReport(row)}>
+                            {row.name}
+                          </button>
                         ) : (
                           <button className="person-link" onClick={() => openReport(row)}>
                             {row.name}
                           </button>
                         )}
                       </td>
-                      <td className="history-date">{dateLabel(row.lastChoirDate)}</td>
-                      <td className="attendance-fraction">{attendanceLabel}</td>
-                      <td className="history-date">{dateLabel(row.lastMassDate)}</td>
-                      <td className="attendance-fraction">
-                        {row.massCount || 0} من {attendanceSessions}
-                      </td>
                       {scope === "servant" ? (
-                        <>
-                          <td>{row.callCount || 0}</td>
-                          <td>
-                            <strong>{activityCount(row)}</strong>
-                          </td>
-                          <td>
-                            <span
-                              className={`servant-activity-badge ${activityLabel(row) === "نشط" ? "active" : activityLabel(row) === "متوسط" ? "medium" : "inactive"}`}
-                            >
-                              {activityLabel(row)}
-                            </span>
-                          </td>
-                        </>
+                        <td>
+                          <span
+                            className={`servant-activity-badge ${activityLabel(row) === "نشط" ? "active" : activityLabel(row) === "متوسط" ? "medium" : "inactive"}`}
+                          >
+                            {activityLabel(row)}
+                          </span>
+                        </td>
                       ) : (
                         <>
+                          <td className="history-date">{dateLabel(row.lastChoirDate)}</td>
+                          <td className="attendance-fraction">{attendanceLabel}</td>
+                          <td className="history-date">{dateLabel(row.lastMassDate)}</td>
+                          <td className="attendance-fraction">
+                            {row.massCount || 0} من {attendanceSessions}
+                          </td>
                           <td className="history-date">{dateLabel(row.lastVisitedDate)}</td>
                           <td className="history-date">{dateLabel(row.lastCalledWeek)}</td>
                         </>
@@ -7777,6 +7782,141 @@ function reportPersonDraft(person) {
   };
 }
 const reportCellButtonStyle = { border: 0, cursor: "pointer", fontFamily: "inherit" };
+
+function ServantReportModal({ report, close }) {
+  const person = report.person;
+  const summary = report.attendanceSummary || {};
+  const attendance = report.attendance || [];
+  const weeks = report.weeks || [];
+  const callDays = report.callDays || [];
+  return (
+    <div className="modal">
+      <button className="modal-backdrop" aria-label="إغلاق تقرير الخادم" onClick={close} />
+      <section className="report-dialog" role="dialog" aria-modal="true">
+        <button className="modal-close" aria-label="إغلاق" onClick={close}>
+          <X size={18} />
+        </button>
+        <div className="report-person-block">
+          <p className="section-kicker">التقرير التفصيلي للخادم</p>
+          <h2 className="report-person-heading">
+            <PersonAvatar person={person} name={person.name} size="large" />
+            {person.name}
+          </h2>
+        </div>
+        <div className="report-meta">
+          {person.group ? `الجروب ${person.group}` : "من غير جروب"} · {person.phone1 || "بدون رقم"}
+          {person.phone2 ? ` · ${person.phone2}` : ""}
+        </div>
+        <div className="report-summary">
+          <span>
+            حضور الخورس: <strong>{summary.choir || 0}</strong> من {summary.sessions || 0}
+          </span>
+          <span>
+            حضور القداس: <strong>{summary.mass || 0}</strong> من {summary.sessions || 0}
+          </span>
+          <span>
+            اتصالات: <strong>{summary.calls || 0}</strong>
+          </span>
+        </div>
+        <p className="report-period">الأسبوع ده والأسابيع اللي قبله: اتصل بكام من كام</p>
+        <div className="report-table-wrap">
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>الأسبوع</th>
+                <th>الجروب</th>
+                <th>اتصل بكام من كام</th>
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.length ? (
+                weeks.map((week) => (
+                  <tr key={week.weekStart}>
+                    <td>
+                      <strong className="report-date-value">{dateLabel(week.weekStart)}</strong>
+                      <small className="report-friday-label">لـ {dateLabel(week.weekEnd)}</small>
+                    </td>
+                    <td>{week.group || "—"}</td>
+                    <td>
+                      {week.hasAssignment ? (
+                        `${week.followed} من ${week.total}`
+                      ) : (
+                        <span className="report-mini-status muted">مفيش توزيع مسجل للأسبوع ده</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="3">مفيش أسابيع متابعة مسجلة للخادم ده</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="report-period">حضوره هو</p>
+        <div className="report-table-wrap">
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>اليوم</th>
+                <th>خورس</th>
+                <th>قداس</th>
+              </tr>
+            </thead>
+            <tbody>
+              {attendance.length ? (
+                attendance.map((row) => (
+                  <tr key={row.date}>
+                    <td>
+                      <strong className="report-date-value">{dateLabel(row.date)}</strong>
+                    </td>
+                    <td>{weekdayLabel(row.date)}</td>
+                    <td>{row.choir ? "حضر" : "غائب"}</td>
+                    <td>{row.mass ? "حضر" : "غائب"}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="4">مفيش حضور مسجل للخادم ده</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="report-period">أيام الاتصال والولاد اللي اتصل بيهم</p>
+        <div className="report-table-wrap">
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>الأولاد</th>
+              </tr>
+            </thead>
+            <tbody>
+              {callDays.length ? (
+                callDays.map((day) => (
+                  <tr key={day.date}>
+                    <td>
+                      <strong className="report-date-value">{dateLabel(day.date)}</strong>
+                      <small className="report-friday-label">{weekdayLabel(day.date)}</small>
+                    </td>
+                    <td>{day.boys.map((boy) => boy.name).join(" · ")}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="2">مفيش اتصالات مسجلة للخادم ده</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadReading, onSaved }) {
   const summary = report.attendanceSummary;
