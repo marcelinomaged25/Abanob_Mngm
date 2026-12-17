@@ -5620,24 +5620,74 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
             <div className="notification-entry-content">
               <div className="notification-entry-meta">
                 <span>{item.sourceLabel}</span>
-                {item.recipientCount ? <span className="notification-reach">وصل لـ {item.recipientCount}</span> : null}
+                {item.recipientCount ? (
+                  <span className="notification-reach" style={{ color: "#1b3f7a", fontWeight: 700 }}>
+                    وصل لـ {item.recipientCount}
+                  </span>
+                ) : null}
                 <time>{createdAtLabel(item.createdAt || item.date || "")}</time>
               </div>
               <h2>{item.title}</h2>
               <p>{item.body}</p>
               {item.batchKey &&
                 (confirmingId === item.id ? (
-                  <div className="notification-delete-confirm" role="group" aria-label="تأكيد حذف التنبيه">
-                    <span>حذف التنبيه؟ هيختفي من قائمة الأولاد</span>
+                  <div
+                    className="notification-delete-confirm"
+                    role="group"
+                    aria-label="تأكيد حذف التنبيه"
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: 8,
+                      marginTop: 10,
+                      padding: "8px 10px",
+                      border: "1px solid rgba(179, 38, 30, 0.3)",
+                      borderRadius: 10,
+                      background: "#fdf2f1",
+                      color: "#7d1c16",
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span style={{ flex: "1 1 150px", minWidth: 0, lineHeight: 1.5 }}>
+                      حذف التنبيه؟ هيختفي من قائمة الأولاد
+                    </span>
                     <button
                       className="notification-delete-yes"
                       type="button"
                       disabled={deletingId === item.id}
                       onClick={() => removeNotification(item)}
+                      style={{
+                        minHeight: 32,
+                        padding: "0 14px",
+                        border: "1px solid #b3261e",
+                        borderRadius: 8,
+                        background: "#b3261e",
+                        color: "#fff",
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: "pointer",
+                      }}
                     >
                       {deletingId === item.id ? "بيحذف…" : "حذف"}
                     </button>
-                    <button className="notification-delete-no" type="button" onClick={() => setConfirmingId("")}>
+                    <button
+                      className="notification-delete-no"
+                      type="button"
+                      onClick={() => setConfirmingId("")}
+                      style={{
+                        minHeight: 32,
+                        padding: "0 14px",
+                        border: "1px solid #d8c9c6",
+                        borderRadius: 8,
+                        background: "#fff",
+                        color: "#46536a",
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: "pointer",
+                      }}
+                    >
                       إلغاء
                     </button>
                   </div>
@@ -5646,6 +5696,22 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
                     className="notification-delete-button"
                     type="button"
                     onClick={() => setConfirmingId(item.id)}
+                    style={{
+                      display: "inline-flex",
+                      width: "fit-content",
+                      alignItems: "center",
+                      gap: 6,
+                      minHeight: 34,
+                      marginTop: 10,
+                      padding: "0 14px",
+                      border: "1px solid rgba(179, 38, 30, 0.28)",
+                      borderRadius: 10,
+                      background: "#fff",
+                      color: "#b3261e",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
                   >
                     <Trash2 size={15} /> حذف التنبيه
                   </button>
@@ -5675,7 +5741,20 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
           <p className="empty-row">{loading ? "جاري تحميل التنبيهات…" : "لا توجد تنبيهات حتى الآن"}</p>
         )}
         {deleteNotice && (
-          <p className="notification-delete-notice" role="status">
+          <p
+            className="notification-delete-notice"
+            role="status"
+            style={{
+              margin: "12px 0 0",
+              padding: "10px 12px",
+              borderRadius: 10,
+              background: "#eef7ef",
+              color: "#17603a",
+              fontSize: 12.5,
+              fontWeight: 700,
+              textAlign: "center",
+            }}
+          >
             {deleteNotice}
           </p>
         )}
