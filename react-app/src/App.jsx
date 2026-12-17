@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ChatPage from "./ChatPage";
+import "./servant-report.css";
 import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import KnowledgeAdminPage from "./KnowledgeAdminPage";
@@ -7792,8 +7793,8 @@ const weekState = (week) => {
 };
 const weekStateIcon = (week) => {
   const state = weekState(week);
-  if (state === "full") return "✅";
-  if (state === "partial") return "🟡";
+  if (state === "full") return "😍";
+  if (state === "partial") return "🫣";
   return "😡";
 };
 function ServantReportModal({ report, close }) {
