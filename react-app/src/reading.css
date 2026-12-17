@@ -2049,222 +2049,451 @@
   font-size: 0.9rem;
 }
 
-/* ---------- المساحة الفاضية في شاشة اختيار الاسم: كتاب مقدس مفتوح وورقة بتتقلب ----------
-   CSS + SVG صافي، من غير صور ولا مكتبات. ورقة واحدة بتقلب في لوب بطيء،
-   والرسم كله جوه زرار واحد بيودّي لمكان كتابة الاسم. المتحرك transform/opacity بس
-   (مفيش layout ولا repaint)، وم pref-reduced-motion بيوقف الحركة ويسيب الكتاب المفتوح ثابت. */
+/* ---------- المساحة الفاضية في شاشة اختيار الاسم: كتاب مقدس مفتوح بروح قبطية ----------
+   تصميم خفيف جدًا 60fps: بدون mask-image أو blur أو box-shadow على الورق المتحرك،
+   وعزل كامل بالـ contain، وورقتين بتتقلب بهدوء من الشمال لليمين (اتجاه الكتاب العربي)،
+   وبيقف تلقائيًا وقت الكتابة في البحث أو مع prefers-reduced-motion. */
 .bible-flip {
   display: grid;
   justify-items: center;
-  gap: 15px;
+  gap: 20px;
   width: 100%;
-  margin: clamp(8px, 4vh, 36px) 0 0;
-  padding: 12px 0 8px;
+  margin: clamp(6px, 2.5vh, 24px) 0 0;
+  padding: 26px 12px 14px;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-align: center;
   cursor: pointer;
+  contain: layout style paint;
   -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.25s ease;
+}
+.bible-flip--paused {
+  opacity: 0.48;
+}
+.bible-flip--paused .bible-flip-leaf,
+.bible-flip--paused .bible-flip-ribbon,
+.bible-flip--paused .bible-flip-motes i {
+  animation-play-state: paused !important;
 }
 .bible-flip:focus-visible {
   outline: 2px solid var(--gold, #d3a63a);
-  outline-offset: 8px;
-  border-radius: 18px;
+  outline-offset: 6px;
+  border-radius: 20px;
 }
+
 .bible-flip-stage {
   position: relative;
   display: block;
-  width: min(330px, 82vw);
-  aspect-ratio: 1.42 / 1;
-  perspective: 820px;
-  perspective-origin: 50% 46%;
+  width: min(272px, 78vw);
+  aspect-ratio: 1.48 / 1;
+  perspective: 1100px;
+  perspective-origin: 50% 42%;
   pointer-events: none;
-  transition: transform 0.4s ease;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 720px) {
+  .bible-flip {
+    gap: 24px;
+    padding: 32px 16px 18px;
+  }
+  .bible-flip-stage {
+    width: 344px;
+  }
 }
 @media (hover: hover) {
   .bible-flip:hover .bible-flip-stage {
-    transform: translateY(-2px);
+    transform: translateY(-4px);
+  }
+  .bible-flip:active .bible-flip-stage {
+    transform: translateY(-1px) scale(0.99);
   }
 }
-.bible-flip-halo {
+
+/* هالة نور دافية ثابتة (بدون repaint في كل فريم) */
+.bible-flip-glow {
   position: absolute;
-  inset: -12% -8% -18%;
+  inset: -20% -14% -16%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(236, 197, 100, 0.26), rgba(236, 197, 100, 0) 78%);
-  animation: bible-halo-breathe 9s ease-in-out infinite;
+  background: radial-gradient(
+    ellipse at 50% 52%,
+    rgba(236, 197, 100, 0.3) 0%,
+    rgba(236, 197, 100, 0.1) 46%,
+    rgba(236, 197, 100, 0) 74%
+  );
+  pointer-events: none;
 }
-@keyframes bible-halo-breathe {
-  0%,
+
+/* ذرات نور خفيفة بتطلع من الكلمة (3 عناصر فقط — transform + opacity) */
+.bible-flip-motes {
+  position: absolute;
+  inset: -24px 18% 35%;
+  pointer-events: none;
+}
+.bible-flip-motes i {
+  position: absolute;
+  bottom: 18%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold-bright, #ecc564);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: bible-mote-rise 5.4s ease-in-out infinite;
+}
+.bible-flip-motes .m-1 {
+  left: 48%;
+  animation-delay: 0s;
+}
+.bible-flip-motes .m-2 {
+  left: 34%;
+  width: 4px;
+  height: 4px;
+  animation-delay: -1.9s;
+}
+.bible-flip-motes .m-3 {
+  left: 64%;
+  width: 4px;
+  height: 4px;
+  animation-delay: -3.7s;
+}
+@keyframes bible-mote-rise {
+  0% {
+    transform: translate3d(0, 6px, 0) scale(0.6);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.72;
+  }
+  75% {
+    opacity: 0.28;
+  }
   100% {
-    opacity: 0.75;
-    transform: scale(0.97);
-  }
-  45% {
-    opacity: 1;
-    transform: scale(1.02);
+    transform: translate3d(0, -34px, 0) scale(1.05);
+    opacity: 0;
   }
 }
+
 .bible-flip-shadow {
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: -4%;
-  height: 20%;
+  left: 7%;
+  right: 7%;
+  bottom: -9%;
+  height: 22%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(8, 22, 44, 0.28), rgba(8, 22, 44, 0) 76%);
+  background: radial-gradient(closest-side, rgba(8, 22, 44, 0.28), rgba(8, 22, 44, 0) 78%);
 }
+
+/* ميل خفيف ثابت يدي عمق حقيقي للكتاب المفتوح */
+.bible-flip-tilt {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(13deg);
+  transform-style: preserve-3d;
+}
+
+/* غلاف الجلد الكحلي بإطار ذهبي */
 .bible-flip-cover {
   position: absolute;
-  inset: -3px -2px -4px;
+  inset: -4px -5px -7px;
   border-radius: 15px;
-  background: linear-gradient(150deg, var(--navy-800, #0b2344), var(--navy-600, #17416f) 58%, var(--navy-800, #0b2344));
+  background: linear-gradient(155deg, #0d2a52 0%, #163d6e 52%, #081c38 100%);
   box-shadow:
-    inset 0 0 0 1px rgba(211, 166, 58, 0.55),
-    inset 0 0 0 4px rgba(7, 21, 47, 0.55);
+    0 12px 24px -14px rgba(8, 22, 44, 0.55),
+    inset 0 1px 0 rgba(255, 236, 179, 0.35),
+    inset 0 -3px 0 rgba(5, 14, 30, 0.65);
 }
+.bible-flip-cover-trim {
+  position: absolute;
+  inset: 3px;
+  border-radius: 12px;
+  border: 1px solid rgba(224, 181, 74, 0.52);
+}
+
+/* حواف رصة الورق السفلية لإحساس سُمك الكتاب */
+.bible-flip-stack {
+  position: absolute;
+  left: 2.2%;
+  right: 2.2%;
+  top: 6%;
+  bottom: -1px;
+  border-radius: 9px 9px 11px 11px;
+  background: linear-gradient(180deg, #e7d8b5 0%, #dcc89d 70%, #cbb483 100%);
+  border-bottom: 2px solid rgba(132, 98, 34, 0.42);
+}
+
 .bible-flip-book {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
 }
+
 .bible-flip-page,
 .bible-flip-face {
   position: absolute;
   overflow: hidden;
-  background: linear-gradient(180deg, #fdf8ec, #f4ead3);
 }
+
 .bible-flip-page {
-  top: 5%;
-  bottom: 5%;
-  width: 50%;
+  top: 3.5%;
+  bottom: 5.5%;
+  width: 47.6%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10% 9%;
+  gap: 7%;
 }
 .bible-flip-page-left {
-  left: 0;
-  border-radius: 11px 3px 3px 11px;
-  box-shadow:
-    inset 14px 0 20px -14px rgba(90, 66, 20, 0.5),
-    inset 0 0 0 1px rgba(164, 121, 31, 0.22);
+  left: 2.4%;
+  border-radius: 9px 2px 2px 9px;
+  background: linear-gradient(90deg, #f3e6ca 0%, #fdf8eb 14%, #fcf5e3 82%, #e9dab8 100%);
+  border: 1px solid rgba(164, 121, 31, 0.22);
+  border-right: 0;
 }
 .bible-flip-page-right {
-  right: 0;
-  border-radius: 3px 11px 11px 3px;
-  box-shadow:
-    inset -14px 0 20px -14px rgba(90, 66, 20, 0.5),
-    inset 0 0 0 1px rgba(164, 121, 31, 0.22);
+  right: 2.4%;
+  border-radius: 2px 9px 9px 2px;
+  background: linear-gradient(270deg, #f3e6ca 0%, #fdf8eb 14%, #fcf5e3 82%, #e9dab8 100%);
+  border: 1px solid rgba(164, 121, 31, 0.22);
+  border-left: 0;
 }
+
+/* صليب ذهبي رقيق وآية قصيرة على الصفحة اليمين */
+.bible-flip-cross {
+  width: 17px;
+  height: 17px;
+  color: var(--gold-deep, #b08222);
+  flex: none;
+  opacity: 0.92;
+}
+.bible-flip-verse {
+  font-family: var(--font-scripture, var(--font-sans, inherit));
+  font-size: clamp(0.62rem, 2.3vw, 0.78rem);
+  font-weight: 700;
+  color: var(--navy-800, #0b2344);
+  line-height: 1.3;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.bible-flip-ornament {
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--gold, #c9972e);
+  opacity: 0.78;
+}
+
+/* سطور خفيفة جدًا بدون mask-image أو repeating-linear-gradient */
 .bible-flip-lines {
-  position: absolute;
-  inset: 17% 13%;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(107, 84, 34, 0.3) 0 2px,
-    rgba(107, 84, 34, 0) 2px 8px
-  );
-  opacity: 0.5;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 86%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 86%, transparent);
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  justify-items: center;
 }
+.bible-flip-lines i {
+  display: block;
+  height: 2px;
+  border-radius: 99px;
+  background: rgba(132, 102, 42, 0.24);
+}
+.bible-flip-lines .l-1 {
+  width: 88%;
+}
+.bible-flip-lines .l-2 {
+  width: 96%;
+}
+.bible-flip-lines .l-3 {
+  width: 82%;
+}
+.bible-flip-lines .l-4 {
+  width: 72%;
+}
+.bible-flip-lines .l-5 {
+  width: 90%;
+}
+.bible-flip-lines .l-6 {
+  width: 58%;
+}
+
+/* كعب الكتاب الداخلي */
 .bible-flip-spine {
   position: absolute;
-  top: 4%;
-  bottom: 4%;
+  top: 3%;
+  bottom: 5%;
   left: 50%;
-  width: 11%;
-  transform: translateX(-50%);
+  width: 9%;
+  transform: translate3d(-50%, 0, 0.5px);
   background: linear-gradient(
     to right,
     rgba(11, 35, 68, 0) 0%,
-    rgba(11, 35, 68, 0.3) 38%,
-    rgba(11, 35, 68, 0.46) 50%,
-    rgba(11, 35, 68, 0.3) 62%,
+    rgba(11, 35, 68, 0.22) 40%,
+    rgba(11, 35, 68, 0.36) 50%,
+    rgba(11, 35, 68, 0.22) 60%,
     rgba(11, 35, 68, 0) 100%
   );
+  pointer-events: none;
 }
 .bible-flip-spine::after {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
+  inset: 0 auto 0 50%;
   width: 1px;
-  margin-left: -0.5px;
+  transform: translateX(-50%);
   background: rgba(211, 166, 58, 0.55);
 }
+
+/* الورقتين المتحركتين: اتجاه عربي (من الشمال لليمين) بـ GPU transform/opacity فقط */
 .bible-flip-leaf {
   position: absolute;
-  top: 5%;
-  bottom: 5%;
-  left: 50%;
-  width: 50%;
-  transform-origin: left center;
+  top: 3.5%;
+  bottom: 5.5%;
+  left: 2.4%;
+  width: 47.6%;
+  transform-origin: right center;
   transform-style: preserve-3d;
-  animation: bible-leaf-turn 9s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
-  will-change: transform;
+  will-change: transform, opacity;
+  animation: bible-leaf-turn 6.8s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+.bible-flip-leaf-b {
+  animation-delay: -3.4s;
 }
 .bible-flip-face {
   inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10% 9%;
+  gap: 7%;
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
 .bible-flip-face-front {
-  border-radius: 3px 11px 11px 3px;
-  box-shadow:
-    inset -2px 0 0 rgba(211, 166, 58, 0.5),
-    inset 0 0 0 1px rgba(164, 121, 31, 0.22);
+  border-radius: 9px 2px 2px 9px;
+  background: linear-gradient(90deg, #f6ebd1 0%, #fffaf0 18%, #f7ebd0 88%, #e4d2aa 100%);
+  border: 1px solid rgba(164, 121, 31, 0.26);
+  border-right: 0;
 }
 .bible-flip-face-back {
   transform: rotateY(180deg);
-  border-radius: 11px 3px 3px 11px;
-  background: linear-gradient(180deg, #f9f1de, #eee2c7);
-  box-shadow:
-    inset 2px 0 0 rgba(211, 166, 58, 0.4),
-    inset 0 0 0 1px rgba(164, 121, 31, 0.2);
+  border-radius: 2px 9px 9px 2px;
+  background: linear-gradient(270deg, #f3e6ca 0%, #fcf5e3 18%, #f5e8cc 88%, #e2cfa6 100%);
+  border: 1px solid rgba(164, 121, 31, 0.24);
+  border-left: 0;
 }
 @keyframes bible-leaf-turn {
   0% {
-    transform: rotateY(0deg);
+    transform: translateZ(1px) rotateY(0deg);
     opacity: 0;
   }
-  3% {
-    transform: rotateY(0deg);
+  5% {
+    transform: translateZ(1px) rotateY(4deg);
     opacity: 1;
   }
-  9% {
-    transform: rotateY(-8deg);
-    opacity: 1;
-  }
-  46% {
-    transform: rotateY(-168deg);
+  44% {
+    transform: translateZ(1px) rotateY(176deg);
     opacity: 1;
   }
   50% {
-    transform: rotateY(-176deg);
+    transform: translateZ(1px) rotateY(180deg);
     opacity: 0;
   }
   100% {
-    transform: rotateY(-176deg);
+    transform: translateZ(1px) rotateY(180deg);
     opacity: 0;
   }
 }
+
+/* شريط العلامة القرمزي المتدلي من الكعب أسفل الغلاف */
+.bible-flip-ribbon {
+  position: absolute;
+  left: 50%;
+  top: 88%;
+  width: 13px;
+  height: 44px;
+  margin-left: -6.5px;
+  background: linear-gradient(180deg, #7e1726 0%, #b7283b 48%, #8f1b2b 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  transform-origin: top center;
+  will-change: transform;
+  animation: bible-ribbon-sway 5.6s ease-in-out infinite;
+}
+.bible-flip-ribbon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 24%;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: rgba(246, 212, 114, 0.55);
+}
+@keyframes bible-ribbon-sway {
+  0%,
+  100% {
+    transform: translateZ(2px) rotate(-2.4deg);
+  }
+  50% {
+    transform: translateZ(2px) rotate(2.8deg);
+  }
+}
+
 .bible-flip-caption {
   display: grid;
-  gap: 4px;
+  justify-items: center;
+  gap: 5px;
+  margin-top: 14px;
 }
 .bible-flip-caption strong {
   color: var(--ink, #122138);
-  font-size: 1rem;
+  font-size: 1.04rem;
   font-weight: 700;
 }
 .bible-flip-caption small {
   color: var(--muted, #6a768c);
-  font-size: 0.83rem;
+  font-size: 0.85rem;
 }
+
+@media (min-width: 720px) {
+  .bible-flip-cross {
+    width: 20px;
+    height: 20px;
+  }
+  .bible-flip-verse {
+    font-size: 0.86rem;
+  }
+  .bible-flip-lines {
+    gap: 6px;
+  }
+  .bible-flip-ribbon {
+    width: 14px;
+    height: 42px;
+    margin-left: -7px;
+  }
+  .bible-flip-caption strong {
+    font-size: 1.12rem;
+  }
+  .bible-flip-caption small {
+    font-size: 0.9rem;
+  }
+}
+
+.dark-mode .bible-flip-caption strong {
+  color: #f3f6fb;
+}
+.dark-mode .bible-flip-caption small {
+  color: rgba(226, 234, 246, 0.72);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .bible-flip-leaf {
+  .bible-flip-leaf,
+  .bible-flip-motes {
     display: none;
   }
-  .bible-flip-halo {
+  .bible-flip-ribbon {
     animation: none;
   }
   .bible-flip-stage,

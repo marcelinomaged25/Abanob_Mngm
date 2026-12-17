@@ -96,10 +96,99 @@ function dropUrlToken() {
   window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
-function ChildPicker({ apiUrl, onPick }) {
+// كتاب مقدس مفتوح مع ورقتين بتتقلب بهدوء من الشمال لليمين (اتجاه العربي)
+// وشريط أحمر علامة للقراءة، وكل الحركة GPU-only (transform/opacity) من غير mask أو blur
+// عشان يفضل ناعم 60fps على الموبايل والكمبيوتر، ويقف تلقائيًا وقت الكتابة في البحث أو تقليل الحركة.
+function BiblePageLines({ short = false }) {
+  return (
+    <span className="bible-flip-lines" aria-hidden="true">
+      <i className="l-1" />
+      <i className="l-2" />
+      <i className="l-3" />
+      <i className="l-4" />
+      {!short && <i className="l-5" />}
+      {!short && <i className="l-6" />}
+    </span>
+  );
+}
+
+function BibleFlip({ onOpen, paused = false }) {
+  return (
+    <button
+      type="button"
+      className={`bible-flip${paused ? " bible-flip--paused" : ""}`}
+      onClick={onOpen}
+      aria-label="افتح قراءة إنجيل النهارده"
+    >
+      <span className="bible-flip-stage" aria-hidden="true">
+        <span className="bible-flip-glow" />
+        <span className="bible-flip-motes">
+          <i className="m-1" />
+          <i className="m-2" />
+          <i className="m-3" />
+        </span>
+        <span className="bible-flip-shadow" />
+        <span className="bible-flip-tilt">
+          <span className="bible-flip-cover">
+            <span className="bible-flip-cover-trim" />
+          </span>
+          <span className="bible-flip-stack" />
+          <span className="bible-flip-book">
+            <span className="bible-flip-page bible-flip-page-left">
+              <span className="bible-flip-ornament">✦</span>
+              <BiblePageLines />
+            </span>
+            <span className="bible-flip-page bible-flip-page-right">
+              <svg className="bible-flip-cross" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 3v18M6.5 9.5h11M10.2 3.4h3.6M10.2 20.6h3.6M6.9 7.8v3.4M17.1 7.8v3.4"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="bible-flip-verse">سِرَاجٌ لِرِجْلِي كَلَامُكَ</span>
+              <BiblePageLines short />
+            </span>
+            <span className="bible-flip-leaf bible-flip-leaf-a">
+              <span className="bible-flip-face bible-flip-face-front">
+                <span className="bible-flip-ornament">✦</span>
+                <BiblePageLines />
+              </span>
+              <span className="bible-flip-face bible-flip-face-back">
+                <BiblePageLines />
+              </span>
+            </span>
+            <span className="bible-flip-leaf bible-flip-leaf-b">
+              <span className="bible-flip-face bible-flip-face-front">
+                <BiblePageLines />
+              </span>
+              <span className="bible-flip-face bible-flip-face-back">
+                <span className="bible-flip-ornament">✦</span>
+                <BiblePageLines />
+              </span>
+            </span>
+            <span className="bible-flip-spine" />
+          </span>
+          <span className="bible-flip-ribbon" />
+        </span>
+      </span>
+      <span className="bible-flip-caption">
+        <strong>اقرأ إصحاح النهارده</strong>
+        <small>اكتب اسمك فوق ونفتحه لك</small>
+      </span>
+    </button>
+  );
+}
+
+function ChildPicker({ apiUrl, onPick, searchRef, onSearchingChange }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const active = query.trim().length > 0;
+    onSearchingChange?.(active);
+  }, [query, onSearchingChange]);
   useEffect(() => {
     const search = query.trim();
     if (search.length < 2) {
@@ -135,6 +224,7 @@ function ChildPicker({ apiUrl, onPick }) {
       <label className="reading-search">
         <Search size={19} />
         <input
+          ref={searchRef}
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -367,6 +457,8 @@ function Quiz({ questions, onSubmit, submitting, error }) {
 }
 
 export default function ReadingPage({ apiUrl }) {
+  const pickerSearchRef = useRef(null);
+  const [pickerSearching, setPickerSearching] = useState(false);
   const [token, setToken] = useState(urlToken);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -388,6 +480,17 @@ export default function ReadingPage({ apiUrl }) {
 
   // رجوع لشاشة البحث عن الاسم: بنمسح الاسم من اللينك ومن المتصفح
   // ونرجّع الواجهة لحالة ما قبل الاختيار، فتظهر شاشة البحث من تلقاء نفسها.
+  // مفيش صفحة قراءة من غير اسم، فالدوس على الكتاب في المساحة الفاضية
+  // بيوَدّي لمكان كتابة الاسم ويعمل focus عليه.
+  const openPickerSearch = useCallback(() => {
+    const input = pickerSearchRef.current;
+    if (!input) return;
+    const reduceMotion =
+      typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    input.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    window.setTimeout(() => input.focus({ preventScroll: true }), reduceMotion ? 0 : 320);
+  }, []);
+
   const backToPicker = useCallback(() => {
     forgetStoredToken();
     dropUrlToken();
@@ -537,11 +640,14 @@ export default function ReadingPage({ apiUrl }) {
       <main className="reading-page" dir="rtl">
         <ChildPicker
           apiUrl={apiUrl}
+          searchRef={pickerSearchRef}
+          onSearchingChange={setPickerSearching}
           onPick={(picked) => {
             setLoading(true);
             setToken(picked);
           }}
         />
+        <BibleFlip onOpen={openPickerSearch} paused={pickerSearching} />
       </main>
     );
   // Every path without data yet (first visit, a child just picked, a refetch in

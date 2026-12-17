@@ -96,31 +96,81 @@ function dropUrlToken() {
   window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
-// كتاب مقدس مفتوح وورقة بتتقلب: رسم CSS صافي جوه زرار واحد.
-// شكله ثابت (open book) لما المتصفح يطلب تقليل الحركة.
-function BibleFlip({ onOpen }) {
+// كتاب مقدس مفتوح مع ورقتين بتتقلب بهدوء من الشمال لليمين (اتجاه العربي)
+// وشريط أحمر علامة للقراءة، وكل الحركة GPU-only (transform/opacity) من غير mask أو blur
+// عشان يفضل ناعم 60fps على الموبايل والكمبيوتر، ويقف تلقائيًا وقت الكتابة في البحث أو تقليل الحركة.
+function BiblePageLines({ short = false }) {
   return (
-    <button type="button" className="bible-flip" onClick={onOpen} aria-label="افتح قراءة إنجيل النهارده">
+    <span className="bible-flip-lines" aria-hidden="true">
+      <i className="l-1" />
+      <i className="l-2" />
+      <i className="l-3" />
+      <i className="l-4" />
+      {!short && <i className="l-5" />}
+      {!short && <i className="l-6" />}
+    </span>
+  );
+}
+
+function BibleFlip({ onOpen, paused = false }) {
+  return (
+    <button
+      type="button"
+      className={`bible-flip${paused ? " bible-flip--paused" : ""}`}
+      onClick={onOpen}
+      aria-label="افتح قراءة إنجيل النهارده"
+    >
       <span className="bible-flip-stage" aria-hidden="true">
-        <span className="bible-flip-halo" />
+        <span className="bible-flip-glow" />
+        <span className="bible-flip-motes">
+          <i className="m-1" />
+          <i className="m-2" />
+          <i className="m-3" />
+        </span>
         <span className="bible-flip-shadow" />
-        <span className="bible-flip-cover" />
-        <span className="bible-flip-book">
-          <span className="bible-flip-page bible-flip-page-left">
-            <span className="bible-flip-lines" />
+        <span className="bible-flip-tilt">
+          <span className="bible-flip-cover">
+            <span className="bible-flip-cover-trim" />
           </span>
-          <span className="bible-flip-page bible-flip-page-right">
-            <span className="bible-flip-lines" />
-          </span>
-          <span className="bible-flip-leaf">
-            <span className="bible-flip-face bible-flip-face-front">
-              <span className="bible-flip-lines" />
+          <span className="bible-flip-stack" />
+          <span className="bible-flip-book">
+            <span className="bible-flip-page bible-flip-page-left">
+              <span className="bible-flip-ornament">✦</span>
+              <BiblePageLines />
             </span>
-            <span className="bible-flip-face bible-flip-face-back">
-              <span className="bible-flip-lines" />
+            <span className="bible-flip-page bible-flip-page-right">
+              <svg className="bible-flip-cross" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 3v18M6.5 9.5h11M10.2 3.4h3.6M10.2 20.6h3.6M6.9 7.8v3.4M17.1 7.8v3.4"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="bible-flip-verse">سِرَاجٌ لِرِجْلِي كَلَامُكَ</span>
+              <BiblePageLines short />
             </span>
+            <span className="bible-flip-leaf bible-flip-leaf-a">
+              <span className="bible-flip-face bible-flip-face-front">
+                <span className="bible-flip-ornament">✦</span>
+                <BiblePageLines />
+              </span>
+              <span className="bible-flip-face bible-flip-face-back">
+                <BiblePageLines />
+              </span>
+            </span>
+            <span className="bible-flip-leaf bible-flip-leaf-b">
+              <span className="bible-flip-face bible-flip-face-front">
+                <BiblePageLines />
+              </span>
+              <span className="bible-flip-face bible-flip-face-back">
+                <span className="bible-flip-ornament">✦</span>
+                <BiblePageLines />
+              </span>
+            </span>
+            <span className="bible-flip-spine" />
           </span>
-          <span className="bible-flip-spine" />
+          <span className="bible-flip-ribbon" />
         </span>
       </span>
       <span className="bible-flip-caption">
@@ -131,10 +181,14 @@ function BibleFlip({ onOpen }) {
   );
 }
 
-function ChildPicker({ apiUrl, onPick, searchRef }) {
+function ChildPicker({ apiUrl, onPick, searchRef, onSearchingChange }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const active = query.trim().length > 0;
+    onSearchingChange?.(active);
+  }, [query, onSearchingChange]);
   useEffect(() => {
     const search = query.trim();
     if (search.length < 2) {
@@ -404,6 +458,7 @@ function Quiz({ questions, onSubmit, submitting, error }) {
 
 export default function ReadingPage({ apiUrl }) {
   const pickerSearchRef = useRef(null);
+  const [pickerSearching, setPickerSearching] = useState(false);
   const [token, setToken] = useState(urlToken);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -586,12 +641,13 @@ export default function ReadingPage({ apiUrl }) {
         <ChildPicker
           apiUrl={apiUrl}
           searchRef={pickerSearchRef}
+          onSearchingChange={setPickerSearching}
           onPick={(picked) => {
             setLoading(true);
             setToken(picked);
           }}
         />
-        <BibleFlip onOpen={openPickerSearch} />
+        <BibleFlip onOpen={openPickerSearch} paused={pickerSearching} />
       </main>
     );
   // Every path without data yet (first visit, a child just picked, a refetch in
