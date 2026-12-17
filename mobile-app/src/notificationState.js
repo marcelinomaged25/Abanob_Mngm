@@ -72,8 +72,11 @@ export function isNotificationDismissed(item, state) {
   if (!item || !state) return false;
   const id = String(item.id);
   if (state.dismissedIds?.[id]) return true;
-  const ts = notificationTimestamp(item);
-  return Boolean(state.dismissedBefore && ts && ts < state.dismissedBefore);
+  // Compare whole days: items carry either a date or a full timestamp, and mixing the two
+  // lexicographically hid same-day notices that arrived after a "clear all".
+  const ts = notificationTimestamp(item).slice(0, 10);
+  const cleared = String(state.dismissedBefore || "").slice(0, 10);
+  return Boolean(cleared && ts && ts < cleared);
 }
 
 export function isNotificationRead(item, state) {
