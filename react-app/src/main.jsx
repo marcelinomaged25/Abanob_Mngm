@@ -1,3 +1,4 @@
+// App entry: styles are imported below so component overrides win.
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
