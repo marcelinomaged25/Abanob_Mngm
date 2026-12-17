@@ -5165,7 +5165,7 @@ function FollowUpRequestsPage({ requests, request, password, reload }) {
   );
 }
 
-function NotificationComposer({ request, boys }) {
+function NotificationComposer({ request, boys, onDone }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState("all");
@@ -5236,6 +5236,7 @@ function NotificationComposer({ request, boys }) {
       setTitle("");
       setBody("");
       setSelected([]);
+      if (onDone) window.setTimeout(onDone, 1400);
     } catch (sendError) {
       setError(sendError?.message || "تعذر إرسال التنبيه");
     } finally {
@@ -5332,6 +5333,7 @@ function NotificationComposer({ request, boys }) {
 
 function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear, request, boys, loading }) {
   const unreadCount = notifications.filter((item) => !isNotificationRead(item, notificationState)).length;
+  const [composerOpen, setComposerOpen] = useState(false);
   return (
     <section className="notification-center">
       <div className="section-title-row notification-center-heading">
@@ -5343,6 +5345,9 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
           </p>
         </div>
         <div className="notification-center-actions">
+          <button className="primary-button" type="button" onClick={() => setComposerOpen(true)}>
+            إضافة تنبيه
+          </button>
           <button className="secondary-button" type="button" onClick={onMarkAllRead} disabled={!unreadCount}>
             تحديد الكل كمقروء
           </button>
@@ -5356,7 +5361,22 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
           </button>
         </div>
       </div>
-      <NotificationComposer request={request} boys={boys} />
+      {composerOpen && (
+        <div className="modal">
+          <button
+            className="modal-backdrop"
+            type="button"
+            aria-label="إغلاق إضافة التنبيه"
+            onClick={() => setComposerOpen(false)}
+          />
+          <section className="report-dialog notification-composer-dialog" role="dialog" aria-modal="true">
+            <button className="modal-close" type="button" aria-label="إغلاق" onClick={() => setComposerOpen(false)}>
+              <X size={18} />
+            </button>
+            <NotificationComposer request={request} boys={boys} onDone={() => setComposerOpen(false)} />
+          </section>
+        </div>
+      )}
       <div className="notification-feed">
         {notifications.map((item, index) => {
           const itemDay = String(item.createdAt || item.date || "").slice(0, 10);
