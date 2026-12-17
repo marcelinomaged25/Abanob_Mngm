@@ -1157,9 +1157,21 @@ api.MapGet("/visit-reports", async (int? year, string? month, NpgsqlDataSource d
 api.MapGet("/servant-report/{personId:long}", async (long personId, NpgsqlDataSource db) =>
 {
     var attendanceThrough = CairoToday();
-    // Servants' attendance is only tracked for the last 9 weeks, unlike the boys' 11.
-    var attendanceStart = attendanceThrough.AddDays(-7 * 8);
+    // Servants' attendance is only tracked for the last 9 gatherings, unlike the boys' 11.
+    // Anchor the window on the last Friday so the numerator and the denominator always cover the same weeks.
+    var lastFriday = attendanceThrough;
+    while (lastFriday.DayOfWeek != DayOfWeek.Friday) lastFriday = lastFriday.AddDays(-1);
+    var sessionDates = Enumerable.Range(0, 9).Select(offset => lastFriday.AddDays(-7 * (8 - offset))).ToList();
     await using var connection = await db.OpenConnectionAsync();
+    // A Friday whose attendance has not been taken yet is not a session the servant missed.
+    await using (var checkCommand = new NpgsqlCommand("select exists(select 1 from attendance_records where attendance_date=$1)", connection))
+    {
+        checkCommand.Parameters.AddWithValue(sessionDates[^1]);
+        var taken = (bool)(await checkCommand.ExecuteScalarAsync() ?? false);
+        if (!taken) sessionDates = Enumerable.Range(0, 9).Select(offset => lastFriday.AddDays(-7 * (9 - offset))).ToList();
+    }
+    var attendanceStart = sessionDates[0];
+    var attendanceEnd = sessionDates[^1];
     await using var personCommand = new NpgsqlCommand("select id,record_key,name,phone1,phone2,coalesce(group_number,''),coalesce(photo_url,''),role from people where id=$1 and is_active=true", connection);
     personCommand.Parameters.AddWithValue(personId);
     await using var personReader = await personCommand.ExecuteReaderAsync();
@@ -1167,24 +1179,28 @@ api.MapGet("/servant-report/{personId:long}", async (long personId, NpgsqlDataSo
     var person = new { id = personReader.GetInt64(0), recordKey = personReader.GetInt32(1), name = personReader.GetString(2), phone1 = personReader.GetString(3), phone2 = personReader.GetString(4), group = personReader.GetString(5), photoUrl = personReader.GetString(6), role = personReader.GetString(7) };
     await personReader.CloseAsync();
 
-    var attendance = new List<object>();
-    var choirCount = 0;
-    var massCount = 0;
-    await using (var command = new NpgsqlCommand("select attendance_date::text,bool_or(attendance_type='choir'),bool_or(attendance_type='mass') from attendance_records where person_id=$1 and attendance_date >= $2 and attendance_date <= $3 group by attendance_date order by attendance_date desc", connection))
+    var presentChoir = new HashSet<DateOnly>();
+    var presentMass = new HashSet<DateOnly>();
+    await using (var command = new NpgsqlCommand("select attendance_date::text,bool_or(attendance_type='choir'),bool_or(attendance_type='mass') from attendance_records where person_id=$1 and attendance_date >= $2 and attendance_date <= $3 group by attendance_date", connection))
     {
         command.Parameters.AddWithValue(personId);
         command.Parameters.AddWithValue(attendanceStart);
-        command.Parameters.AddWithValue(attendanceThrough);
+        command.Parameters.AddWithValue(attendanceEnd);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
-            var choir = reader.GetBoolean(1);
-            var mass = reader.GetBoolean(2);
-            if (choir) choirCount++;
-            if (mass) massCount++;
-            attendance.Add(new { date = reader.GetString(0), choir, mass });
+            var attendedOn = DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            if (reader.GetBoolean(1)) presentChoir.Add(attendedOn);
+            if (reader.GetBoolean(2)) presentMass.Add(attendedOn);
         }
     }
+    // Every gathering in the window is listed, so a missed Friday shows up as an absence instead of disappearing.
+    var attendance = sessionDates
+        .OrderByDescending(date => date)
+        .Select(date => new { date = date.ToString("yyyy-MM-dd"), choir = presentChoir.Contains(date), mass = presentMass.Contains(date) })
+        .ToList();
+    var choirCount = attendance.Count(row => row.choir);
+    var massCount = attendance.Count(row => row.mass);
 
     // The same name key the rest of the API uses: call rows carry the servant name, not an id.
     static string Key(string column) => $"regexp_replace(translate({column},'إأآ','ااا'),'\\s+','','g')";
@@ -1228,8 +1244,8 @@ api.MapGet("/servant-report/{personId:long}", async (long personId, NpgsqlDataSo
         }
     }
 
-    var summary = new { choir = choirCount, mass = massCount, sessions = 9, calls = callRows.Count, weeks = weeks.Count };
-    return Results.Ok(new { person, attendance, attendanceSummary = summary, weeks, callDays });
+    var summary = new { choir = choirCount, mass = massCount, sessions = attendance.Count, calls = callRows.Count, weeks = weeks.Count };
+    return Results.Ok(new { person, attendance, sessions = attendance, attendanceSummary = summary, weeks, callDays });
 });
 
 api.MapGet("/history/{personId:long}", async (long personId, NpgsqlDataSource db) =>
