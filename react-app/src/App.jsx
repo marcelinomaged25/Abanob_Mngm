@@ -7253,7 +7253,7 @@ function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServant
                 <tr>
                   <th>الاسم</th>
                   {scope === "servant" ? (
-                    <th>الالتزام</th>
+                    <th style={{ textAlign: "center" }}>الالتزام</th>
                   ) : (
                     <>
                       <th>آخر حضور خورس</th>
