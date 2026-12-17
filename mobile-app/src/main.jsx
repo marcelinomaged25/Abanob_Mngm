@@ -4,6 +4,7 @@ import App from "./App.jsx";
 import ChatMascot from "./ChatMascot.jsx";
 import DictationLayer from "./dictation.jsx";
 import { setupNative } from "./native.js";
+import { installNativeSpeech } from "./nativeSpeech.js";
 import "./styles.css";
 import "./theme.css";
 import "./mobile-perf.css";
@@ -48,6 +49,7 @@ class AppBoundary extends React.Component {
 }
 
 void setupNative();
+installNativeSpeech();
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
