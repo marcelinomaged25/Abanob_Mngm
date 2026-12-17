@@ -7319,7 +7319,7 @@ function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServant
                         )}
                       </td>
                       {scope === "servant" ? (
-                        <td>
+                        <td style={{ textAlign: "center" }}>
                           <span
                             className={`servant-activity-badge ${activityLabel(row) === "نشط" ? "active" : activityLabel(row) === "متوسط" ? "medium" : "inactive"}`}
                           >
