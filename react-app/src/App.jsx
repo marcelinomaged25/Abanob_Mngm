@@ -7783,29 +7783,48 @@ function reportPersonDraft(person) {
 }
 const reportCellButtonStyle = { border: 0, cursor: "pointer", fontFamily: "inherit" };
 
+const weekState = (week) => {
+  const total = Number(week.total) || 0;
+  const followed = Number(week.followed) || 0;
+  if (total > 0 && followed >= total) return "full";
+  if (followed > 0) return "partial";
+  return "none";
+};
+const weekStateIcon = (week) => {
+  const state = weekState(week);
+  if (state === "full") return "✅";
+  if (state === "partial") return "🟡";
+  return "😡";
+};
 function ServantReportModal({ report, close }) {
   const person = report.person;
   const summary = report.attendanceSummary || {};
   const attendance = report.attendance || [];
   const weeks = report.weeks || [];
   const callDays = report.callDays || [];
+  const [tab, setTab] = useState("followup");
+  const tabs = [
+    { key: "followup", label: "الافتقاد" },
+    { key: "attendance", label: "سجل الحضور" },
+    { key: "calls", label: "مين اتصل بمين" },
+  ];
   return (
     <div className="modal">
       <button className="modal-backdrop" aria-label="إغلاق تقرير الخادم" onClick={close} />
-      <section className="report-dialog" role="dialog" aria-modal="true">
+      <section className="report-dialog servant-report-dialog" role="dialog" aria-modal="true">
         <button className="modal-close" aria-label="إغلاق" onClick={close}>
           <X size={18} />
         </button>
-        <div className="report-person-block">
+        <div className="report-person-block servant-report-head">
           <p className="section-kicker">التقرير التفصيلي للخادم</p>
           <h2 className="report-person-heading">
-            <PersonAvatar person={person} name={person.name} size="large" />
+            <PersonAvatar person={person} name={person.name} size="medium" />
             {person.name}
           </h2>
-        </div>
-        <div className="report-meta">
-          {person.group ? `الجروب ${person.group}` : "من غير جروب"} · {person.phone1 || "بدون رقم"}
-          {person.phone2 ? ` · ${person.phone2}` : ""}
+          <div className="report-meta">
+            {person.group ? `الجروب ${person.group}` : "من غير جروب"} · {person.phone1 || "بدون رقم"}
+            {person.phone2 ? ` · ${person.phone2}` : ""}
+          </div>
         </div>
         <div className="report-summary">
           <span>
@@ -7818,101 +7837,137 @@ function ServantReportModal({ report, close }) {
             اتصالات: <strong>{summary.calls || 0}</strong>
           </span>
         </div>
-        <p className="report-period">الأسبوع ده والأسابيع اللي قبله: اتصل بكام من كام</p>
-        <div className="report-table-wrap">
-          <table className="report-table">
-            <thead>
-              <tr>
-                <th>الأسبوع</th>
-                <th>الجروب</th>
-                <th>اتصل بكام من كام</th>
-              </tr>
-            </thead>
-            <tbody>
-              {weeks.length ? (
-                weeks.map((week) => (
-                  <tr key={week.weekStart}>
-                    <td>
-                      <strong className="report-date-value">{dateLabel(week.weekStart)}</strong>
-                      <small className="report-friday-label">لـ {dateLabel(week.weekEnd)}</small>
-                    </td>
-                    <td>{week.group || "—"}</td>
-                    <td>
-                      {week.hasAssignment ? (
-                        `${week.followed} من ${week.total}`
-                      ) : (
-                        <span className="report-mini-status muted">مفيش توزيع مسجل للأسبوع ده</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="3">مفيش أسابيع متابعة مسجلة للخادم ده</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+        <div className="segmented-control servant-report-tabs" role="tablist">
+          {tabs.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.key}
+              className={tab === item.key ? "active" : ""}
+              onClick={() => setTab(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-        <p className="report-period">حضوره هو</p>
-        <div className="report-table-wrap">
-          <table className="report-table">
-            <thead>
-              <tr>
-                <th>التاريخ</th>
-                <th>اليوم</th>
-                <th>خورس</th>
-                <th>قداس</th>
-              </tr>
-            </thead>
-            <tbody>
-              {attendance.length ? (
-                attendance.map((row) => (
-                  <tr key={row.date}>
-                    <td>
-                      <strong className="report-date-value">{dateLabel(row.date)}</strong>
-                    </td>
-                    <td>{weekdayLabel(row.date)}</td>
-                    <td>{row.choir ? "حضر" : "غائب"}</td>
-                    <td>{row.mass ? "حضر" : "غائب"}</td>
-                  </tr>
-                ))
-              ) : (
+        {tab === "followup" && (
+          <div className="report-table-wrap">
+            <table className="report-table">
+              <thead>
                 <tr>
-                  <td colSpan="4">مفيش حضور مسجل للخادم ده</td>
+                  <th>الأسبوع</th>
+                  <th>الجروب</th>
+                  <th>اتصل بكام من كام</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <p className="report-period">أيام الاتصال والولاد اللي اتصل بيهم</p>
-        <div className="report-table-wrap">
-          <table className="report-table">
-            <thead>
-              <tr>
-                <th>التاريخ</th>
-                <th>الأولاد</th>
-              </tr>
-            </thead>
-            <tbody>
-              {callDays.length ? (
-                callDays.map((day) => (
-                  <tr key={day.date}>
-                    <td>
-                      <strong className="report-date-value">{dateLabel(day.date)}</strong>
-                      <small className="report-friday-label">{weekdayLabel(day.date)}</small>
-                    </td>
-                    <td>{day.boys.map((boy) => boy.name).join(" · ")}</td>
+              </thead>
+              <tbody>
+                {weeks.length ? (
+                  weeks.map((week) => (
+                    <tr key={week.weekStart}>
+                      <td>
+                        <strong className="report-date-value">{dateLabel(week.weekStart)}</strong>
+                        <small className="report-friday-label">لـ {dateLabel(week.weekEnd)}</small>
+                      </td>
+                      <td>{week.group || "—"}</td>
+                      <td>
+                        {week.hasAssignment ? (
+                          <span className={`servant-call-state ${weekState(week)}`}>
+                            <span aria-hidden="true">{weekStateIcon(week)}</span>
+                            {`${week.followed} من ${week.total}`}
+                          </span>
+                        ) : (
+                          <span className="report-mini-status muted">مفيش توزيع مسجل للأسبوع ده</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="3">مفيش أسابيع متابعة مسجلة للخادم ده</td>
                   </tr>
-                ))
-              ) : (
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {tab === "attendance" && (
+          <div className="report-table-wrap">
+            <table className="report-table">
+              <thead>
                 <tr>
-                  <td colSpan="2">مفيش اتصالات مسجلة للخادم ده</td>
+                  <th>التاريخ</th>
+                  <th>اليوم</th>
+                  <th>خورس</th>
+                  <th>قداس</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {attendance.length ? (
+                  attendance.map((row) => (
+                    <tr key={row.date}>
+                      <td>
+                        <strong className="report-date-value">{dateLabel(row.date)}</strong>
+                      </td>
+                      <td>{weekdayLabel(row.date)}</td>
+                      <td>
+                        <span className={`servant-state ${row.choir ? "present" : "absent"}`}>
+                          {row.choir ? "حضر" : "غائب"}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`servant-state ${row.mass ? "present" : "absent"}`}>
+                          {row.mass ? "حضر" : "غائب"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="4">مفيش حضور مسجل في آخر ٩ أسابيع</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {tab === "calls" && (
+          <div className="report-table-wrap">
+            <table className="report-table">
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>الأولاد</th>
+                </tr>
+              </thead>
+              <tbody>
+                {callDays.length ? (
+                  callDays.map((day) => (
+                    <tr key={day.date}>
+                      <td>
+                        <strong className="report-date-value">{dateLabel(day.date)}</strong>
+                        <small className="report-friday-label">{weekdayLabel(day.date)}</small>
+                      </td>
+                      <td>
+                        <div className="servant-call-names">
+                          {day.boys.map((boy) => (
+                            <span key={boy.id} className="servant-call-name">
+                              {boy.name}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="2">مفيش اتصالات مسجلة للخادم ده</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );
