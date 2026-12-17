@@ -11671,3 +11671,219 @@ textarea {
     font-size: 14px;
   }
 }
+
+/* Report modal: address spacing, birth date, photo upload, reading progress, birthday greeting. */
+.report-birth-date {
+  margin-top: 4px;
+}
+.report-address-row {
+  margin: 10px 0 0;
+}
+.report-address-row .map-address-link {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+}
+.report-person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 6px;
+}
+.report-edit-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.report-photo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.report-photo-label {
+  font-weight: 700;
+  color: var(--navy);
+  font-size: 13px;
+}
+.report-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.report-photo-preview,
+.report-photo-placeholder {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--brand-gold, #dcae2d);
+  background: #f1f3f8;
+}
+.report-photo-placeholder {
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.report-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.report-photo-button {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  margin: 0;
+}
+.report-photo-button.is-busy {
+  opacity: 0.65;
+  cursor: progress;
+}
+.report-photo-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+.report-reading {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #dbe3f5;
+  border-radius: 10px;
+  background: var(--blue-soft);
+}
+.report-reading-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+.report-reading-head strong {
+  color: var(--blue-dark);
+  font-size: 15px;
+}
+.report-reading-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #d7e0f5;
+  overflow: hidden;
+}
+.report-reading-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brand-gold, #dcae2d), #f0cf6a);
+}
+.report-reading small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.birthday-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border: 1px solid #e3c87a;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #0b2147 0%, #12305f 62%, #1a3f7a 100%);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+.birthday-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(220, 174, 45, 0.18);
+  border: 1px solid rgba(220, 174, 45, 0.55);
+  font-size: 22px;
+}
+.birthday-banner-text {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 240px;
+}
+.birthday-banner-text strong {
+  font-size: 17px;
+  color: #f7e3a1;
+}
+.birthday-banner-text small {
+  color: #d5def0;
+  font-size: 13px;
+}
+.birthday-banner-open {
+  border: 1px solid var(--brand-gold, #dcae2d);
+  background: var(--brand-gold, #dcae2d);
+  color: #0b2147;
+  font-weight: 800;
+  border-radius: 10px;
+  padding: 9px 16px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.birthday-banner-open:hover {
+  background: var(--brand-gold-hover, #edc344);
+}
+.birthday-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px auto 0;
+  padding: 16px 18px;
+  width: min(920px, 100%);
+  border: 1px solid #e3c87a;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #0b2147 0%, #12305f 62%, #1a3f7a 100%);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+.birthday-card strong {
+  display: block;
+  color: #f7e3a1;
+  font-size: 17px;
+}
+.birthday-card small {
+  color: #d5def0;
+  font-size: 13px;
+}
+.birthday-card-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(220, 174, 45, 0.18);
+  border: 1px solid rgba(220, 174, 45, 0.55);
+  font-size: 22px;
+}
+@media (max-width: 700px) {
+  .report-dialog {
+    padding: 20px 16px;
+  }
+  .report-address-row {
+    margin-top: 8px;
+  }
+  .report-person-actions {
+    margin-top: 14px;
+  }
+  .birthday-banner {
+    padding: 14px;
+  }
+  .birthday-banner-text strong {
+    font-size: 15px;
+  }
+  .report-reading-head {
+    font-size: 12px;
+  }
+}

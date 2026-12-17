@@ -119,6 +119,11 @@ const followUpNeedPercent = (person) => {
   const activity = attendance * 2 + followUp;
   return Math.max(0, 100 - Math.min(100, activity * 10));
 };
+const READING_PLAN_CHAPTERS = 260;
+const isBirthdayToday = (value) => {
+  const date = String(value || "").slice(0, 10);
+  return date.length === 10 && date.slice(5) === today().slice(5);
+};
 const dateLabel = (value) =>
   value
     ? new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(
@@ -397,6 +402,7 @@ export default function App() {
     loadNotificationState(servantNotificationStorageKey(sessionStorage.getItem("choir-username") || "admin")),
   );
   const alertedServantIdsRef = useRef(new Set());
+  const readingProgressRef = useRef(null);
   const [notificationPermission, setNotificationPermission] = useState(() =>
     isNative ? "default" : "Notification" in window ? Notification.permission : "unsupported",
   );
@@ -1223,10 +1229,59 @@ export default function App() {
     await refreshReport(personId);
   }
 
+  async function saveReportPhoto(personId, file) {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("upload_preset", "abanob_uploads");
+    const response = await fetch("https://api.cloudinary.com/v1_1/jtzr0bnj/image/upload", {
+      method: "POST",
+      body,
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.secure_url) {
+      throw new Error(result.error?.message || "تعذر رفع الصورة");
+    }
+    await request(`/api/people/${personId}/photo`, {
+      method: "PATCH",
+      body: JSON.stringify({ photoUrl: result.secure_url }),
+    });
+    await refreshReport(personId);
+    return result.secure_url;
+  }
+
+  const loadReadingProgress = useCallback(
+    async (personId) => {
+      if (!readingProgressRef.current) {
+        const data = await request("/api/reading-quiz/followup");
+        readingProgressRef.current = new Map((data.kids || []).map((kid) => [kid.id, kid]));
+      }
+      const kid = readingProgressRef.current.get(personId);
+      const chaptersRead = Number(kid?.chaptersRead || 0);
+      const total = READING_PLAN_CHAPTERS;
+      return {
+        chaptersRead,
+        total,
+        percent: Math.max(chaptersRead ? 4 : 0, Math.min(100, Math.round((chaptersRead * 100) / total))),
+        lastRead: kid?.lastRead || "",
+      };
+    },
+    [request],
+  );
+
   function refreshAfterReportEdit() {
     if (mode === "attendance" || mode === "visit" || mode === "call") return;
     load(mode);
   }
+
+  const birthdaysToday = useMemo(() => {
+    const key = today().slice(5);
+    return (state.rows || []).filter(
+      (row) =>
+        row.role !== "servant" &&
+        row.birthDate &&
+        String(row.birthDate).slice(5) === key,
+    );
+  }, [state.rows]);
 
   async function openReport(person) {
     try {
@@ -1604,6 +1659,7 @@ export default function App() {
         {mode === "home" && (
           <HomeDashboard
             dashboard={dashboard}
+            birthdays={birthdaysToday}
             dashboardDate={dashboardDate}
             setDashboardDate={(date) => {
               setDashboardDate(date);
@@ -1770,6 +1826,8 @@ export default function App() {
             close={() => setReport(null)}
             saveEntry={saveHistoryEntry}
             savePerson={saveReportPerson}
+            savePhoto={saveReportPhoto}
+            loadReading={loadReadingProgress}
             onSaved={refreshAfterReportEdit}
           />
         )}
@@ -4487,6 +4545,17 @@ function PublicAttendancePage({ token }) {
   return (
     <main className="public-report-page">
       <PublicNavigation subtitle="تقرير حضور الخورس والقداس" />
+      {isBirthdayToday(data.person.birthDate) && (
+        <div className="birthday-card public-birthday-card">
+          <span className="birthday-card-icon" aria-hidden="true">
+            🎂
+          </span>
+          <div>
+            <strong>كل سنة وانت طيب يا {data.person.name}</strong>
+            <small>سنة حلوة مع يسوع</small>
+          </div>
+        </div>
+      )}
       <section className="public-student-heading">
         <div>
           <p className="section-kicker">تقرير حضور المخدوم</p>
@@ -5567,6 +5636,7 @@ function HomeDashboard({
   trendMonth,
   setTrendMonth,
   openReport,
+  birthdays = [],
 }) {
   const [selectedMetric, setSelectedMetric] = useState(null);
   const daily = dashboard.dailySummary || { total: 0, choirPresent: 0, massPresent: 0 };
@@ -5617,6 +5687,30 @@ function HomeDashboard({
   ];
   return (
     <section className="home-dashboard">
+      {birthdays.length > 0 && (
+        <section className="birthday-banner" aria-label="أعياد ميلاد اليوم">
+          <span className="birthday-banner-icon" aria-hidden="true">
+            🎂
+          </span>
+          <div className="birthday-banner-text">
+            <strong>
+              {birthdays.length === 1
+                ? `كل سنة وانت طيب يا ${birthdays[0].name}`
+                : `كل سنة وانتم طيبين: ${birthdays.map((row) => row.name).join(" · ")}`}
+            </strong>
+            <small>سنة حلوة مع يسوع</small>
+          </div>
+          {birthdays.length === 1 && (
+            <button
+              type="button"
+              className="birthday-banner-open"
+              onClick={() => openReport(birthdays[0])}
+            >
+              افتح التقرير
+            </button>
+          )}
+        </section>
+      )}
       <div className="dashboard-hero">
         <div>
           <p className="section-kicker">لوحة حضور اليوم</p>
@@ -7662,11 +7756,13 @@ function reportPersonDraft(person) {
 }
 const reportCellButtonStyle = { border: 0, cursor: "pointer", fontFamily: "inherit" };
 
-function ReportModal({ report, close, saveEntry, savePerson, onSaved }) {
+function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadReading, onSaved }) {
   const summary = report.attendanceSummary;
   const person = report.person;
   const [editing, setEditing] = useState(false);
   const [busyKey, setBusyKey] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [reading, setReading] = useState(null);
   const [feedback, setFeedback] = useState({ tone: "", text: "" });
   const [draft, setDraft] = useState(() => reportPersonDraft(person));
   const canEditPerson = person.role !== undefined;
@@ -7675,6 +7771,21 @@ function ReportModal({ report, close, saveEntry, savePerson, onSaved }) {
     setEditing(false);
     setFeedback({ tone: "", text: "" });
   }, [person.id]);
+  useEffect(() => {
+    let alive = true;
+    setReading(null);
+    if (!loadReading) return undefined;
+    loadReading(person.id)
+      .then((value) => {
+        if (alive) setReading(value);
+      })
+      .catch(() => {
+        if (alive) setReading(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [person.id, loadReading]);
   const eventByDate = useMemo(
     () => new Map(report.events.map((event) => [event.date, event])),
     [report.events],
@@ -7705,6 +7816,23 @@ function ReportModal({ report, close, saveEntry, savePerson, onSaved }) {
       setFeedback({ tone: "error", text: saveError.message });
     } finally {
       setBusyKey("");
+    }
+  }
+  async function uploadPhoto(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+    if (!file || !savePhoto) return;
+    setPhotoBusy(true);
+    setFeedback({ tone: "", text: "" });
+    try {
+      const photoUrl = await savePhoto(person.id, file);
+      setDraft((current) => ({ ...current, photoUrl }));
+      setFeedback({ tone: "ok", text: "تم رفع الصورة" });
+      if (onSaved) onSaved();
+    } catch (uploadError) {
+      setFeedback({ tone: "error", text: uploadError.message });
+    } finally {
+      setPhotoBusy(false);
     }
   }
   async function toggleEntry(date, kind, value) {
@@ -7771,27 +7899,31 @@ function ReportModal({ report, close, saveEntry, savePerson, onSaved }) {
           الجروب {report.person.group || "غير مرتبط"} · {report.person.phone1 || "بدون رقم"}
           {report.person.phone2 ? ` · ${report.person.phone2}` : ""}
         </div>
+        {report.person.birthDate && (
+          <div className="report-meta report-birth-date">
+            تاريخ الميلاد {dateLabel(report.person.birthDate)}
+          </div>
+        )}
         {report.person.address && (
-          <a
-            className="map-address-link"
-            href={mapsSearchUrl(report.person.address)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <MapPin size={16} />
-            <span>{report.person.address}</span>
-          </a>
+          <div className="report-address-row">
+            <a
+              className="map-address-link"
+              href={mapsSearchUrl(report.person.address)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <MapPin size={16} />
+              <span>{report.person.address}</span>
+            </a>
+          </div>
         )}
         {canEditPerson && !editing && (
-          <button
-            type="button"
-            className="cancel-button"
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 12 }}
-            onClick={() => setEditing(true)}
-          >
-            <Pencil size={15} />
-            تعديل بيانات المخدوم
-          </button>
+          <div className="report-person-actions">
+            <button type="button" className="cancel-button report-edit-button" onClick={() => setEditing(true)}>
+              <Pencil size={15} />
+              تعديل بيانات المخدوم
+            </button>
+          </div>
         )}
         {editing && (
           <form className="person-form" style={{ marginTop: 12 }} onSubmit={submitPerson}>
@@ -7807,6 +7939,39 @@ function ReportModal({ report, close, saveEntry, savePerson, onSaved }) {
               العنوان
               <input value={draft.address} onChange={field("address")} />
             </label>
+            <div className="form-wide report-photo-field">
+              <span className="report-photo-label">صورة المخدوم</span>
+              <div className="report-photo-row">
+                {draft.photoUrl ? (
+                  <img className="report-photo-preview" src={draft.photoUrl} alt="صورة المخدوم" />
+                ) : (
+                  <span className="report-photo-placeholder">{person.name.slice(0, 1)}</span>
+                )}
+                <div className="report-photo-actions">
+                  <label className={`secondary-button report-photo-button${photoBusy ? " is-busy" : ""}`}>
+                    {photoBusy ? "جاري رفع الصورة..." : draft.photoUrl ? "تغيير الصورة" : "رفع صورة"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      disabled={photoBusy}
+                      onChange={uploadPhoto}
+                    />
+                  </label>
+                  {draft.photoUrl && (
+                    <button
+                      type="button"
+                      className="cancel-button"
+                      disabled={photoBusy}
+                      onClick={() => setDraft((current) => ({ ...current, photoUrl: "" }))}
+                    >
+                      إزالة الصورة
+                    </button>
+                  )}
+                </div>
+              </div>
+              <small className="report-photo-hint">إزالة الصورة تتسجل مع «حفظ البيانات».</small>
+            </div>
             <div className="form-actions">
               <button className="primary-button" disabled={busyKey === "person"}>
                 {busyKey === "person" ? "جاري الحفظ" : "حفظ البيانات"}
@@ -7860,6 +8025,26 @@ function ReportModal({ report, close, saveEntry, savePerson, onSaved }) {
             اتصالات: <strong>{report.events.filter((event) => event.called).length}</strong>
           </span>
         </div>
+        {reading && (
+          <div className="report-reading">
+            <div className="report-reading-head">
+              <span>القراءة</span>
+              <strong>
+                {reading.chaptersRead} من {reading.total} إصحاح
+              </strong>
+            </div>
+            <div className="report-reading-bar" role="presentation">
+              <span style={{ width: `${reading.percent}%` }} />
+            </div>
+            <small>
+              {reading.chaptersRead
+                ? `حل ${reading.chaptersRead} إصحاح${
+                    reading.lastRead ? ` · آخر قراءة ${dateLabel(reading.lastRead)}` : ""
+                  }`
+                : "لسه ماحلش أي إصحاح"}
+            </small>
+          </div>
+        )}
         <p className="report-period" style={{ marginTop: 0 }}>
           اضغط على أي حالة في الجدول لتعديلها فورًا.
         </p>
