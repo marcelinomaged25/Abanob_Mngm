@@ -104,6 +104,13 @@ function recognitionCtor() {
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 }
 
+/** The installed app has no Web Speech API; nativeSpeech.js installs this bridge. */
+function nativeBridge() {
+  if (typeof window === "undefined") return null;
+  const bridge = window.__nativeSpeech;
+  return bridge && typeof bridge.start === "function" ? bridge : null;
+}
+
 /** Free-text fields only: text/search inputs and textareas. */
 function isFreeTextField(el) {
   if (!el || el.nodeType !== 1) return false;
@@ -151,6 +158,7 @@ export default function DictationLayer() {
 
   const fieldRef = useRef(null);
   const recRef = useRef(null);
+  const nativeRef = useRef(null);
   const sessionRef = useRef(null);
   const wantRef = useRef(false);
   const restartsRef = useRef(0);
@@ -165,6 +173,15 @@ export default function DictationLayer() {
 
   const stop = useCallback((reason) => {
     wantRef.current = false;
+    const bridge = nativeRef.current;
+    nativeRef.current = null;
+    if (bridge) {
+      try {
+        bridge.stop();
+      } catch {
+        /* nothing was listening */
+      }
+    }
     const rec = recRef.current;
     recRef.current = null;
     if (rec) {
@@ -184,16 +201,11 @@ export default function DictationLayer() {
 
   const start = useCallback(() => {
     const Ctor = recognitionCtor();
+    const bridge = Ctor ? null : nativeBridge();
     const el = fieldRef.current;
-    if (!Ctor || !el) return;
+    if ((!Ctor && !bridge) || !el) return;
 
     stop("switch");
-    const rec = new Ctor();
-    rec.lang = LANG;
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-
     sessionRef.current = { el, base: el.value, finals: [], interim: "", written: el.value };
 
     const render = () => {
@@ -209,6 +221,69 @@ export default function DictationLayer() {
       session.written = next;
       if (session.el.value !== next) writeValue(session.el, next);
     };
+
+    const fail = (code) => {
+      stop("error");
+      if (code === "no-speech") return;
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        flash("الميكروفون مقفول. اسمح للموقع باستخدام الميكروفون من إعدادات المتصفح وجرّب تاني.");
+      } else if (code === "audio-capture") {
+        flash("مفيش ميكروفون متاح على الجهاز ده.");
+      } else if (code === "network") {
+        flash("تحويل الكلام محتاج إنترنت. اتأكد من الاتصال وجرّب تاني.");
+      } else {
+        flash("حصلت مشكلة في الإملاء. جرّب تاني.");
+      }
+    };
+
+    // Inside the installed app: the phone's own recogniser, through the bridge.
+    if (bridge) {
+      const handlers = {
+        onLive: (text) => {
+          const session = sessionRef.current;
+          if (!session) return;
+          session.finals = [];
+          session.interim = text || "";
+          render();
+        },
+        onCommit: (text) => {
+          const session = sessionRef.current;
+          if (!session) return;
+          session.finals = text ? [text] : [];
+          session.interim = "";
+          render();
+        },
+        onError: fail,
+        onEnd: () => {
+          if (!wantRef.current) {
+            setListening(false);
+            return;
+          }
+          if (restartsRef.current >= 40 || document.activeElement !== fieldRef.current) {
+            stop("end");
+            return;
+          }
+          restartsRef.current += 1;
+          window.setTimeout(() => {
+            const again = nativeRef.current;
+            if (!wantRef.current || !again) return;
+            again.start(handlers);
+          }, 250);
+        },
+      };
+      nativeRef.current = bridge;
+      wantRef.current = true;
+      restartsRef.current = 0;
+      setListening(true);
+      bridge.start(handlers);
+      return;
+    }
+
+    const rec = new Ctor();
+    rec.lang = LANG;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
 
     rec.onresult = (event) => {
       const session = sessionRef.current;
@@ -228,20 +303,7 @@ export default function DictationLayer() {
     rec.onerror = (event) => {
       const code = event?.error || "";
       if (code === "aborted") return;
-      if (code === "no-speech") return;
-      if (code === "not-allowed" || code === "service-not-allowed") {
-        stop("error");
-        flash("الميكروفون مقفول. اسمح للموقع باستخدام الميكروفون من إعدادات المتصفح وجرّب تاني.");
-      } else if (code === "audio-capture") {
-        stop("error");
-        flash("مفيش ميكروفون متاح على الجهاز ده.");
-      } else if (code === "network") {
-        stop("error");
-        flash("تحويل الكلام محتاج إنترنت. اتأكد من الاتصال وجرّب تاني.");
-      } else {
-        stop("error");
-        flash("حصلت مشكلة في الإملاء. جرّب تاني.");
-      }
+      fail(code);
     };
 
     rec.onend = () => {
@@ -281,7 +343,7 @@ export default function DictationLayer() {
 
   // Support check + focus tracking.
   useEffect(() => {
-    if (!recognitionCtor()) return undefined;
+    if (!recognitionCtor() && !nativeBridge()) return undefined;
     setSupported(true);
 
     const onFocusIn = (event) => {
@@ -302,9 +364,14 @@ export default function DictationLayer() {
       }, 140);
     };
 
+    const onNativeReady = () => {
+      if (nativeBridge()) setSupported(true);
+    };
+    window.addEventListener("native-speech-ready", onNativeReady);
     document.addEventListener("focusin", onFocusIn, true);
     document.addEventListener("focusout", onFocusOut, true);
     return () => {
+      window.removeEventListener("native-speech-ready", onNativeReady);
       document.removeEventListener("focusin", onFocusIn, true);
       document.removeEventListener("focusout", onFocusOut, true);
       stop("unmount");
@@ -386,7 +453,7 @@ export default function DictationLayer() {
     event.preventDefault();
     const el = fieldRef.current;
     if (!el) return;
-    if (recRef.current) {
+    if (recRef.current || nativeRef.current) {
       stop("user");
       return;
     }
