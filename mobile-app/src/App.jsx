@@ -1466,32 +1466,10 @@ export default function App() {
           {navItem("visit", <Home size={17} />, "الافتقاد")}
           {navItem("stray", <img className="sheep-icon" src="/sheep-icon.svg" alt="" />, "الخروف الضال")}
           {navItem("history", <Users size={17} />, "أفراد الخورس")}
-          {navItem("people", <Pencil size={17} />, "إدارة الخورس")}
           {navItem("content-admin", <BookOpen size={17} />, "إدارة الأنشطة")}
           {navItem("evaluation", <Star size={17} />, "تقييم الأولاد")}
           {navItem("qr-print", <QrCode size={17} />, "QR الأولاد")}
-          <button
-            className={`sidebar-item notification-item ${mode === "notifications" ? "active" : ""}`}
-            type="button"
-            onClick={() => {
-              setMobileNavOpen(false);
-              openNotifications();
-            }}
-            title={
-              notificationPermission === "granted"
-                ? "مركز التنبيهات · إشعارات المتصفح مفعّلة"
-                : "مركز التنبيهات · تفعيل إشعارات المتصفح"
-            }
-          >
-            <Bell size={17} />
-            <span>التنبيهات</span>
-            {unreadNotificationCount > 0 && (
-              <b className="notification-count">
-                {Math.min(99, unreadNotificationCount)}
-                {unreadNotificationCount > 99 ? "+" : ""}
-              </b>
-            )}
-          </button>
+
           {navItem("analytics", <BarChart3 size={17} />, "تحليلات الخدمة")}
         </nav>
         <div className="sidebar-footer">
@@ -1553,6 +1531,21 @@ export default function App() {
                 <Copy size={14} />
               </button>
             )}
+            <button
+              className="topbar-bell"
+              type="button"
+              onClick={() => openNotifications()}
+              aria-label="التنبيهات"
+              title="مركز التنبيهات"
+            >
+              <Bell size={17} />
+              {unreadNotificationCount > 0 && (
+                <b className="notification-count">
+                  {Math.min(99, unreadNotificationCount)}
+                  {unreadNotificationCount > 99 ? "+" : ""}
+                </b>
+              )}
+            </button>
             <span className="save-state">
               {loading ? "جاري التحميل" : busy ? "جاري الحفظ" : notice || "جاهز"}
             </span>
@@ -1863,6 +1856,7 @@ export default function App() {
             setQuery={setQuery}
             openReport={openReport}
             openServantReport={openServantReport}
+            openPeople={() => switchMode("people")}
             loading={loading}
             request={request}
           />
@@ -7087,7 +7081,7 @@ function AttendanceCommentPanel({ rows, checks, date, type, save, remove, busy }
   );
 }
 
-function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServantReport, loading }) {
+function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServantReport, openPeople, loading }) {
   const [scope, setScope] = useState("boy");
   const [showStats, setShowStats] = useState(false);
   const [servantPassword, setServantPassword] = useState("");
@@ -7158,6 +7152,14 @@ function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServant
               onClick={openServantReports}
             >
               الخدام
+            </button>
+            <button
+              type="button"
+              className="manage-people-link"
+              title="إضافة الخدام وتعديل بياناتهم"
+              onClick={() => openPeople && openPeople()}
+            >
+              إدارة الخورس
             </button>
           </div>
           <h2>{scope === "boy" ? "تقارير المخدومين" : "تقارير الخدام"}</h2>
