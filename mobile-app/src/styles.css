@@ -11922,3 +11922,49 @@ textarea {
 .manage-people-link {
   white-space: nowrap;
 }
+
+/* One coherent toolbar row: label, tabs, count, search and export sit together */
+.table-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 17px;
+}
+.table-title-row > div:first-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.table-title-row .section-kicker {
+  margin: 0;
+}
+.table-title-row h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  white-space: nowrap;
+}
+.table-title-row .table-actions,
+.table-title-row .people-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  flex: 0 1 auto;
+}
+.table-title-row .search-box {
+  width: min(320px, 100%);
+}
+@media (max-width: 720px) {
+  .table-title-row {
+    align-items: stretch;
+  }
+  .table-title-row > div:first-child {
+    justify-content: flex-start;
+  }
+  .table-title-row .search-box {
+    width: 100%;
+  }
+}
