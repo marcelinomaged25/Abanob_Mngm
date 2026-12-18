@@ -1206,6 +1206,35 @@
   border-color: rgba(255, 255, 255, 0.16);
 }
 
+/* محرّر الأسئلة: مفيش عنصر يوسّع اللوحة عن عرض الشاشة (المحدّدات والاختيارات بتاخد عرضها الداخلي) */
+.rq-layout,
+.rq-layout > *,
+.rq-picker,
+.rq-panel,
+.rq-picker label,
+.rq-form,
+.rq-form label,
+.rq-form-row > * {
+  min-width: 0;
+}
+.rq-picker select,
+.rq-plan select,
+.rq-picker input,
+.rq-plan input,
+.rq-form > label input,
+.rq-form > label select,
+.rq-form > label textarea,
+.rq-form-row input,
+.rq-form-row select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.rq-chapters {
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+}
+
 @media (max-width: 820px) {
   /* شاشة الموبايل: الهيدر والخطة بيتحوّلوا لعمود واحد بدل ما يتزحلقوا برّه الشاشة */
   .rq-admin .section-title-row,
@@ -1263,7 +1292,19 @@
     grid-template-columns: 1fr;
   }
   .rq-form-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rq-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rq-form {
+    padding: 12px;
+  }
+  .rq-form textarea {
+    min-height: 92px;
+  }
+  .rq-panel-actions {
+    flex-wrap: wrap;
   }
 }
 
