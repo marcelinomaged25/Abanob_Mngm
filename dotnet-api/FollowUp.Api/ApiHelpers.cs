@@ -524,6 +524,155 @@ internal static class ApiHelpers
             safe = "'" + safe;
         return $"\"{safe.Replace("\"", "\"\"")}\"";
     }
+    internal static string NormalizeSearchText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "";
+        var sb = new System.Text.StringBuilder(value.Length);
+        var lastWasSpace = true;
+        foreach (var ch in value)
+        {
+            if (ch is (>= '\u0610' and <= '\u061A') or (>= '\u064B' and <= '\u065F') or '\u0670' or (>= '\u06D6' and <= '\u06ED') or '\u0640')
+                continue;
+
+            var mapped = ch switch
+            {
+                >= '\u0660' and <= '\u0669' => (char)('0' + (ch - '\u0660')),
+                >= '\u06F0' and <= '\u06F9' => (char)('0' + (ch - '\u06F0')),
+                'إ' or 'أ' or 'آ' or 'ٱ' => 'ا',
+                'ى' or 'ئ' => 'ي',
+                'ة' => 'ه',
+                'ؤ' => 'و',
+                '-' or '_' or '/' or '\\' or '.' or ',' or '،' or '؛' or ':' or '(' or ')' or '[' or ']' or '{' or '}' => ' ',
+                _ => char.ToLowerInvariant(ch),
+            };
+
+            if (char.IsWhiteSpace(mapped))
+            {
+                if (!lastWasSpace)
+                {
+                    sb.Append(' ');
+                    lastWasSpace = true;
+                }
+            }
+            else
+            {
+                sb.Append(mapped);
+                lastWasSpace = false;
+            }
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static string StripAlPrefix(string word) =>
+        word.Length > 3 && word.StartsWith("ال", StringComparison.Ordinal) ? word[2..] : word;
+
+    private static bool WordStartsWithToken(string word, string token)
+    {
+        if (string.IsNullOrEmpty(token)) return false;
+        if (word.StartsWith(token, StringComparison.Ordinal)) return true;
+        var bareWord = StripAlPrefix(word);
+        if (!ReferenceEquals(bareWord, word) && bareWord.StartsWith(token, StringComparison.Ordinal)) return true;
+        var bareToken = StripAlPrefix(token);
+        return !ReferenceEquals(bareToken, token) && bareWord.StartsWith(bareToken, StringComparison.Ordinal);
+    }
+
+    internal static int ScoreNameSearchMatch(string? name, string? query)
+    {
+        var normalizedQuery = NormalizeSearchText(query);
+        if (normalizedQuery.Length == 0) return 1;
+
+        var normalizedName = NormalizeSearchText(name);
+        if (normalizedName.Length == 0) return 0;
+
+        if (normalizedName == normalizedQuery) return 1000;
+
+        var tokens = normalizedQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var words = normalizedName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        if (tokens.Length <= words.Length)
+        {
+            var searchFrom = 0;
+            var orderedMatch = true;
+            var firstMatchIndex = -1;
+            var exactWords = 0;
+            for (var t = 0; t < tokens.Length; t++)
+            {
+                var foundIndex = -1;
+                for (var w = searchFrom; w < words.Length; w++)
+                {
+                    if (WordStartsWithToken(words[w], tokens[t]))
+                    {
+                        foundIndex = w;
+                        break;
+                    }
+                }
+                if (foundIndex == -1)
+                {
+                    orderedMatch = false;
+                    break;
+                }
+                if (t == 0) firstMatchIndex = foundIndex;
+                if (words[foundIndex] == tokens[t] || StripAlPrefix(words[foundIndex]) == StripAlPrefix(tokens[t]))
+                    exactWords++;
+                searchFrom = foundIndex + 1;
+            }
+
+            if (orderedMatch)
+            {
+                var score = normalizedName.StartsWith(normalizedQuery, StringComparison.Ordinal) ? 900
+                    : firstMatchIndex == 0 ? 800
+                    : 700;
+                return score + Math.Min(exactWords * 15, 60);
+            }
+
+            if (tokens.Length > 1)
+            {
+                var used = new bool[words.Length];
+                var unorderedExact = 0;
+                bool Backtrack(int tokenIndex)
+                {
+                    if (tokenIndex == tokens.Length) return true;
+                    var token = tokens[tokenIndex];
+                    for (var w = 0; w < words.Length; w++)
+                    {
+                        if (used[w] || !WordStartsWithToken(words[w], token)) continue;
+                        used[w] = true;
+                        var isExact = words[w] == token || StripAlPrefix(words[w]) == StripAlPrefix(token);
+                        if (isExact) unorderedExact++;
+                        if (Backtrack(tokenIndex + 1)) return true;
+                        if (isExact) unorderedExact--;
+                        used[w] = false;
+                    }
+                    return false;
+                }
+
+                if (Backtrack(0))
+                {
+                    var score = used[0] ? 650 : 600;
+                    return score + Math.Min(unorderedExact * 15, 60);
+                }
+            }
+        }
+
+        var compactQuery = normalizedQuery.Replace(" ", "", StringComparison.Ordinal);
+        if (compactQuery.Length >= 3)
+        {
+            var compactName = normalizedName.Replace(" ", "", StringComparison.Ordinal);
+            if (compactName == compactQuery) return 950;
+            if (compactName.StartsWith(compactQuery, StringComparison.Ordinal)) return 550;
+
+            for (var start = 1; start < words.Length; start++)
+            {
+                var joined = "";
+                for (var end = start; end < words.Length && joined.Length < compactQuery.Length; end++)
+                    joined += words[end];
+                if (joined.StartsWith(compactQuery, StringComparison.Ordinal)) return 500;
+            }
+        }
+
+        return 0;
+    }
+
     internal static string NormalizeRole(string? role) => role is "servant" ? "servant" : "boy";
     internal static string NormalizeEgyptianPhone(string? value)
     {

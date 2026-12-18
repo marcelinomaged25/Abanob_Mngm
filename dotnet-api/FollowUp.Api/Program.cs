@@ -286,22 +286,31 @@ app.MapPost("/api/public/qr/{token}/followup-request", async (string token, Foll
 
 app.MapGet("/api/public/people", async (string? query, bool? servants, NpgsqlDataSource db) =>
 {
-    var search = query?.Trim() ?? "";
+    var search = NormalizeSearchText(query);
     if (search.Length < 2) return Results.Ok(Array.Empty<object>());
-    var escapedSearch = search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
     var withServants = servants == true;
     await using var connection = await db.OpenConnectionAsync();
     // The reading page also lets a servant find their own name; every other caller gets children only.
     await using var command = new NpgsqlCommand(withServants
-        ? "select name,qr_token,role from people where is_active=true and role in ('boy','servant') and name ilike $1 escape '\\' order by name limit 20"
-        : "select name,qr_token from people where is_active=true and role='boy' and name ilike $1 escape '\\' order by name limit 20", connection);
-    command.Parameters.AddWithValue($"%{escapedSearch}%");
+        ? "select name,qr_token,role from people where is_active=true and role in ('boy','servant') order by name"
+        : "select name,qr_token,role from people where is_active=true and role='boy' order by name", connection);
     await using var reader = await command.ExecuteReaderAsync();
-    var people = new List<object>();
+    var candidates = new List<(string Name, string Token, string Role, int Score)>();
     while (await reader.ReadAsync())
-        people.Add(withServants
-            ? new { name = reader.GetString(0), token = reader.GetString(1), role = reader.GetString(2) }
-            : new { name = reader.GetString(0), token = reader.GetString(1) });
+    {
+        var name = reader.GetString(0);
+        var score = ScoreNameSearchMatch(name, search);
+        if (score > 0)
+            candidates.Add((name, reader.GetString(1), reader.GetString(2), score));
+    }
+    var people = candidates
+        .OrderByDescending(item => item.Score)
+        .ThenBy(item => item.Name, StringComparer.Create(new System.Globalization.CultureInfo("ar"), ignoreCase: true))
+        .Take(20)
+        .Select(item => withServants
+            ? (object)new { name = item.Name, token = item.Token, role = item.Role }
+            : new { name = item.Name, token = item.Token })
+        .ToList();
     return Results.Ok(people);
 });
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpenCheck, CheckCircle2, ChevronRight, LoaderCircle, RefreshCw, Search, XCircle } from "lucide-react";
+import { filterAndRankPeople } from "./searchUtils.js";
 import "./reading.css";
 
 const num = (value) => String(Number(value || 0));
@@ -39,8 +40,8 @@ export default function ReadingFollowupPage({ request, onBack }) {
 
   const kids = data?.kids || [];
   const rows = useMemo(() => {
-    const search = query.trim();
-    return kids.filter((kid) => (!onlyMissing || !kid.readToday) && (!search || kid.name.includes(search)));
+    const scoped = onlyMissing ? kids.filter((kid) => !kid.readToday) : kids;
+    return filterAndRankPeople(scoped, query);
   }, [kids, onlyMissing, query]);
 
   return (

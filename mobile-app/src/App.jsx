@@ -5,6 +5,13 @@ import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import { ChristmasGreetingBanner } from "./ChristmasDecor.jsx";
 import { isChristmasSeasonActive } from "./christmasTheme.js";
+import {
+  filterAndRankByText,
+  filterAndRankPeople,
+  normalizeArabic,
+  normalizeSearchText,
+  searchMatches,
+} from "./searchUtils.js";
 const ChatPage = lazy(() => import("./ChatPage"));
 const KnowledgeAdminPage = lazy(() => import("./KnowledgeAdminPage"));
 const ReadingPage = lazy(() => import("./ReadingPage"));
@@ -226,15 +233,6 @@ const bookDownloadUrl = (value) => {
   }
   return source;
 };
-const normalizeArabic = (value) => String(value || "").replace(/[إأآ]/g, "ا");
-const normalizeSearchText = (value) =>
-  normalizeArabic(value)
-    .replace(/[ىي]/g, "ي")
-    .replace(/[ةه]/g, "ه")
-    .replace(/[\u064B-\u065F\u0670ـ]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLocaleLowerCase("ar");
 const canonicalServantName = (value) => {
   const name = String(value || "")
     .trim()
@@ -346,20 +344,6 @@ function groupTone(group) {
 
 function nameKey(value) {
   return normalizeArabic(value).trim().replace(/\s+/g, " ").toLocaleLowerCase("ar");
-}
-
-function searchableRowText(row) {
-  return normalizeArabic(
-    [row.name, row.group, row.phone1, row.phone2, row.address, row.note, row.servant, row.lastCaller]
-      .filter(Boolean)
-      .join(" "),
-  ).toLocaleLowerCase("ar");
-}
-
-function searchMatches(text, term) {
-  const normalizedText = normalizeSearchText(text);
-  const normalizedTerm = normalizeSearchText(term);
-  return !normalizedTerm || normalizedText.includes(normalizedTerm);
 }
 
 function findDuplicateNames(people) {
@@ -901,26 +885,21 @@ function AdminApp() {
     };
   }, [password, request, username]);
 
-  const searchIndex = useMemo(
-    () => state.rows.map((row) => ({ row, text: searchableRowText(row) })),
-    [state.rows],
-  );
-  const searchTerm = useMemo(() => normalizeSearchText(query), [query]);
+  const rowSearchOptions = useMemo(() => {
+    if (mode === "people") return { includePhone: true, includeGroup: true, includeAddress: true };
+    if (mode === "history" || mode === "attendance") return { includePhone: true };
+    return { includePhone: true, includeGroup: true, includeServant: true };
+  }, [mode]);
   const rows = useMemo(
-    () => searchIndex.filter(({ text }) => searchMatches(text, searchTerm)).map(({ row }) => row),
-    [searchIndex, searchTerm],
+    () => filterAndRankPeople(state.rows, query, rowSearchOptions),
+    [state.rows, query, rowSearchOptions],
   );
-  const visitRows = useMemo(
-    () =>
-      searchIndex
-        .filter(
-          ({ row, text }) =>
-            (includeVisitedThisMonth ? row.visitedThisMonth : !row.visitedThisMonth) &&
-            searchMatches(text, searchTerm),
-        )
-        .map(({ row }) => row),
-    [includeVisitedThisMonth, searchIndex, searchTerm],
-  );
+  const visitRows = useMemo(() => {
+    const scoped = state.rows.filter((row) =>
+      includeVisitedThisMonth ? row.visitedThisMonth : !row.visitedThisMonth,
+    );
+    return filterAndRankPeople(scoped, query, { includePhone: true, includeGroup: true, includeServant: true });
+  }, [includeVisitedThisMonth, state.rows, query]);
   const followUpRows = state.rows.filter((row) => row.role !== "servant");
   const checkedCount = followUpRows.filter((row) => (mode === "visit" ? row.visited : row.called)).length;
   const percent = followUpRows.length ? Math.round((checkedCount * 100) / followUpRows.length) : 0;
@@ -1725,7 +1704,7 @@ function AdminApp() {
               saveAttendance(
                 Object.fromEntries(
                   Object.entries(checks).filter(
-                    ([key]) => rows.find((row) => String(row.recordKey) === key)?.role === attendanceRole,
+                    ([key]) => state.rows.find((row) => String(row.recordKey) === key)?.role === attendanceRole,
                   ),
                 ),
               )
@@ -2012,7 +1991,7 @@ function PublicLeaguePage() {
     return () => window.cancelAnimationFrame(frame);
   }, [data]);
   const leader = data?.monthlyLeader;
-  const visibleRows = (data?.rows || []).filter((row) => searchMatches(row.name, searchQuery));
+  const visibleRows = filterAndRankPeople(data?.rows || [], searchQuery);
   const medalFor = (rank) =>
     rank === 1 ? (
       <Trophy size={18} />
@@ -2185,7 +2164,7 @@ function ServantBoyEvaluationPage({ request }) {
         }
       });
   }
-  const filteredPeople = people.filter((person) => searchMatches(person.name, query));
+  const filteredPeople = filterAndRankPeople(people, query);
   return (
     <main className="evaluation-page" dir="rtl">
       <header className="evaluation-heading">
@@ -3045,14 +3024,13 @@ function PublicHymnsPage() {
   }, [catalog, shelves]);
 
   const searching = query.trim().length >= 2;
-  const searchTerms = searching
-    ? hymnSearchText(query).split(" ").filter(Boolean)
-    : [];
-  const results = searching
-    ? rows.filter((row) =>
-        searchTerms.every((term) => row.search.includes(term)),
-      )
-    : [];
+  const results = useMemo(
+    () =>
+      searching
+        ? filterAndRankByText(rows, query, (row) => `${row.ar} ${row.en}`, { allowSubstring: true })
+        : [],
+    [searching, rows, query],
+  );
 
   const toggleCollection = (key) => {
     setOpenGroup("");
@@ -5344,9 +5322,7 @@ function NotificationComposer({ request, boys, onDone }) {
       : audience === "group"
         ? people.filter((person) => person.group === group).length
         : selected.length;
-  const matches = query.trim()
-    ? people.filter((person) => `${person.name} ${person.group}`.includes(query.trim()))
-    : people;
+  const matches = filterAndRankPeople(people, query, { includeGroup: true });
   const toggle = (id) =>
     setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
   const send = async (event) => {
@@ -6274,18 +6250,15 @@ function DailyAttendanceChart({ people, total }) {
   const mass = people.filter((person) => person.massPresent).length;
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const filtered = people.filter((person) => {
-    const matches = person.name.toLocaleLowerCase("ar").includes(query.trim().toLocaleLowerCase("ar"));
-    const status =
-      filter === "choir"
-        ? person.choirPresent
-        : filter === "mass"
-          ? person.massPresent
-          : filter === "absent"
-            ? !person.choirPresent && !person.massPresent
-            : true;
-    return matches && status;
-  });
+  const filtered = filterAndRankPeople(
+    people.filter((person) => {
+      if (filter === "choir") return person.choirPresent;
+      if (filter === "mass") return person.massPresent;
+      if (filter === "absent") return !person.choirPresent && !person.massPresent;
+      return true;
+    }),
+    query,
+  );
   return (
     <div className="dashboard-attendance-split">
       <section className="daily-chart">
@@ -7001,9 +6974,7 @@ function QrCard({ person, onPrint, printTarget }) {
 function QrCardsPage({ rows }) {
   const people = rows.filter((row) => row.role === "boy");
   const [query, setQuery] = useState("");
-  const filteredPeople = people.filter((person) =>
-    searchMatches(`${person.name} ${person.phone1 || ""} ${person.phone2 || ""}`, query),
-  );
+  const filteredPeople = filterAndRankPeople(people, query, { includePhone: true });
   const [printTarget, setPrintTarget] = useState(null);
   const printCards = (target = null) => {
     setPrintTarget(target);
@@ -7221,9 +7192,7 @@ function AttendanceManager({
   const sortedRows = [...scopedRows].sort((a, b) =>
     normalizeArabic(a.name).localeCompare(normalizeArabic(b.name), "ar"),
   );
-  const visibleRows = sortedRows.filter((row) =>
-    searchMatches([row.name, row.phone1, row.phone2].filter(Boolean).join(" "), query),
-  );
+  const visibleRows = filterAndRankPeople(sortedRows, query, { includePhone: true });
   const toggle = (recordKey) => {
     const nextValue = !checks[recordKey];
     setChecks({ ...checks, [recordKey]: nextValue });
@@ -7742,9 +7711,10 @@ function CallGroupsTable({
   const [noteSaving, setNoteSaving] = useState(false);
   const [noteError, setNoteError] = useState("");
   const [noteSuccess, setNoteSuccess] = useState("");
-  const filtered = rows.filter(
-    (row) =>
-      row.role !== "servant" && searchMatches(`${row.name} ${row.group || ""} ${row.servant || ""}`, query),
+  const filtered = filterAndRankPeople(
+    rows.filter((row) => row.role !== "servant"),
+    query,
+    { includeGroup: true, includeServant: true, includePhone: true },
   );
   const groups = Object.entries(
     filtered.reduce((result, row) => {
