@@ -499,6 +499,11 @@ function AdminApp() {
 
   const request = useCallback(
     async (path, options = {}, auth = password, user = username) => {
+      // Long-running calls (AI question generation) pass their own timeoutMs and
+      // are never retried, so a slow model call is not restarted behind the user.
+      const callTimeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 0;
+      const attemptTimeoutMs = callTimeoutMs || 20000;
+      const maxAttempts = callTimeoutMs ? 1 : 3;
       const isGet = !options.method || options.method.toUpperCase() === "GET";
       const cacheable = isGet && cacheableApiPath(path);
       const cached = cacheable ? readApiCache(path, user) : null;
@@ -518,9 +523,11 @@ function AdminApp() {
       // A request that never settles would leave the screen on a spinner for good:
       // the installed app has no address bar and no reload button, so a stalled
       // fetch reads as a frozen app. Bound every attempt and retry.
-      for (let attempt = 0; attempt < 3; attempt += 1) {
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
         const controller = typeof AbortController === "function" ? new AbortController() : null;
-        const abortTimer = controller ? window.setTimeout(() => controller.abort(), 20000) : null;
+        const abortTimer = controller
+          ? window.setTimeout(() => controller.abort(), attemptTimeoutMs)
+          : null;
         try {
           response = await fetch(
             `${apiUrl}${path}`,
@@ -532,7 +539,7 @@ function AdminApp() {
             fetchError?.name === "AbortError"
               ? Object.assign(new Error("انتهت مهلة الاتصال"), { timedOut: true })
               : fetchError;
-          if (attempt === 2) break;
+          if (attempt === maxAttempts - 1) break;
           await new Promise((resolve) => window.setTimeout(resolve, 700 * (attempt + 1)));
         } finally {
           if (abortTimer) window.clearTimeout(abortTimer);

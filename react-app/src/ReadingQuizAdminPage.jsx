@@ -235,6 +235,7 @@ export default function ReadingQuizAdminPage({ request, onBack, onOpenFollowup, 
         request("/api/reading-quiz/generate", {
           method: "POST",
           body: JSON.stringify({ book, chapter, count: genCount }),
+          timeoutMs: 120000,
         }),
       "تم توليد المسودات. راجعها واعتمد المناسب.",
     );
