@@ -188,11 +188,12 @@ catch (Exception error) when (splitDatabases && error is NpgsqlException or Time
 }
 ChatEndpoints.Map(app);
 ReadingQuizEndpoints.MapPublic(app);
-app.MapGet("/health", async (NpgsqlDataSource db, CancellationToken cancellationToken) =>
+// Cheap liveness probe for an external uptime monitor: it answers from memory with
+// no database work, and it is never cached, so a ten-minute ping always reaches the
+// process and keeps the instance awake. Use /api/health for the database check.
+app.MapGet("/health", (HttpContext context) =>
 {
-    await using var connection = await db.OpenConnectionAsync(cancellationToken);
-    await using var command = new NpgsqlCommand("select 1", connection);
-    await command.ExecuteScalarAsync(cancellationToken);
+    context.Response.Headers.CacheControl = "no-store";
     return Results.Ok(new { ok = true });
 });
 app.MapGet("/", () => Results.Ok(new { service = "Abanob Choir Follow-up API", status = "ok" }));
