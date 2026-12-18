@@ -76,6 +76,13 @@ import {
 } from "lucide-react";
 
 const apiUrl = (import.meta.env.VITE_API_URL || "https://abanob-mngm.onrender.com").replace(/\/$/, "");
+// The API sleeps when nobody uses it (a free Render instance): the first request
+// after a quiet spell can take 50 seconds or more while it boots. Wait that one
+// out and say what the wait is for, instead of failing at the normal 20s budget.
+const API_WAKE_IDLE_MS = 10 * 60 * 1000;
+const API_WAKE_TIMEOUT_MS = 90000;
+const API_WAKE_NOTICE_DELAY_MS = 1500;
+let apiLastReplyAt = 0;
 const apiMemoryCache = new Map();
 const apiCacheKey = (path, user = "") => `${user || "admin"}:${apiUrl}${path}`;
 const cacheableApiPath = (path) =>
@@ -420,6 +427,16 @@ export default function App() {
   return <AdminApp />;
 }
 
+function ServerWakingBanner({ visible }) {
+  if (!visible) return null;
+  return (
+    <div className="server-waking-banner" role="status" aria-live="polite">
+      <LoaderCircle size={16} className="spin" />
+      <span>بنصحّي السيرفر، استنى شوية</span>
+    </div>
+  );
+}
+
 function AdminApp() {
   // Older sessions were saved before the username header was required by the API.
   // Keep those sessions compatible with the backend's default username.
@@ -439,6 +456,7 @@ function AdminApp() {
   const [busy, setBusy] = useState(false);
   const [exportingMembers, setExportingMembers] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [report, setReport] = useState(null);
@@ -465,6 +483,8 @@ function AdminApp() {
     loadNotificationState(servantNotificationStorageKey(sessionStorage.getItem("choir-username") || "admin")),
   );
   const alertedServantIdsRef = useRef(new Set());
+  const wakingRequestsRef = useRef(0);
+  const wakingNoticeTimerRef = useRef(null);
   const readingProgressRef = useRef(null);
   const [notificationPermission, setNotificationPermission] = useState(() =>
     "Notification" in window ? Notification.permission : "unsupported",
@@ -497,13 +517,39 @@ function AdminApp() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
+  // The waking notice appears only once the wait is long enough to notice, and
+  // stays up until every request that may be waiting on a boot has settled.
+  const beginWakingNotice = useCallback(() => {
+    wakingRequestsRef.current += 1;
+    if (wakingRequestsRef.current === 1) {
+      wakingNoticeTimerRef.current = window.setTimeout(() => setWakingServer(true), API_WAKE_NOTICE_DELAY_MS);
+    }
+  }, []);
+  const endWakingNotice = useCallback(() => {
+    wakingRequestsRef.current = Math.max(0, wakingRequestsRef.current - 1);
+    if (wakingRequestsRef.current > 0) return;
+    if (wakingNoticeTimerRef.current) {
+      window.clearTimeout(wakingNoticeTimerRef.current);
+      wakingNoticeTimerRef.current = null;
+    }
+    setWakingServer(false);
+  }, []);
+  // Any reply proves the backend is awake, so drop the notice at once: it must not
+  // outlive the wait it explains while older requests are still on their way.
+  const settleWakingNotice = useCallback(() => {
+    wakingRequestsRef.current = 0;
+    if (wakingNoticeTimerRef.current) {
+      window.clearTimeout(wakingNoticeTimerRef.current);
+      wakingNoticeTimerRef.current = null;
+    }
+    setWakingServer(false);
+  }, []);
+
   const request = useCallback(
     async (path, options = {}, auth = password, user = username) => {
       // Long-running calls (AI question generation) pass their own timeoutMs and
       // are never retried, so a slow model call is not restarted behind the user.
       const callTimeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 0;
-      const attemptTimeoutMs = callTimeoutMs || 20000;
-      const maxAttempts = callTimeoutMs ? 1 : 3;
       const isGet = !options.method || options.method.toUpperCase() === "GET";
       const cacheable = isGet && cacheableApiPath(path);
       const cached = cacheable ? readApiCache(path, user) : null;
@@ -520,30 +566,44 @@ function AdminApp() {
       };
       let response;
       let lastNetworkError;
+      // A request that arrives after a quiet spell may land on a backend that is
+      // still booting. That one gets a long allowance and an honest notice, and is
+      // not restarted; once the backend has answered, the normal budget and retries
+      // apply again so a genuinely dead connection still fails fast.
+      const coldStart = !callTimeoutMs && Date.now() - apiLastReplyAt > API_WAKE_IDLE_MS;
+      const attemptTimeoutMs = coldStart ? API_WAKE_TIMEOUT_MS : callTimeoutMs || 20000;
+      const maxAttempts = callTimeoutMs || coldStart ? 1 : 3;
+      if (coldStart) beginWakingNotice();
       // A request that never settles would leave the screen on a spinner for good:
       // the installed app has no address bar and no reload button, so a stalled
       // fetch reads as a frozen app. Bound every attempt and retry.
-      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-        const controller = typeof AbortController === "function" ? new AbortController() : null;
-        const abortTimer = controller
-          ? window.setTimeout(() => controller.abort(), attemptTimeoutMs)
-          : null;
-        try {
-          response = await fetch(
-            `${apiUrl}${path}`,
-            controller ? { ...requestOptions, signal: controller.signal } : requestOptions,
-          );
-          break;
-        } catch (fetchError) {
-          lastNetworkError =
-            fetchError?.name === "AbortError"
-              ? Object.assign(new Error("انتهت مهلة الاتصال"), { timedOut: true })
-              : fetchError;
-          if (attempt === maxAttempts - 1) break;
-          await new Promise((resolve) => window.setTimeout(resolve, 700 * (attempt + 1)));
-        } finally {
-          if (abortTimer) window.clearTimeout(abortTimer);
+      try {
+        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+          const controller = typeof AbortController === "function" ? new AbortController() : null;
+          const abortTimer = controller
+            ? window.setTimeout(() => controller.abort(), attemptTimeoutMs)
+            : null;
+          try {
+            response = await fetch(
+              `${apiUrl}${path}`,
+              controller ? { ...requestOptions, signal: controller.signal } : requestOptions,
+            );
+            apiLastReplyAt = Date.now();
+            settleWakingNotice();
+            break;
+          } catch (fetchError) {
+            lastNetworkError =
+              fetchError?.name === "AbortError"
+                ? Object.assign(new Error("انتهت مهلة الاتصال"), { timedOut: true })
+                : fetchError;
+            if (attempt === maxAttempts - 1) break;
+            await new Promise((resolve) => window.setTimeout(resolve, 700 * (attempt + 1)));
+          } finally {
+            if (abortTimer) window.clearTimeout(abortTimer);
+          }
         }
+      } finally {
+        if (coldStart) endWakingNotice();
       }
       if (!response) {
         const failure = lastNetworkError;
@@ -583,7 +643,7 @@ function AdminApp() {
       }
       return body;
     },
-    [password, username],
+    [beginWakingNotice, endWakingNotice, settleWakingNotice, password, username],
   );
 
   const load = useCallback(
@@ -1428,43 +1488,46 @@ function AdminApp() {
 
   if (!password || !username)
     return (
-      <main className="login-screen">
-        <PublicNavigation subtitle="دخول الخدام" />
-        <form className="login-panel" onSubmit={login}>
-          <div className="login-brand">
-            <img src="/saint-abanoub.png" alt="القديس أبانوب" />
-          </div>
-          <p className="eyebrow">خورس القديس أبانوب</p>
-          <h1>خورس القديس أبانوب</h1>
-          <label htmlFor="app-username">اسم المستخدم</label>
-          <input
-            id="app-username"
-            type="text"
-            autoComplete="username"
-            value={usernameDraft}
-            onChange={(event) => setUsernameDraft(event.target.value)}
-            required
-            autoFocus
-            placeholder="admin"
-          />
-          <label htmlFor="app-password">كلمة المرور</label>
-          <input
-            id="app-password"
-            type="password"
-            autoComplete="current-password"
-            value={passwordDraft}
-            onChange={(event) => setPasswordDraft(event.target.value)}
-            required
-          />
-          <button className="primary-button" disabled={busy}>
-            {busy ? <LoaderCircle size={17} className="spin" /> : null} دخول
-          </button>
-          {error && <p className="login-error">{error}</p>}
-          <a className="login-back-link" href="/">
-            العودة إلى بحث الأهالي
-          </a>
-        </form>
-      </main>
+      <>
+        <ServerWakingBanner visible={wakingServer} />
+        <main className="login-screen">
+          <PublicNavigation subtitle="دخول الخدام" />
+          <form className="login-panel" onSubmit={login}>
+            <div className="login-brand">
+              <img src="/saint-abanoub.png" alt="القديس أبانوب" />
+            </div>
+            <p className="eyebrow">خورس القديس أبانوب</p>
+            <h1>خورس القديس أبانوب</h1>
+            <label htmlFor="app-username">اسم المستخدم</label>
+            <input
+              id="app-username"
+              type="text"
+              autoComplete="username"
+              value={usernameDraft}
+              onChange={(event) => setUsernameDraft(event.target.value)}
+              required
+              autoFocus
+              placeholder="admin"
+            />
+            <label htmlFor="app-password">كلمة المرور</label>
+            <input
+              id="app-password"
+              type="password"
+              autoComplete="current-password"
+              value={passwordDraft}
+              onChange={(event) => setPasswordDraft(event.target.value)}
+              required
+            />
+            <button className="primary-button" disabled={busy}>
+              {busy ? <LoaderCircle size={17} className="spin" /> : null} دخول
+            </button>
+            {error && <p className="login-error">{error}</p>}
+            <a className="login-back-link" href="/">
+              العودة إلى بحث الأهالي
+            </a>
+          </form>
+        </main>
+      </>
     );
 
   const navItem = (nextMode, icon, label) => (
@@ -1497,6 +1560,7 @@ function AdminApp() {
   );
   return (
     <main className={`app-shell mode-${mode} ${darkMode ? "dark-mode" : ""}`}>
+      <ServerWakingBanner visible={wakingServer} />
       {mobileNavOpen && (
         <button
           className="mobile-sidebar-backdrop"
