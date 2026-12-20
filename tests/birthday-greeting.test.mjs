@@ -6,6 +6,7 @@ import {
   birthdayWhatsAppMessage,
   birthdayWhatsAppNumber,
   birthdayWhatsAppNumberFor,
+  birthdayWhatsAppTargets,
 } from "../react-app/src/birthdayGreeting.js";
 
 test("the given name is the first word for an ordinary triple name", () => {
@@ -69,4 +70,32 @@ test("the link carries the greeting as the prefilled text", () => {
 
 test("no usable number means no link", () => {
   assert.equal(birthdayWhatsAppLink({ name: "ماثيو مايكل مينا", phone1: "", phone2: "" }), "");
+});
+
+test("both numbers are offered, each with its own link and the same greeting", () => {
+  const [child, parent] = birthdayWhatsAppTargets({
+    name: "ماثيو مايكل مينا",
+    phone1: "01288120635",
+    phone2: "+20 122 353 3552",
+  });
+  assert.equal(child.key, "child");
+  assert.equal(child.label, "واتساب الولد");
+  assert.equal(new URL(child.href).origin + new URL(child.href).pathname, "https://wa.me/201288120635");
+  assert.equal(parent.key, "parent");
+  assert.equal(parent.label, "واتساب ولي الأمر");
+  assert.equal(new URL(parent.href).origin + new URL(parent.href).pathname, "https://wa.me/201223533552");
+  assert.equal(new URL(parent.href).searchParams.get("text"), new URL(child.href).searchParams.get("text"));
+  assert.equal(child.reason, "");
+});
+
+test("a missing or invalid number disables only that option, with a reason", () => {
+  const [child, parent] = birthdayWhatsAppTargets({ name: "مريم جرجس", phone1: "", phone2: "02 2345 6789" });
+  assert.equal(child.href, "");
+  assert.equal(child.reason, "مفيش رقم مسجل للولد");
+  assert.equal(parent.href, "");
+  assert.equal(parent.reason, "رقم ولي الأمر المسجل مش رقم موبايل صالح");
+
+  const [onlyChild] = birthdayWhatsAppTargets({ name: "مريم جرجس", phone1: "01111111111", phone2: "" });
+  assert.notEqual(onlyChild.href, "");
+  assert.equal(onlyChild.reason, "");
 });
