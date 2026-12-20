@@ -5,6 +5,7 @@ import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import { ChristmasGreetingBanner } from "./ChristmasDecor.jsx";
 import { isChristmasSeasonActive } from "./christmasTheme.js";
+import { birthdayWhatsAppLink, birthdayWhatsAppMessage, birthdayGreetingName } from "./birthdayGreeting.js";
 import {
   filterAndRankByText,
   filterAndRankPeople,
@@ -1845,7 +1846,6 @@ function AdminApp() {
               sessionStorage.setItem("choir-trend-month", month);
               load("home", dashboardDate, password, month);
             }}
-            openReport={openReport}
           />
         )}
         {mode === "stray" && (
@@ -6249,9 +6249,10 @@ function HomeDashboard({
   setDashboardDate,
   trendMonth,
   setTrendMonth,
-  openReport,
   birthdays = [],
 }) {
+  const birthdayPerson = birthdays.length === 1 ? birthdays[0] : null;
+  const birthdayWhatsAppUrl = birthdayPerson ? birthdayWhatsAppLink(birthdayPerson) : "";
   const [selectedMetric, setSelectedMetric] = useState(null);
   const daily = dashboard.dailySummary || { total: 0, choirPresent: 0, massPresent: 0 };
   const dailyPeople = (dashboard.dailyPeople || []).filter((person) => person.role !== "servant");
@@ -6314,15 +6315,27 @@ function HomeDashboard({
             </strong>
             <small>سنة حلوة مع يسوع</small>
           </div>
-          {birthdays.length === 1 && (
-            <button
-              type="button"
-              className="birthday-banner-open"
-              onClick={() => openReport(birthdays[0])}
-            >
-              افتح التقرير
-            </button>
-          )}
+          {birthdayPerson &&
+            (birthdayWhatsAppUrl ? (
+              <a
+                className="birthday-banner-whatsapp"
+                href={birthdayWhatsAppUrl}
+                target="_blank"
+                rel="noreferrer"
+                title={birthdayWhatsAppMessage(birthdayPerson.name)}
+              >
+                <MessageCircle size={16} /> هنّئه على واتساب
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="birthday-banner-whatsapp is-disabled"
+                disabled
+                title={`مفيش رقم واتساب صالح لـ ${birthdayGreetingName(birthdayPerson.name)}`}
+              >
+                <MessageCircle size={16} /> هنّئه على واتساب
+              </button>
+            ))}
         </section>
       )}
       <div className="dashboard-hero">

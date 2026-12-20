@@ -11845,18 +11845,29 @@ textarea {
   color: #d5def0;
   font-size: 13px;
 }
-.birthday-banner-open {
-  border: 1px solid var(--brand-gold, #dcae2d);
-  background: var(--brand-gold, #dcae2d);
-  color: #0b2147;
+.birthday-banner-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #1faa55;
+  background: #25d366;
+  color: #06210f;
   font-weight: 800;
+  font-size: 13px;
+  text-decoration: none;
   border-radius: 10px;
   padding: 9px 16px;
   cursor: pointer;
   font-family: inherit;
 }
-.birthday-banner-open:hover {
-  background: var(--brand-gold-hover, #edc344);
+.birthday-banner-whatsapp:hover {
+  background: #1fc45c;
+}
+.birthday-banner-whatsapp.is-disabled {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #d5def0;
+  cursor: not-allowed;
 }
 .birthday-card {
   display: flex;
