@@ -11845,20 +11845,26 @@ textarea {
   color: #d5def0;
   font-size: 13px;
 }
+.birthday-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .birthday-banner-whatsapp {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   border: 1px solid #1faa55;
   background: #25d366;
   color: #06210f;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12.5px;
   text-decoration: none;
   border-radius: 10px;
-  padding: 9px 16px;
+  padding: 9px 13px;
   cursor: pointer;
   font-family: inherit;
+  white-space: nowrap;
 }
 .birthday-banner-whatsapp:hover {
   background: #1fc45c;

@@ -75,6 +75,43 @@ export const birthdayWhatsAppMessage = (name) => {
   return `${greeting} سنة حلوة مليانة فرح وبركة، وعقبال سنين كتير مع بابا يسوع${endEmoji}`;
 };
 
+// phone1 is the child's number, phone2 the parent's: the banner offers both.
+export const BIRTHDAY_WHATSAPP_TARGETS = [
+  {
+    key: "child",
+    label: "واتساب الولد",
+    phoneField: "phone1",
+    missingReason: "مفيش رقم مسجل للولد",
+    invalidReason: "رقم الولد المسجل مش رقم موبايل صالح",
+  },
+  {
+    key: "parent",
+    label: "واتساب ولي الأمر",
+    phoneField: "phone2",
+    missingReason: "مفيش رقم مسجل لولي الأمر",
+    invalidReason: "رقم ولي الأمر المسجل مش رقم موبايل صالح",
+  },
+];
+
+// One entry per number slot: an empty href means show the option disabled with `reason`.
+export const birthdayWhatsAppTargets = (person) => {
+  const message = birthdayWhatsAppMessage(person?.name);
+  return BIRTHDAY_WHATSAPP_TARGETS.map(({ key, label, phoneField, missingReason, invalidReason }) => {
+    const raw = String(person?.[phoneField] || "").trim();
+    const number = birthdayWhatsAppNumber(raw);
+    return {
+      key,
+      label,
+      phoneField,
+      number,
+      display: number ? `+${number}` : "",
+      message,
+      href: number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : "",
+      reason: number ? "" : raw ? invalidReason : missingReason,
+    };
+  });
+};
+
 // "" when the record has no usable mobile, so callers can fall back instead of opening a broken chat.
 export const birthdayWhatsAppLink = (person) => {
   const number = birthdayWhatsAppNumberFor(person);

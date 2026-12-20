@@ -5,7 +5,7 @@ import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import { ChristmasGreetingBanner } from "./ChristmasDecor.jsx";
 import { isChristmasSeasonActive } from "./christmasTheme.js";
-import { birthdayWhatsAppLink, birthdayWhatsAppMessage, birthdayGreetingName } from "./birthdayGreeting.js";
+import { birthdayWhatsAppTargets } from "./birthdayGreeting.js";
 import {
   filterAndRankByText,
   filterAndRankPeople,
@@ -6222,8 +6222,8 @@ function CopyPhone({ value, secondary = "", name, label }) {
     label
       ? [[value, label]]
       : [
-          [value, "رقم 1"],
-          [secondary, "رقم 2"],
+          [value, "رقم الولد"],
+          [secondary, "رقم ولي الأمر"],
         ]
   ).filter(([number]) => number);
   if (!numbers.length) return <span>—</span>;
@@ -6254,7 +6254,7 @@ function HomeDashboard({
   birthdays = [],
 }) {
   const birthdayPerson = birthdays.length === 1 ? birthdays[0] : null;
-  const birthdayWhatsAppUrl = birthdayPerson ? birthdayWhatsAppLink(birthdayPerson) : "";
+  const birthdayWhatsAppOptions = birthdayPerson ? birthdayWhatsAppTargets(birthdayPerson) : [];
   const [selectedMetric, setSelectedMetric] = useState(null);
   const daily = dashboard.dailySummary || { total: 0, choirPresent: 0, massPresent: 0 };
   const dailyPeople = (dashboard.dailyPeople || []).filter((person) => person.role !== "servant");
@@ -6317,27 +6317,34 @@ function HomeDashboard({
             </strong>
             <small>سنة حلوة مع يسوع</small>
           </div>
-          {birthdayPerson &&
-            (birthdayWhatsAppUrl ? (
-              <a
-                className="birthday-banner-whatsapp"
-                href={birthdayWhatsAppUrl}
-                target="_blank"
-                rel="noreferrer"
-                title={birthdayWhatsAppMessage(birthdayPerson.name)}
-              >
-                <MessageCircle size={16} /> هنّئه على واتساب
-              </a>
-            ) : (
-              <button
-                type="button"
-                className="birthday-banner-whatsapp is-disabled"
-                disabled
-                title={`مفيش رقم واتساب صالح لـ ${birthdayGreetingName(birthdayPerson.name)}`}
-              >
-                <MessageCircle size={16} /> هنّئه على واتساب
-              </button>
-            ))}
+          {birthdayPerson && (
+            <div className="birthday-banner-actions">
+              {birthdayWhatsAppOptions.map((option) =>
+                option.href ? (
+                  <a
+                    key={option.key}
+                    className="birthday-banner-whatsapp"
+                    href={option.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={`${option.label} · ${option.display}`}
+                  >
+                    <MessageCircle size={15} /> {option.label}
+                  </a>
+                ) : (
+                  <button
+                    key={option.key}
+                    type="button"
+                    className="birthday-banner-whatsapp is-disabled"
+                    disabled
+                    title={option.reason}
+                  >
+                    <MessageCircle size={15} /> {option.label}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
         </section>
       )}
       <div className="dashboard-hero">
@@ -7011,11 +7018,11 @@ function PeopleManager({
             </select>
           </label>
           <label>
-            رقم الهاتف الأول
+            رقم الولد
             <input dir="ltr" value={personDraft.phone1} onChange={field("phone1")} />
           </label>
           <label>
-            رقم الهاتف الثاني
+            رقم ولي الأمر
             <input dir="ltr" value={personDraft.phone2} onChange={field("phone2")} />
           </label>
           <label>
@@ -7097,8 +7104,8 @@ function PeopleManager({
               <tr>
                 <th>الاسم</th>
                 <th>الجروب</th>
-                <th>رقم 1</th>
-                <th>رقم 2</th>
+                <th>رقم الولد</th>
+                <th>رقم ولي الأمر</th>
                 <th>العنوان</th>
                 <th>تاريخ الميلاد</th>
                 <th>إجراء</th>
@@ -8029,7 +8036,7 @@ function CallGroupsTable({
                         </button>
                       </span>
                       <span className="phone-copy-row">
-                        <small dir="ltr">رقم 1: {row.phone1 || "بدون رقم"}</small>
+                        <small dir="rtl">رقم الولد: {row.phone1 || "بدون رقم"}</small>
                         {row.phone1 && (
                           <a className="call-phone" href={`tel:${phoneHref(row.phone1)}`}>
                             <Phone size={13} /> اتصل
@@ -8038,7 +8045,7 @@ function CallGroupsTable({
                       </span>
                       {row.phone2 && (
                         <span className="phone-copy-row">
-                          <small dir="ltr">رقم 2: {row.phone2}</small>
+                          <small dir="rtl">رقم ولي الأمر: {row.phone2}</small>
                           <a className="call-phone" href={`tel:${phoneHref(row.phone2)}`}>
                             <Phone size={13} /> اتصل
                           </a>
@@ -8224,7 +8231,7 @@ function PeopleTable({
                 <>
                   <th>الجروب</th>
                   <th>الاسم</th>
-                  <th>رقم 1</th>
+                  <th>رقم الولد</th>
                   <th>العنوان</th>
                   <th>تمت الزيارة</th>
                   <th>آخر زيارة</th>
@@ -8233,8 +8240,8 @@ function PeopleTable({
                 <>
                   <th>الجروب</th>
                   <th>الاسم</th>
-                  <th>رقم 1</th>
-                  <th>رقم 2</th>
+                  <th>رقم الولد</th>
+                  <th>رقم ولي الأمر</th>
                   <th>مسؤول الاتصال</th>
                   <th>تم الاتصال</th>
                 </>
@@ -8250,7 +8257,7 @@ function PeopleTable({
                 <>
                   <th>الجروب</th>
                   <th>الاسم</th>
-                  <th>رقم 1</th>
+                  <th>رقم الولد</th>
                   <th>آخر زيارة</th>
                   <th>آخر اتصال</th>
                   <th>آخر خادم اتصل</th>
@@ -8300,7 +8307,7 @@ function PeopleTable({
                     </td>
                     {mode === "call" ? (
                       <td className="phone-cell">
-                        <CopyPhone value={row.phone2} name={row.name} label="رقم 2" />
+                        <CopyPhone value={row.phone2} name={row.name} label="رقم ولي الأمر" />
                       </td>
                     ) : null}
                     {mode === "visit" ? (
@@ -8425,8 +8432,8 @@ function ServantReportModal({ report, close }) {
             {person.name}
           </h2>
           <div className="report-meta">
-            {person.group ? `الجروب ${person.group}` : "من غير جروب"} · {person.phone1 || "بدون رقم"}
-            {person.phone2 ? ` · ${person.phone2}` : ""}
+            {person.group ? `الجروب ${person.group}` : "من غير جروب"} · رقم الولد: {person.phone1 || "بدون رقم"}
+            {person.phone2 ? ` · رقم ولي الأمر: ${person.phone2}` : ""}
           </div>
         </div>
         <div className="report-summary">
@@ -8717,8 +8724,8 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
           </h2>
         </div>
         <div className="report-meta">
-          الجروب {report.person.group || "غير مرتبط"} · {report.person.phone1 || "بدون رقم"}
-          {report.person.phone2 ? ` · ${report.person.phone2}` : ""}
+          الجروب {report.person.group || "غير مرتبط"} · رقم الولد: {report.person.phone1 || "بدون رقم"}
+          {report.person.phone2 ? ` · رقم ولي الأمر: ${report.person.phone2}` : ""}
         </div>
         {report.person.birthDate && (
           <div className="report-meta report-birth-date">
@@ -8749,11 +8756,11 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
         {editing && (
           <form className="person-form" style={{ marginTop: 12 }} onSubmit={submitPerson}>
             <label>
-              رقم الهاتف الأول
+              رقم الولد
               <input dir="ltr" value={draft.phone1} onChange={field("phone1")} />
             </label>
             <label>
-              رقم الهاتف الثاني
+              رقم ولي الأمر
               <input dir="ltr" value={draft.phone2} onChange={field("phone2")} />
             </label>
             <label className="form-wide">
