@@ -5,7 +5,7 @@ import ChatGate from "./ChatGate";
 import { isChatUnlocked } from "./chatAccess.js";
 import { ChristmasGreetingBanner } from "./ChristmasDecor.jsx";
 import { isChristmasSeasonActive } from "./christmasTheme.js";
-import { birthdayWhatsAppTargets } from "./birthdayGreeting.js";
+import { birthdayWhatsAppMessage, birthdayWhatsAppTargets, whatsappChatUrl } from "./birthdayGreeting.js";
 import {
   filterAndRankByText,
   filterAndRankPeople,
@@ -155,13 +155,11 @@ const isBirthdayToday = (value) => {
   const date = String(value || "").slice(0, 10);
   return date.length === 10 && date.slice(5) === today().slice(5);
 };
-const birthdayWhatsAppText = (name) => {
-  const firstName = String(name || "").trim().split(/\s+/)[0] || "";
-  return `كل سنة وانت طيب يا ${firstName}\nسنة حلوة مع يسوع`;
-};
+// Same greeting and same link builder as the dashboard banner (see birthdayGreeting.js).
+const birthdayWhatsAppText = (name) => birthdayWhatsAppMessage(name);
 const birthdayWhatsAppHref = (person) => {
-  const digits = String(person?.phone1 || "").replace(/\D/g, "").replace(/^0/, "20");
-  return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(birthdayWhatsAppText(person?.name))}` : "";
+  const target = birthdayWhatsAppTargets(person).find((option) => option.href);
+  return target ? target.href : "";
 };
 const dateLabel = (value) =>
   value
@@ -5190,7 +5188,7 @@ function StraySheepPage({ people, openReport, template, saveTemplate }) {
         <div className="stray-list">
           {rows.map((row, index) => {
             const phone = phoneFor(row);
-            const href = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(makeMessage(row))}` : "";
+            const href = phone ? whatsappChatUrl(phone, makeMessage(row)) : "";
             return (
               <article className={`stray-person group-tone-${groupTone(row.group)}`} key={row.id}>
                 <button
@@ -7573,7 +7571,7 @@ function AttendanceCommentPanel({ rows, checks, date, type, save, remove, busy }
   const [open, setOpen] = useState(false);
   const person = presentRows.find((row) => String(row.recordKey) === personKey);
   const phone = phoneHref(person?.phone1 || person?.phone2).replace(/\D/g, "");
-  const whatsappUrl = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text.trim())}` : "";
+  const whatsappUrl = phone ? whatsappChatUrl(phone, text.trim()) : "";
   return (
     <div className="attendance-comment-wrap">
       <button

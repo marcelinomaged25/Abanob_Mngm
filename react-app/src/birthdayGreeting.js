@@ -67,6 +67,12 @@ export const birthdayWhatsAppNumberFor = (person) => {
   return "";
 };
 
+// wa.me replaces every emoji in `text` with U+FFFD when it redirects, so the chat is
+// opened on the api.whatsapp.com/send endpoint it redirects to: there the UTF-8 text
+// (emoji included) survives into WhatsApp.
+export const whatsappChatUrl = (number, message) =>
+  `https://api.whatsapp.com/send?phone=${number}&text=${encodeURIComponent(message)}`;
+
 export const birthdayWhatsAppMessage = (name) => {
   const givenName = birthdayGreetingName(name);
   const emoji = BIRTHDAY_GREETING_EMOJI ? ` ${BIRTHDAY_GREETING_EMOJI}` : "";
@@ -106,7 +112,7 @@ export const birthdayWhatsAppTargets = (person) => {
       number,
       display: number ? `+${number}` : "",
       message,
-      href: number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : "",
+      href: number ? whatsappChatUrl(number, message) : "",
       reason: number ? "" : raw ? invalidReason : missingReason,
     };
   });
@@ -116,5 +122,5 @@ export const birthdayWhatsAppTargets = (person) => {
 export const birthdayWhatsAppLink = (person) => {
   const number = birthdayWhatsAppNumberFor(person);
   if (!number) return "";
-  return `https://wa.me/${number}?text=${encodeURIComponent(birthdayWhatsAppMessage(person?.name))}`;
+  return whatsappChatUrl(number, birthdayWhatsAppMessage(person?.name));
 };
