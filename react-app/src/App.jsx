@@ -1846,6 +1846,7 @@ function AdminApp() {
               sessionStorage.setItem("choir-trend-month", month);
               load("home", dashboardDate, password, month);
             }}
+            openReport={openReport}
           />
         )}
         {mode === "stray" && (
@@ -6249,6 +6250,7 @@ function HomeDashboard({
   setDashboardDate,
   trendMonth,
   setTrendMonth,
+  openReport,
   birthdays = [],
 }) {
   const birthdayPerson = birthdays.length === 1 ? birthdays[0] : null;
