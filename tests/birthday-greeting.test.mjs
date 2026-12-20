@@ -64,7 +64,8 @@ test("the greeting uses the given name and the exact wording", () => {
 test("the link carries the greeting as the prefilled text", () => {
   const link = birthdayWhatsAppLink({ name: "ماثيو مايكل مينا", phone1: "01012345678" });
   const url = new URL(link);
-  assert.equal(url.origin + url.pathname, "https://wa.me/201012345678");
+  assert.equal(url.origin + url.pathname, "https://api.whatsapp.com/send");
+  assert.equal(url.searchParams.get("phone"), "201012345678");
   assert.equal(url.searchParams.get("text"), "كل سنة وانت طيب يا ماثيو 🎂 سنة حلوة مليانة فرح وبركة، وعقبال سنين كتير مع بابا يسوع ❤️");
 });
 
@@ -80,10 +81,12 @@ test("both numbers are offered, each with its own link and the same greeting", (
   });
   assert.equal(child.key, "child");
   assert.equal(child.label, "واتساب الولد");
-  assert.equal(new URL(child.href).origin + new URL(child.href).pathname, "https://wa.me/201288120635");
+  assert.equal(new URL(child.href).origin + new URL(child.href).pathname, "https://api.whatsapp.com/send");
+  assert.equal(new URL(child.href).searchParams.get("phone"), "201288120635");
   assert.equal(parent.key, "parent");
   assert.equal(parent.label, "واتساب ولي الأمر");
-  assert.equal(new URL(parent.href).origin + new URL(parent.href).pathname, "https://wa.me/201223533552");
+  assert.equal(new URL(parent.href).origin + new URL(parent.href).pathname, "https://api.whatsapp.com/send");
+  assert.equal(new URL(parent.href).searchParams.get("phone"), "201223533552");
   assert.equal(new URL(parent.href).searchParams.get("text"), new URL(child.href).searchParams.get("text"));
   assert.equal(child.reason, "");
 });
@@ -98,4 +101,13 @@ test("a missing or invalid number disables only that option, with a reason", () 
   const [onlyChild] = birthdayWhatsAppTargets({ name: "مريم جرجس", phone1: "01111111111", phone2: "" });
   assert.notEqual(onlyChild.href, "");
   assert.equal(onlyChild.reason, "");
+});
+
+test("the link avoids wa.me, which replaces emoji with U+FFFD when it redirects", () => {
+  const [child] = birthdayWhatsAppTargets({ name: "ماثيو مايكل مينا", phone1: "01288120635" });
+  assert.ok(!child.href.includes("wa.me"));
+  const text = new URL(child.href).searchParams.get("text");
+  assert.ok(text.includes("🎂"));
+  assert.ok(text.includes("❤️"));
+  assert.ok(!text.includes("\uFFFD"));
 });
