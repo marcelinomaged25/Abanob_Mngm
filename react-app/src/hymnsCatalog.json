@@ -1,9 +1,9 @@
 {
   "source": "https://www.copticchanter.com/catalog/v1/index.json",
   "schema": 2,
-  "version": "499b7f98124aa773",
-  "catalogUpdated": "2026-12-14T05:14:26Z",
-  "importedAt": "2026-12-14",
+  "version": "3c7a74cd60e2351b",
+  "catalogUpdated": "2026-12-19T21:08:52Z",
+  "importedAt": "2026-12-21",
   "hymnUrlTemplate": "https://www.copticchanter.com/hymn/?id=",
   "shelves": [
     {
@@ -224,20 +224,23 @@
                 "sunday-theotokia-arabic-explanation-1-hcoc",
                 "sunday-theotokia-kiahk-2",
                 "sunday-theotokia-kiahk-2-interpretation-1",
+                "sunday-theotokia-arabic-explanation-2-hcoc",
                 "sunday-theotokia-kiahk-3",
                 "sunday-theotokia-kiahk-3-interpretation-1",
-                "sunday-theotokia-arabic-explanation-2-hcoc",
+                "sunday-theotokia-arabic-explanation-3-hcoc",
                 "sunday-theotokia-kiahk-4",
                 "sunday-theotokia-kiahk-4-interpretation-1",
-                "sunday-theotokia-kiahk-5",
-                "sunday-theotokia-arabic-explanation-3-hcoc",
-                "sunday-theotokia-kiahk-6",
-                "sunday-theotokia-kiahk-7",
                 "sunday-theotokia-arabic-explanation-4-hcoc",
-                "sunday-theotokia-kiahk-8",
+                "sunday-theotokia-kiahk-5",
+                "sunday-theotokia-kiahk-5-interpretation-1",
                 "sunday-theotokia-arabic-explanation-5-hcoc",
+                "sunday-theotokia-kiahk-6",
+                "sunday-theotokia-kiahk-6-interpretation-1",
                 "sunday-theotokia-arabic-explanation-6-hcoc",
-                "sunday-theotokia-arabic-explanation-7-hcoc"
+                "sunday-theotokia-kiahk-7",
+                "sunday-theotokia-kiahk-7-interpretation-1",
+                "sunday-theotokia-arabic-explanation-7-hcoc",
+                "sunday-theotokia-kiahk-8"
               ]
             },
             {
@@ -277,7 +280,8 @@
                 "distribution-kiahk-psalm-150-intro",
                 "distribution-kiahk-psalm-150-verses",
                 "distribution-kiahk-psalm-150-conclusion",
-                "distribution-kiahk"
+                "distribution-kiahk",
+                "distribution-kiahk-psalm-150-fast"
               ]
             }
           ]
@@ -347,7 +351,12 @@
               "entries": [
                 "verses-cymbals-feasts-intro",
                 "seven-tunes-1",
-                "seven-tunes-2"
+                "seven-tunes-2",
+                "seven-tunes-3",
+                "seven-tunes-4",
+                "seven-tunes-5",
+                "seven-tunes-6",
+                "seven-tunes-7"
               ]
             },
             {
@@ -357,7 +366,9 @@
                 "en": "Liturgy"
               },
               "entries": [
-                "joyful-agios-intro"
+                "aspasmos-adam-common-ayad",
+                "joyful-agios-intro",
+                "psalm-150-festive-verses-ayad"
               ]
             }
           ]
@@ -431,13 +442,16 @@
               "entries": [
                 "hetenya-nativity",
                 "praxis-response-nativity",
+                "e-parthenos",
                 "pi-gen-misi",
+                "genethlion",
                 "mohayar-nativity",
                 "agios-nativity",
                 "sengari-psalm-nativity",
                 "sengari-psalm-nativity-major",
                 "psalm-response-nativity",
                 "gospel-response-nativity",
+                "aspasmos-adam-nativity-first",
                 "aspasmos-adam-nativity",
                 "aspasmos-watos-nativity",
                 "distribution-alleluia-nativity",
@@ -881,27 +895,27 @@
     },
     "sunday-theotokia-1": {
       "ar": "ثيؤطوكية الأحد - القطعة الأولى",
-      "en": "Sunday Theotokia (1)"
+      "en": "Sunday Theotokia, Part 1"
     },
     "sunday-theotokia-2": {
       "ar": "ثيؤطوكية الأحد - القطعة الثانية",
-      "en": "Sunday Theotokia (2)"
+      "en": "Sunday Theotokia, Part 2"
     },
     "sunday-theotokia-3": {
       "ar": "ثيؤطوكية الأحد - القطعة الثالثة",
-      "en": "Sunday Theotokia (3)"
+      "en": "Sunday Theotokia, Part 3"
     },
     "sunday-theotokia-4": {
       "ar": "ثيؤطوكية الأحد - القطعة الرابعة",
-      "en": "Sunday Theotokia (4)"
+      "en": "Sunday Theotokia, Part 4"
     },
     "sunday-theotokia-5": {
       "ar": "ثيؤطوكية الأحد - القطعة الخامسة",
-      "en": "Sunday Theotokia (5)"
+      "en": "Sunday Theotokia, Part 5"
     },
     "sunday-theotokia-6": {
       "ar": "ثيؤطوكية الأحد - القطعة السادسة",
-      "en": "Sunday Theotokia (6)"
+      "en": "Sunday Theotokia, Part 6"
     },
     "shere-ne-maria": {
       "ar": "القطعة السابعة - شيري نيه ماريا",
@@ -917,7 +931,7 @@
     },
     "sunday-theotokia-9": {
       "ar": "ثيؤطوكية الأحد - القطعة التاسعة",
-      "en": "Sunday Theotokia (9)"
+      "en": "Sunday Theotokia, Part 9"
     },
     "teoi-enhekanos": {
       "ar": "القطعة العاشرة - تي اوي إنهيكانوس",
@@ -925,23 +939,23 @@
     },
     "sunday-theotokia-11": {
       "ar": "ثيؤطوكية الأحد - القطعة الحادية عشر",
-      "en": "Sunday Theotokia (11)"
+      "en": "Sunday Theotokia, Part 11"
     },
     "sunday-theotokia-12": {
       "ar": "ثيؤطوكية الأحد - القطعة الثانية عشر",
-      "en": "Sunday Theotokia (12)"
+      "en": "Sunday Theotokia, Part 12"
     },
     "sunday-theotokia-13": {
       "ar": "ثيؤطوكية الأحد - القطعة الثالثة عشر",
-      "en": "Sunday Theotokia (13)"
+      "en": "Sunday Theotokia, Part 13"
     },
     "sunday-theotokia-14": {
       "ar": "ثيؤطوكية الأحد - القطعة الرابعة عشر",
-      "en": "Sunday Theotokia (14)"
+      "en": "Sunday Theotokia, Part 14"
     },
     "sunday-theotokia-15": {
       "ar": "ثيؤطوكية الأحد - القطعة الخامسة عشر",
-      "en": "Sunday Theotokia (15)"
+      "en": "Sunday Theotokia, Part 15"
     },
     "nim-ghar": {
       "ar": "القطع ١٦-١٨ - نيم غار",
@@ -1364,8 +1378,8 @@
       "en": "Aritenthonti"
     },
     "sunday-theotokia-kiahk-1": {
-      "ar": "القطعة الأولى من ثيؤطوكية الأحد (كيهك)",
-      "en": "Sunday Theotokia, Part 1 (Kiahk)"
+      "ar": "ثيؤطوكية الأحد - القطعة الأولى",
+      "en": "Sunday Theotokia, Part 1"
     },
     "sunday-theotokia-kiahk-1-interpretation-1": {
       "ar": "التفسير الأول للقطعة الأولى من ثيؤطوكية الأحد (كيهك)",
@@ -1377,67 +1391,79 @@
     },
     "sunday-theotokia-kiahk-2": {
       "ar": "ثيؤطوكية الأحد - القطعة الثانية",
-      "en": "Sunday Theotokia (2)"
+      "en": "Sunday Theotokia, Part 2"
     },
     "sunday-theotokia-kiahk-2-interpretation-1": {
       "ar": "التفسير الأول للقطعة الثانية من ثيؤطوكية الأحد (كيهك)",
       "en": "Sunday Theotokia, Part 2: First Interpretation (Kiahk)"
     },
+    "sunday-theotokia-arabic-explanation-2-hcoc": {
+      "ar": "تفسير عربي للقطعة الثانية من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 2"
+    },
     "sunday-theotokia-kiahk-3": {
       "ar": "ثيؤطوكية الأحد - القطعة الثالثة",
-      "en": "Sunday Theotokia (3)"
+      "en": "Sunday Theotokia, Part 3"
     },
     "sunday-theotokia-kiahk-3-interpretation-1": {
       "ar": "التفسير الأول للقطعة الثالثة من ثيؤطوكية الأحد (كيهك)",
       "en": "Sunday Theotokia, Part 3: First Interpretation (Kiahk)"
     },
-    "sunday-theotokia-arabic-explanation-2-hcoc": {
-      "ar": "تفسير عربي للقطعة الثانية من ثيؤطوكية الأحد",
-      "en": "Arabic Explanation of the Sunday Theotokia, Part 2"
+    "sunday-theotokia-arabic-explanation-3-hcoc": {
+      "ar": "تفسير عربي للقطعة الثالثة من ثيؤطوكية الأحد",
+      "en": "Arabic Explanation of the Sunday Theotokia, Part 3"
     },
     "sunday-theotokia-kiahk-4": {
       "ar": "ثيؤطوكية الأحد - القطعة الرابعة",
-      "en": "Sunday Theotokia (4)"
+      "en": "Sunday Theotokia, Part 4"
     },
     "sunday-theotokia-kiahk-4-interpretation-1": {
       "ar": "التفسير الأول للقطعة الرابعة من ثيؤطوكية الأحد (كيهك)",
       "en": "Sunday Theotokia, Part 4: First Interpretation (Kiahk)"
     },
-    "sunday-theotokia-kiahk-5": {
-      "ar": "ثيؤطوكية الأحد - القطعة الخامسة",
-      "en": "Sunday Theotokia (5)"
-    },
-    "sunday-theotokia-arabic-explanation-3-hcoc": {
-      "ar": "تفسير عربي للقطعة الثالثة من ثيؤطوكية الأحد",
-      "en": "Arabic Explanation of the Sunday Theotokia, Part 3"
-    },
-    "sunday-theotokia-kiahk-6": {
-      "ar": "ثيؤطوكية الأحد - القطعة السادسة",
-      "en": "Sunday Theotokia (6)"
-    },
-    "sunday-theotokia-kiahk-7": {
-      "ar": "القطعة السابعة من ثيؤطوكية الأحد (كيهك)",
-      "en": "Sunday Theotokia, Part 7 (Kiahk)"
-    },
     "sunday-theotokia-arabic-explanation-4-hcoc": {
       "ar": "تفسير عربي للقطعة الرابعة من ثيؤطوكية الأحد",
       "en": "Arabic Explanation of the Sunday Theotokia, Part 4"
     },
-    "sunday-theotokia-kiahk-8": {
-      "ar": "القطعة الثامنة - شاشف إنسوب",
-      "en": "Shashf Ensop"
+    "sunday-theotokia-kiahk-5": {
+      "ar": "ثيؤطوكية الأحد - القطعة الخامسة",
+      "en": "Sunday Theotokia, Part 5"
+    },
+    "sunday-theotokia-kiahk-5-interpretation-1": {
+      "ar": "التفسير الأول للقطعة الخامسة من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 5: First Interpretation (Kiahk)"
     },
     "sunday-theotokia-arabic-explanation-5-hcoc": {
       "ar": "تفسير عربي للقطعة الخامسة من ثيؤطوكية الأحد",
       "en": "Arabic Explanation of the Sunday Theotokia, Part 5"
     },
+    "sunday-theotokia-kiahk-6": {
+      "ar": "ثيؤطوكية الأحد - القطعة السادسة",
+      "en": "Sunday Theotokia, Part 6"
+    },
+    "sunday-theotokia-kiahk-6-interpretation-1": {
+      "ar": "التفسير الأول للقطعة السادسة من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 6: First Interpretation (Kiahk)"
+    },
     "sunday-theotokia-arabic-explanation-6-hcoc": {
       "ar": "تفسير عربي للقطعة السادسة من ثيؤطوكية الأحد",
       "en": "Arabic Explanation of the Sunday Theotokia, Part 6"
     },
+    "sunday-theotokia-kiahk-7": {
+      "ar": "ثيؤطوكية الأحد - القطعة السابعة",
+      "en": "Sunday Theotokia, Part 7"
+    },
+    "sunday-theotokia-kiahk-7-interpretation-1": {
+      "ar": "التفسير الأول للقطعة السابعة من ثيؤطوكية الأحد (كيهك)",
+      "en": "Sunday Theotokia, Part 7: First Interpretation (Kiahk)"
+    },
     "sunday-theotokia-arabic-explanation-7-hcoc": {
       "ar": "تفسير عربي للقطعة السابعة من ثيؤطوكية الأحد",
       "en": "Arabic Explanation of the Sunday Theotokia, Part 7"
+    },
+    "sunday-theotokia-kiahk-8": {
+      "ar": "القطعة الثامنة - شاشف إنسوب",
+      "en": "Shashf Ensop"
     },
     "verses-cymbals-kiahk": {
       "ar": "أرباع الناقوس لشهر كيهك",
@@ -1527,6 +1553,10 @@
       "ar": "لحن التوزيع الكيهكي للآحاد (جي إفسمارؤوت)",
       "en": "Kiahk Distribution for Sundays (Je efesmaroout)"
     },
+    "distribution-kiahk-psalm-150-fast": {
+      "ar": "المزمور 150 (اللحن السريع)",
+      "en": "Psalm 150 (Fast tune)"
+    },
     "ou-katikisis": {
       "ar": "أوكاتي شيسيس",
       "en": "Ou Katikisis (A Homily)"
@@ -1555,9 +1585,37 @@
       "ar": "السبع طرائق: الطريقة الثانية",
       "en": "Seven Tunes: Tune 2"
     },
+    "seven-tunes-3": {
+      "ar": "السبع طرائق: الطريقة الثالثة",
+      "en": "Seven Tunes: Tune 3"
+    },
+    "seven-tunes-4": {
+      "ar": "السبع طرائق: الطريقة الرابعة",
+      "en": "Seven Tunes: Tune 4"
+    },
+    "seven-tunes-5": {
+      "ar": "السبع طرائق: الطريقة الخامسة",
+      "en": "Seven Tunes: Tune 5"
+    },
+    "seven-tunes-6": {
+      "ar": "السبع طرائق: الطريقة السادسة",
+      "en": "Seven Tunes: Tune 6"
+    },
+    "seven-tunes-7": {
+      "ar": "السبع طرائق: الطريقة السابعة",
+      "en": "Seven Tunes: Tune 7"
+    },
+    "aspasmos-adam-common-ayad": {
+      "ar": "الأسبسمس الآدام، الأرباع العامة للأعياد",
+      "en": "Aspasmos Adam, the verses common to the feasts"
+    },
     "joyful-agios-intro": {
       "ar": "أجيوس الفرايحي (المقدمة)",
       "en": "Joyful Agios (Intro)"
+    },
+    "psalm-150-festive-verses-ayad": {
+      "ar": "المزمور 150 باللحن الفرايحي، الأرباع العامة للأعياد",
+      "en": "Psalm 150, festive tune (verses for the feasts)"
     },
     "concluding-canon-feast-cross": {
       "ar": "",
@@ -1599,9 +1657,17 @@
       "ar": "مرد الإبركسيس لعيد الميلاد",
       "en": "Praxis Response for the Nativity"
     },
+    "e-parthenos": {
+      "ar": "لحن إي بارثينوس",
+      "en": "E Parthenos (Today the Virgin)"
+    },
     "pi-gen-misi": {
       "ar": "لحن بي جين ميسي",
       "en": "Pi Gen Misi (The Virginal Birth)"
+    },
+    "genethlion": {
+      "ar": "لحن جينيثليون",
+      "en": "Genethlion (A Nativity of Wonder)"
     },
     "mohayar-nativity": {
       "ar": "المحير لعيد الميلاد",
@@ -1627,9 +1693,13 @@
       "ar": "مرد إنجيل قداس عيد الميلاد",
       "en": "Liturgy Gospel Response for the Nativity"
     },
+    "aspasmos-adam-nativity-first": {
+      "ar": "الأسبسمس الآدام الأول لعيد الميلاد",
+      "en": "First Aspasmos Adam for the Nativity"
+    },
     "aspasmos-adam-nativity": {
-      "ar": "أسبسمس آدام لعيد الميلاد",
-      "en": "Aspasmos Adam for the Nativity"
+      "ar": "الأسبسمس الآدام الثاني لعيد الميلاد",
+      "en": "Second Aspasmos Adam for the Nativity"
     },
     "aspasmos-watos-nativity": {
       "ar": "أسبسمس واطس لعيد الميلاد",
