@@ -12735,3 +12735,168 @@ textarea {
   background: #16281f;
   color: #86d6a8;
 }
+
+/* A boy marked as living outside the church area is shown in a different colour
+   everywhere boys are listed, so the servant can tell at a glance. */
+.out-of-area-field {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #e9c37f;
+  border-radius: 10px;
+  background: #fff8ec;
+}
+.out-of-area-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #8a4b06;
+  font-weight: 800;
+  cursor: pointer;
+}
+.out-of-area-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.out-of-area-switch-track {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  width: 46px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #d9dee8;
+  transition: background 0.15s ease;
+}
+.out-of-area-switch-knob {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(23, 33, 55, 0.25);
+  transition: transform 0.15s ease;
+}
+.out-of-area-switch input:checked + .out-of-area-switch-track {
+  background: var(--amber);
+}
+.out-of-area-switch input:checked + .out-of-area-switch-track .out-of-area-switch-knob {
+  transform: translateX(-20px);
+}
+.out-of-area-switch input:focus-visible + .out-of-area-switch-track {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.out-of-area-hint {
+  color: #8a6a3a;
+  font-size: 12px;
+}
+.out-of-area-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 8px;
+  padding: 3px 9px;
+  border: 1px solid #e3b04a;
+  border-radius: 999px;
+  background: #fdf1d6;
+  color: #8a4b06;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.out-of-area-pill.compact {
+  padding: 2px 7px;
+  font-size: 10.5px;
+}
+.out-of-area-flag {
+  display: inline-block;
+  margin-inline-start: 6px;
+  color: #8a4b06;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.out-of-area-small {
+  color: #8a4b06;
+  font-weight: 800;
+}
+.out-of-area-name {
+  color: #a2560b;
+}
+tbody tr.is-out-of-area td {
+  background: #fff7e8;
+}
+tbody tr.is-out-of-area td:first-child {
+  border-right-color: var(--amber);
+}
+tbody tr.is-out-of-area:hover td {
+  background: #fdf0d5;
+}
+.attendance-person.is-out-of-area,
+.call-member.is-out-of-area,
+.stray-person.is-out-of-area,
+.absent-person.is-out-of-area,
+.notification-composer-list label.is-out-of-area {
+  border-color: #e9c37f;
+  background: #fff7e8;
+}
+.attendance-person.is-out-of-area {
+  border-right-color: var(--amber);
+}
+.attendance-person.is-out-of-area.present {
+  border-color: #e9c37f;
+  background: #fdf0d5;
+}
+.stray-person.is-out-of-area:hover,
+.call-member.is-out-of-area:hover,
+.absent-person.is-out-of-area:hover {
+  background: #fdf0d5;
+}
+.dark-mode .out-of-area-field {
+  border-color: #6b4a17;
+  background: #241d10;
+}
+.dark-mode .out-of-area-switch {
+  color: #ffc970;
+}
+.dark-mode .out-of-area-hint {
+  color: #c9a966;
+}
+.dark-mode .out-of-area-switch-track {
+  background: #39424d;
+}
+.dark-mode .out-of-area-pill {
+  border-color: #8a5a00;
+  background: #3a2a12;
+  color: #ffc970;
+}
+.dark-mode .out-of-area-flag,
+.dark-mode .out-of-area-small {
+  color: #ffc970;
+}
+.dark-mode .out-of-area-name {
+  color: #ffc970;
+}
+.dark-mode .table-wrap tbody tr.is-out-of-area td {
+  background: #241d10;
+}
+.dark-mode .table-wrap tbody tr.is-out-of-area:hover td {
+  background: #2e2515;
+}
+.dark-mode .attendance-person.is-out-of-area,
+.dark-mode .call-member.is-out-of-area,
+.dark-mode .stray-person.is-out-of-area,
+.dark-mode .absent-person.is-out-of-area,
+.dark-mode .notification-composer-list label.is-out-of-area {
+  border-color: #6b4a17;
+  background: #241d10;
+}
+.dark-mode .attendance-person.is-out-of-area.present {
+  border-color: #6b4a17;
+  background: #2e2515;
+}
