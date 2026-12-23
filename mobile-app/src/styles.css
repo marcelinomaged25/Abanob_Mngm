@@ -12860,3 +12860,16 @@ tbody tr.is-out-of-area:hover td {
   border-color: #6b2b2b;
   background: #331a1a;
 }
+
+/* The app theme paints .person-link after styles.css, so the red name needs a
+   stronger selector to win inside tables and call lists. */
+.table-wrap .person-link.out-of-area-name,
+.call-member-info .person-link.out-of-area-name,
+.stray-person .person-link.out-of-area-name {
+  color: #c22a1e;
+}
+.dark-mode .table-wrap .person-link.out-of-area-name,
+.dark-mode .call-member-info .person-link.out-of-area-name,
+.dark-mode .stray-person .person-link.out-of-area-name {
+  color: #ffb3ab;
+}
