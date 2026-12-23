@@ -5,6 +5,9 @@ alter table people add column if not exists birth_date date;
 do $$ begin if exists (select 1 from information_schema.columns where table_name='people' and column_name='source_row') then alter table people rename column source_row to record_key; end if; end $$;
 alter table people add column if not exists is_active boolean not null default true;
 alter table people add column if not exists role text not null default 'boy';
+-- A boy who lives outside the church area. The choir admin sets it from the add/edit form, and every
+-- list of boys colours him differently so the servant sees it at a glance.
+alter table people add column if not exists out_of_area boolean not null default false;
 alter table people add column if not exists qr_token text;
 update people set qr_token = md5(random()::text || clock_timestamp()::text || id::text) where qr_token is null;
 create unique index if not exists people_qr_token_idx on people(qr_token);

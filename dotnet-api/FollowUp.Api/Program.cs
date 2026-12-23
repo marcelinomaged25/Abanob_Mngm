@@ -1092,25 +1092,25 @@ api.MapGet("/dashboard", async (string? date, string? month, NpgsqlDataSource db
         vis4 as (select person_id,count(distinct visit_date) n from visit_records where visit_date>=$1 group by person_id),
         cp4 as (select person_id,count(*) n from call_records where week_start>=$1 group by person_id),
         cs4 as (select regexp_replace(translate(servant,'إأآ','ااا'),'\s+','','g') k,count(*) n from call_records where week_start>=$1 group by 1)
-        select p.id,p.record_key,p.name,p.group_number,p.role,p.phone1,p.phone2,p.photo_url,coalesce(att.choir,0),coalesce(att.mass,0),case when p.role<>'servant' then coalesce(vis.n,0) else 0 end,case when p.role='servant' then coalesce(cs.n,0) else coalesce(cp.n,0) end,vis.last_visit::text,att.last_choir::text,att.last_mass::text,coalesce(att4.choir,0),coalesce(att4.mass,0),case when p.role<>'servant' then coalesce(vis4.n,0) else 0 end,case when p.role='servant' then coalesce(cs4.n,0) else coalesce(cp4.n,0) end,p.birth_date::text
+        select p.id,p.record_key,p.name,p.group_number,p.role,p.phone1,p.phone2,p.photo_url,coalesce(att.choir,0),coalesce(att.mass,0),case when p.role<>'servant' then coalesce(vis.n,0) else 0 end,case when p.role='servant' then coalesce(cs.n,0) else coalesce(cp.n,0) end,vis.last_visit::text,att.last_choir::text,att.last_mass::text,coalesce(att4.choir,0),coalesce(att4.mass,0),case when p.role<>'servant' then coalesce(vis4.n,0) else 0 end,case when p.role='servant' then coalesce(cs4.n,0) else coalesce(cp4.n,0) end,p.birth_date::text,p.out_of_area
         from people p left join att on att.person_id=p.id left join vis on vis.person_id=p.id left join cp on p.role<>'servant' and cp.person_id=p.id left join cs on p.role='servant' and cs.k=regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g')
           left join att4 on att4.person_id=p.id left join vis4 on vis4.person_id=p.id left join cp4 on p.role<>'servant' and cp4.person_id=p.id left join cs4 on p.role='servant' and cs4.k=regexp_replace(translate(p.name,'إأآ','ااا'),'\s+','','g')
         where p.is_active=true order by coalesce(att.choir,0)+coalesce(att.mass,0),case when p.role='servant' then coalesce(cs.n,0) else coalesce(cp.n,0) end,p.name", connection);
     peopleCommand.Parameters.AddWithValue(ApiHelpers.FollowUpWindowStart());
     await using var peopleReader = await peopleCommand.ExecuteReaderAsync();
     var people = new List<object>();
-    while (await peopleReader.ReadAsync()) people.Add(new { id = peopleReader.GetInt64(0), recordKey = peopleReader.GetInt32(1), name = peopleReader.GetString(2), group = peopleReader.IsDBNull(3) ? "" : peopleReader.GetString(3), role = peopleReader.GetString(4), phone1 = peopleReader.GetString(5), phone2 = peopleReader.GetString(6), photoUrl = peopleReader.IsDBNull(7) ? "" : peopleReader.GetString(7), choirCount = peopleReader.GetInt64(8), massCount = peopleReader.GetInt64(9), visitCount = peopleReader.GetInt64(10), callCount = peopleReader.GetInt64(11), lastVisit = peopleReader.IsDBNull(12) ? "" : peopleReader.GetString(12), lastChoir = peopleReader.IsDBNull(13) ? "" : peopleReader.GetString(13), lastMass = peopleReader.IsDBNull(14) ? "" : peopleReader.GetString(14), choirCount4w = peopleReader.GetInt64(15), massCount4w = peopleReader.GetInt64(16), visitCount4w = peopleReader.GetInt64(17), callCount4w = peopleReader.GetInt64(18), birthDate = peopleReader.IsDBNull(19) ? "" : peopleReader.GetString(19) });
+    while (await peopleReader.ReadAsync()) people.Add(new { id = peopleReader.GetInt64(0), recordKey = peopleReader.GetInt32(1), name = peopleReader.GetString(2), group = peopleReader.IsDBNull(3) ? "" : peopleReader.GetString(3), role = peopleReader.GetString(4), phone1 = peopleReader.GetString(5), phone2 = peopleReader.GetString(6), photoUrl = peopleReader.IsDBNull(7) ? "" : peopleReader.GetString(7), choirCount = peopleReader.GetInt64(8), massCount = peopleReader.GetInt64(9), visitCount = peopleReader.GetInt64(10), callCount = peopleReader.GetInt64(11), lastVisit = peopleReader.IsDBNull(12) ? "" : peopleReader.GetString(12), lastChoir = peopleReader.IsDBNull(13) ? "" : peopleReader.GetString(13), lastMass = peopleReader.IsDBNull(14) ? "" : peopleReader.GetString(14), choirCount4w = peopleReader.GetInt64(15), massCount4w = peopleReader.GetInt64(16), visitCount4w = peopleReader.GetInt64(17), callCount4w = peopleReader.GetInt64(18), birthDate = peopleReader.IsDBNull(19) ? "" : peopleReader.GetString(19), outOfArea = peopleReader.GetBoolean(20) });
     await peopleReader.CloseAsync();
     await using var calendarCommand = new NpgsqlCommand("select event_date::text, count(*) filter(where kind='choir'), count(*) filter(where kind='mass'), count(*) filter(where kind='visit'), count(*) filter(where kind='call') from (select attendance_date event_date, attendance_type kind from attendance_records union all select visit_date, 'visit' from visit_records union all select (recorded_at at time zone 'Africa/Cairo')::date, 'call' from call_records) events group by event_date order by event_date desc", connection);
     await using var calendarReader = await calendarCommand.ExecuteReaderAsync();
     var calendar = new List<object>();
     while (await calendarReader.ReadAsync()) calendar.Add(new { date = calendarReader.GetString(0), choir = calendarReader.GetInt64(1), mass = calendarReader.GetInt64(2), visits = calendarReader.GetInt64(3), calls = calendarReader.GetInt64(4) });
     await calendarReader.CloseAsync();
-    await using var dailyPeopleCommand = new NpgsqlCommand("select p.id,p.name,p.group_number,p.role,coalesce(bool_or(a.attendance_type='choir'),false),coalesce(bool_or(a.attendance_type='mass'),false) from people p left join attendance_records a on a.person_id=p.id and a.attendance_date=$1 where p.is_active=true group by p.id order by p.name", connection);
+    await using var dailyPeopleCommand = new NpgsqlCommand("select p.id,p.name,p.group_number,p.role,coalesce(bool_or(a.attendance_type='choir'),false),coalesce(bool_or(a.attendance_type='mass'),false),p.out_of_area from people p left join attendance_records a on a.person_id=p.id and a.attendance_date=$1 where p.is_active=true group by p.id order by p.name", connection);
     dailyPeopleCommand.Parameters.AddWithValue(dashboardDate);
     await using var dailyPeopleReader = await dailyPeopleCommand.ExecuteReaderAsync();
     var dailyPeople = new List<object>();
-    while (await dailyPeopleReader.ReadAsync()) dailyPeople.Add(new { id = dailyPeopleReader.GetInt64(0), name = dailyPeopleReader.GetString(1), group = dailyPeopleReader.IsDBNull(2) ? "" : dailyPeopleReader.GetString(2), role = dailyPeopleReader.GetString(3), choirPresent = dailyPeopleReader.GetBoolean(4), massPresent = dailyPeopleReader.GetBoolean(5) });
+    while (await dailyPeopleReader.ReadAsync()) dailyPeople.Add(new { id = dailyPeopleReader.GetInt64(0), name = dailyPeopleReader.GetString(1), group = dailyPeopleReader.IsDBNull(2) ? "" : dailyPeopleReader.GetString(2), role = dailyPeopleReader.GetString(3), choirPresent = dailyPeopleReader.GetBoolean(4), massPresent = dailyPeopleReader.GetBoolean(5), outOfArea = dailyPeopleReader.GetBoolean(6) });
     await dailyPeopleReader.CloseAsync();
     await using var trendCommand = new NpgsqlCommand("select d::date::text, count(distinct a.person_id) filter(where p.id is not null and a.attendance_type='choir'), count(distinct a.person_id) filter(where p.id is not null and a.attendance_type='mass') from generate_series(date_trunc('month',$1::date)::date, (date_trunc('month',$1::date) + interval '1 month - 1 day')::date, interval '1 day') d left join attendance_records a on a.attendance_date=d::date left join people p on p.id=a.person_id and p.is_active=true and p.role='boy' where extract(dow from d)=5 group by d order by d", connection);
     trendCommand.Parameters.AddWithValue(trendMonth);
@@ -1402,11 +1402,11 @@ api.MapGet("/history/{personId:long}", async (long personId, NpgsqlDataSource db
     var attendanceStart = new DateOnly(2026, 10, 2);
     var attendanceThrough = CairoToday();
     await using var connection = await db.OpenConnectionAsync();
-    await using var personCommand = new NpgsqlCommand("select id, record_key, name, note, phone1, group_number, address, photo_url, phone2, role, coalesce(birth_date::text, '') from people where id=$1", connection);
+    await using var personCommand = new NpgsqlCommand("select id, record_key, name, note, phone1, group_number, address, photo_url, phone2, role, coalesce(birth_date::text, ''), out_of_area from people where id=$1", connection);
     personCommand.Parameters.AddWithValue(personId);
     await using var reader = await personCommand.ExecuteReaderAsync();
     if (!await reader.ReadAsync()) return Results.NotFound(new { error = "الاسم غير موجود" });
-    var person = new { id = reader.GetInt64(0), recordKey = reader.GetInt32(1), name = reader.GetString(2), note = reader.IsDBNull(3) ? "" : reader.GetString(3), phone1 = reader.GetString(4), group = reader.IsDBNull(5) ? "" : reader.GetString(5), address = reader.GetString(6), photoUrl = reader.IsDBNull(7) ? "" : reader.GetString(7), phone2 = reader.GetString(8), role = reader.GetString(9), birthDate = reader.GetString(10) };
+    var person = new { id = reader.GetInt64(0), recordKey = reader.GetInt32(1), name = reader.GetString(2), note = reader.IsDBNull(3) ? "" : reader.GetString(3), phone1 = reader.GetString(4), group = reader.IsDBNull(5) ? "" : reader.GetString(5), address = reader.GetString(6), photoUrl = reader.IsDBNull(7) ? "" : reader.GetString(7), phone2 = reader.GetString(8), role = reader.GetString(9), birthDate = reader.GetString(10), outOfArea = reader.GetBoolean(11) };
     await reader.CloseAsync();
     await using var eventsCommand = new NpgsqlCommand("select event_date::text, bool_or(kind='visit'), bool_or(kind='call'), bool_or(kind='choir'), bool_or(kind='mass'), max(servant) filter(where kind='call'), string_agg(nullif(comment,''), ' / ' order by comment) filter(where comment is not null) from (select visit_date event_date, 'visit' kind, '' servant, null::text comment from visit_records where person_id=$1 union all select (recorded_at at time zone 'Africa/Cairo')::date, 'call', servant, null::text from call_records where person_id=$1 union all select a.attendance_date, a.attendance_type, '', c.comment from attendance_records a left join attendance_comments c on c.person_id=a.person_id and c.attendance_type=a.attendance_type and c.attendance_date=a.attendance_date where a.person_id=$1 and a.attendance_date >= $2 and a.attendance_date <= $3) events group by event_date order by event_date", connection);
     eventsCommand.Parameters.AddWithValue(personId);
@@ -1645,9 +1645,10 @@ api.MapPost("/people", async (PersonInput payload, NpgsqlDataSource db) =>
     await using var connection = await db.OpenConnectionAsync();
     var normalizedRole = NormalizeRole(payload.Role);
     var assignedGroup = normalizedRole != "boy" ? null : string.IsNullOrWhiteSpace(payload.Group) ? await SelectLeastFilledGroupAsync(connection) : payload.Group.Trim();
-    await using var command = new NpgsqlCommand("insert into people(record_key,name,note,phone1,phone2,group_number,address,role,photo_url,qr_token,birth_date) values((select coalesce(max(record_key),0)+1 from people),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id", connection);
+    await using var command = new NpgsqlCommand("insert into people(record_key,name,note,phone1,phone2,group_number,address,role,photo_url,qr_token,birth_date,out_of_area) values((select coalesce(max(record_key),0)+1 from people),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id", connection);
     command.Parameters.AddWithValue(payload.Name.Trim()); command.Parameters.AddWithValue(payload.Note?.Trim() ?? ""); command.Parameters.AddWithValue(NormalizeEgyptianPhone(payload.Phone1)); command.Parameters.AddWithValue(NormalizeEgyptianPhone(payload.Phone2)); command.Parameters.AddWithValue(string.IsNullOrWhiteSpace(assignedGroup) ? (object)DBNull.Value : assignedGroup.Trim()); command.Parameters.AddWithValue(payload.Address?.Trim() ?? ""); command.Parameters.AddWithValue(normalizedRole); command.Parameters.AddWithValue(payload.PhotoUrl?.Trim() ?? ""); command.Parameters.AddWithValue(Convert.ToHexString(RandomNumberGenerator.GetBytes(18)).ToLowerInvariant());
     command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Date, string.IsNullOrWhiteSpace(payload.BirthDate) ? (object)DBNull.Value : DateOnly.ParseExact(payload.BirthDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+    command.Parameters.AddWithValue(payload.OutOfArea == true);
     var id = (long)(await command.ExecuteScalarAsync())!;
     return Results.Created($"/api/people/{id}", new { id });
 });
@@ -1660,9 +1661,10 @@ api.MapPut("/people/{personId:long}", async (long personId, PersonInput payload,
     var currentPerson = await GetPersonAsync(connection, personId);
     var targetGroup = normalizedRole == "servant" ? null : string.IsNullOrWhiteSpace(payload.Group) ? currentPerson?.Group : payload.Group.Trim();
     if (normalizedRole == "boy" && string.IsNullOrWhiteSpace(targetGroup)) targetGroup = await SelectLeastFilledGroupAsync(connection, personId);
-    await using var command = new NpgsqlCommand("update people set name=$1,note=$2,phone1=$3,phone2=$4,group_number=$5,address=$6,role=$7,photo_url=$8,birth_date=$10,updated_at=now() where id=$9 and is_active=true", connection);
+    await using var command = new NpgsqlCommand("update people set name=$1,note=$2,phone1=$3,phone2=$4,group_number=$5,address=$6,role=$7,photo_url=$8,birth_date=$10,out_of_area=$11,updated_at=now() where id=$9 and is_active=true", connection);
     command.Parameters.AddWithValue(payload.Name.Trim()); command.Parameters.AddWithValue(payload.Note?.Trim() ?? ""); command.Parameters.AddWithValue(NormalizeEgyptianPhone(payload.Phone1)); command.Parameters.AddWithValue(NormalizeEgyptianPhone(payload.Phone2)); command.Parameters.AddWithValue(string.IsNullOrWhiteSpace(targetGroup) ? (object)DBNull.Value : targetGroup.Trim()); command.Parameters.AddWithValue(payload.Address?.Trim() ?? ""); command.Parameters.AddWithValue(normalizedRole); command.Parameters.AddWithValue(payload.PhotoUrl?.Trim() ?? ""); command.Parameters.AddWithValue(personId);
     command.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Date, string.IsNullOrWhiteSpace(payload.BirthDate) ? (object)DBNull.Value : DateOnly.ParseExact(payload.BirthDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+    command.Parameters.AddWithValue(payload.OutOfArea == true);
     if (await command.ExecuteNonQueryAsync() == 0) return Results.NotFound(new { error = "الاسم غير موجود" });
     return Results.NoContent();
 });
@@ -1851,11 +1853,11 @@ api.MapPost("/calls", async (CallSave payload, NpgsqlDataSource db) =>
 
 app.Run();
 
-record Person(long Id, int RecordKey, string Name, string Note, string Phone1, string Phone2, string Group, string Address, string Role, string PhotoUrl, string QrToken, string? BirthDate);
+record Person(long Id, int RecordKey, string Name, string Note, string Phone1, string Phone2, string Group, string Address, string Role, string PhotoUrl, string QrToken, string? BirthDate, bool OutOfArea);
 record Group(string Number, int Members, int[] RecordKeys);
 record VisitSave(string Date, Dictionary<string, bool>? Checks);
 record CallSave(string? RotationStart, string[]? Servants, Dictionary<string, bool>? Checks, bool Redistribute = false);
-record PersonInput(string Name, string? Group, string? Phone1, string? Phone2, string? Address, string? Note, string? Role, string? PhotoUrl, string? BirthDate);
+record PersonInput(string Name, string? Group, string? Phone1, string? Phone2, string? Address, string? Note, string? Role, string? PhotoUrl, string? BirthDate, bool? OutOfArea = null);
 record PhotoInput(string PhotoUrl);
 record AttendanceSave(string Type, string Date, Dictionary<string, bool>? Checks, Dictionary<string, string>? Statuses);
 record HistoryEntrySave(string Date, string Kind, bool Value);
