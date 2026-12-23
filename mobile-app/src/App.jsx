@@ -12,6 +12,14 @@ import {
   normalizeSearchText,
   searchMatches,
 } from "./searchUtils.js";
+import {
+  OUT_OF_AREA_HINT,
+  OUT_OF_AREA_LABEL,
+  isOutOfArea,
+  outOfAreaClass,
+  outOfAreaNameClass,
+} from "./outOfArea.js";
+import { readingPlanTotal } from "./readingProgress.js";
 const ChatPage = lazy(() => import("./ChatPage"));
 const KnowledgeAdminPage = lazy(() => import("./KnowledgeAdminPage"));
 const ReadingPage = lazy(() => import("./ReadingPage"));
@@ -152,7 +160,6 @@ const followUpNeedPercent = (person) => {
   const activity = attendance * 2 + followUp;
   return Math.max(0, 100 - Math.min(100, activity * 10));
 };
-const READING_PLAN_CHAPTERS = 260;
 const isBirthdayToday = (value) => {
   const date = String(value || "").slice(0, 10);
   return date.length === 10 && date.slice(5) === today().slice(5);
@@ -271,6 +278,7 @@ const emptyPerson = {
   note: "",
   role: "boy",
   photoUrl: "",
+  outOfArea: false,
 };
 const stored = (key, fallback) => sessionStorage.getItem(key) || fallback;
 const storedMap = (key) => {
@@ -336,6 +344,35 @@ const isBiblePage = window.location.pathname === "/bible" || window.location.pat
 const isReadingPage = window.location.pathname === "/reading" || window.location.pathname === "/reading/";
 const isMassSchedulePage =
   window.location.pathname === "/mass-schedule" || window.location.pathname === "/mass-schedule/";
+
+function OutOfAreaPill({ compact = false }) {
+  return (
+    <span className={compact ? "out-of-area-pill compact" : "out-of-area-pill"} title={OUT_OF_AREA_HINT}>
+      {OUT_OF_AREA_LABEL}
+    </span>
+  );
+}
+
+function OutOfAreaSwitch({ id, checked, onChange }) {
+  return (
+    <div className="out-of-area-field">
+      <label className="out-of-area-switch" htmlFor={id}>
+        <input
+          id={id}
+          type="checkbox"
+          role="switch"
+          checked={!!checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span className="out-of-area-switch-track" aria-hidden="true">
+          <span className="out-of-area-switch-knob" />
+        </span>
+        <span className="out-of-area-switch-text">{OUT_OF_AREA_LABEL}</span>
+      </label>
+      <small className="out-of-area-hint">{OUT_OF_AREA_HINT}</small>
+    </div>
+  );
+}
 
 function groupTone(group) {
   const number = Number.parseInt(String(group).replace(/\D/g, ""), 10);
@@ -1309,6 +1346,7 @@ function AdminApp() {
       note: person.note || "",
       role: person.role || "boy",
       photoUrl: person.photoUrl || "",
+      outOfArea: person.outOfArea === true,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -1357,11 +1395,17 @@ function AdminApp() {
     async (personId) => {
       if (!readingProgressRef.current) {
         const data = await request("/api/reading-quiz/followup");
-        readingProgressRef.current = new Map((data.kids || []).map((kid) => [kid.id, kid]));
+        readingProgressRef.current = {
+          kids: new Map((data.kids || []).map((kid) => [kid.id, kid])),
+          // The plan asks for one chapter a day from its start date, so the report counts
+          // against what should have been read by today, never the whole New Testament.
+          expectedChapters: Number(data.expectedChapters) || 0,
+        };
       }
-      const kid = readingProgressRef.current.get(personId);
+      const { kids, expectedChapters } = readingProgressRef.current;
+      const kid = kids.get(personId);
       const chaptersRead = Number(kid?.chaptersRead || 0);
-      const total = READING_PLAN_CHAPTERS;
+      const total = readingPlanTotal(expectedChapters);
       return {
         chaptersRead,
         total,
@@ -5059,7 +5103,10 @@ function StraySheepPage({ people, openReport, template, saveTemplate }) {
             const phone = phoneFor(row);
             const href = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(makeMessage(row))}` : "";
             return (
-              <article className={`stray-person group-tone-${groupTone(row.group)}`} key={row.id}>
+              <article
+                className={outOfAreaClass(row, `stray-person group-tone-${groupTone(row.group)}`)}
+                key={row.id}
+              >
                 <button
                   type="button"
                   className="stray-open-report"
@@ -5069,9 +5116,13 @@ function StraySheepPage({ people, openReport, template, saveTemplate }) {
                   <span className="stray-rank">{index + 1}</span>
                   <span className="stray-person-info">
                     <span className="person-name-with-avatar">
-                      <PersonAvatar person={row} name={row.name} /> <strong>{row.name}</strong>
+                      <PersonAvatar person={row} name={row.name} />{" "}
+                      <strong className={outOfAreaNameClass(row, "stray-person-name")}>{row.name}</strong>
                     </span>
-                    <small>{row.phone1 || row.phone2 || "بدون رقم"}</small>
+                    <small>
+                      {row.phone1 || row.phone2 || "بدون رقم"}
+                      {isOutOfArea(row) && <b className="out-of-area-flag">{OUT_OF_AREA_LABEL}</b>}
+                    </small>
                   </span>
                 </button>
                 <span className="stray-stats">
@@ -5420,13 +5471,16 @@ function NotificationComposer({ request, boys, onDone }) {
           />
           <div className="notification-composer-list">
             {matches.map((person) => (
-              <label key={person.id} className={selected.includes(person.id) ? "selected" : ""}>
+              <label
+                key={person.id}
+                className={outOfAreaClass(person, selected.includes(person.id) ? "selected" : "")}
+              >
                 <input
                   type="checkbox"
                   checked={selected.includes(person.id)}
                   onChange={() => toggle(person.id)}
                 />
-                {person.name}
+                <span className={outOfAreaNameClass(person, "")}>{person.name}</span>
               </label>
             ))}
             {!matches.length && <p className="empty-row">مفيش أسماء مطابقة</p>}
@@ -6203,9 +6257,12 @@ function DashboardPeopleModal({ metric, close }) {
         <div className="report-meta">{metric.people.length} اسم</div>
         <div className="dashboard-people-list">
           {metric.people.map((person) => (
-            <article key={person.id}>
-              <strong>{person.name}</strong>
-              <span>جروب {person.group || "—"}</span>
+            <article className={outOfAreaClass(person, "")} key={person.id}>
+              <strong className={outOfAreaNameClass(person, "")}>{person.name}</strong>
+              <span>
+                جروب {person.group || "—"}
+                {isOutOfArea(person) && <b className="out-of-area-flag">{OUT_OF_AREA_LABEL}</b>}
+              </span>
             </article>
           ))}
           {!metric.people.length && <p className="empty-row">لا توجد أسماء في هذه القائمة</p>}
@@ -6229,14 +6286,18 @@ function DailyList({ title, metric, order = "desc", allPeople, openReport }) {
       <div className="absent-list">
         {ranked.slice(0, 5).map((person) => (
           <button
-            className="absent-person"
+            className={outOfAreaClass(person, "absent-person")}
             key={person.id}
             onClick={() => openReport({ id: person.id, name: person.name, group: person.group, phone1: "" })}
           >
             <span className="absent-avatar">{person.name.slice(0, 1)}</span>
             <span>
-              <strong>{person.name}</strong>
-              <small>مخدوم</small>
+              <strong className={outOfAreaNameClass(person, "")}>{person.name}</strong>
+              {isOutOfArea(person) ? (
+                <small className="out-of-area-small">{OUT_OF_AREA_LABEL}</small>
+              ) : (
+                <small>مخدوم</small>
+              )}
             </span>
             <b className="attendance-count">{person[metric] || 0} مرة</b>
           </button>
@@ -6784,6 +6845,15 @@ function PeopleManager({
               <option value="servant">خادم</option>
             </select>
           </label>
+          {(personDraft.role || "boy") === "boy" && (
+            <div className="form-wide">
+              <OutOfAreaSwitch
+                id="person-out-of-area"
+                checked={personDraft.outOfArea}
+                onChange={(value) => setPersonDraft({ ...personDraft, outOfArea: value })}
+              />
+            </div>
+          )}
           <label>
             رقم الهاتف الأول
             <input dir="ltr" value={personDraft.phone1} onChange={field("phone1")} />
@@ -6880,8 +6950,14 @@ function PeopleManager({
             </thead>
             <tbody>
               {scopedRows.map((person) => (
-                <tr className={`group-tone-${groupTone(person.group)}`} key={person.id}>
-                  <td className="name-cell">{person.name}</td>
+                <tr
+                  className={outOfAreaClass(person, `group-tone-${groupTone(person.group)}`)}
+                  key={person.id}
+                >
+                  <td className="name-cell">
+                    <span className={outOfAreaNameClass(person, "name-cell-text")}>{person.name}</span>
+                    {isOutOfArea(person) && <OutOfAreaPill compact />}
+                  </td>
                   <td>
                     <span className="group-pill">{person.group || "—"}</span>
                   </td>
@@ -7295,12 +7371,16 @@ function AttendanceManager({
                 return (
                   <>
                     {letter !== previousLetter && <div className="attendance-letter">{letter}</div>}
-                    <div className={`attendance-person ${checks[key] ? "present" : ""}`} key={row.id}>
+                    <div
+                      className={outOfAreaClass(row, `attendance-person ${checks[key] ? "present" : ""}`)}
+                      key={row.id}
+                    >
                       <button type="button" className="attendance-person-toggle" onClick={() => toggle(key)}>
                         <span className="attendance-check">{checks[key] ? <Check size={18} /> : null}</span>
-                        <span className="attendance-name">{row.name}</span>
+                        <span className={outOfAreaNameClass(row, "attendance-name")}>{row.name}</span>
                         <span className="attendance-meta">
                           {attendanceRole === "servant" ? "خادم" : "مخدوم"}
+                          {isOutOfArea(row) && <b className="out-of-area-flag">{OUT_OF_AREA_LABEL}</b>}
                         </span>
                       </button>
                       {checks[key] && (
@@ -7647,17 +7727,24 @@ function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServant
                       ? `${row.choirCount || 0} من ${attendanceSessions}`
                       : `${row.choirCount || 0} من ${attendanceSessions}`;
                   return (
-                    <tr key={row.id}>
+                    <tr className={outOfAreaClass(row, "")} key={row.id}>
                       <td className="name-cell">
                         {scope === "servant" ? (
-                          <button className="person-link" onClick={() => openServantReport(row)}>
+                          <button
+                            className={outOfAreaNameClass(row, "person-link")}
+                            onClick={() => openServantReport(row)}
+                          >
                             {row.name}
                           </button>
                         ) : (
-                          <button className="person-link" onClick={() => openReport(row)}>
+                          <button
+                            className={outOfAreaNameClass(row, "person-link")}
+                            onClick={() => openReport(row)}
+                          >
                             {row.name}
                           </button>
                         )}
+                        {isOutOfArea(row) && <OutOfAreaPill compact />}
                       </td>
                       {scope === "servant" ? (
                         <td style={{ textAlign: "center" }}>
@@ -7778,12 +7865,17 @@ function CallGroupsTable({
               {members.map((row) => {
                 const need = followUpNeedPercent(row);
                 return (
-                  <div className="call-member" key={row.id}>
+                  <div className={outOfAreaClass(row, "call-member")} key={row.id}>
                     <span className="call-member-info">
                       <span className="call-member-name-line">
-                        <button type="button" className="person-link" onClick={() => openReport(row)}>
+                        <button
+                          type="button"
+                          className={outOfAreaNameClass(row, "person-link")}
+                          onClick={() => openReport(row)}
+                        >
                           {row.name}
                         </button>
+                        {isOutOfArea(row) && <OutOfAreaPill compact />}
                         <span className="call-attendance-rate" title="احتياج متابعة حسب الحضور والافتقاد">
                           احتياج متابعة {need}%
                         </span>
@@ -8032,11 +8124,12 @@ function PeopleTable({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr className={`group-tone-${groupTone(row.group)}`} key={row.id}>
+              <tr className={outOfAreaClass(row, `group-tone-${groupTone(row.group)}`)} key={row.id}>
                 {mode === "history" && scope === "servant" ? (
                   <>
                     <td className="name-cell">
-                      <strong>{row.name}</strong>
+                      <strong className={outOfAreaNameClass(row, "")}>{row.name}</strong>
+                      {isOutOfArea(row) && <OutOfAreaPill compact />}
                     </td>
                     <td className="history-date">{dateLabel(row.lastChoirDate)}</td>
                     <td className="history-date">{dateLabel(row.lastMassDate)}</td>
@@ -8056,12 +8149,16 @@ function PeopleTable({
                     </td>
                     <td className="name-cell">
                       {mode === "history" || mode === "visit" ? (
-                        <button className="person-link" onClick={() => openReport(row)}>
+                        <button
+                          className={outOfAreaNameClass(row, "person-link")}
+                          onClick={() => openReport(row)}
+                        >
                           {row.name}
                         </button>
                       ) : (
-                        row.name
+                        <span className={outOfAreaNameClass(row, "")}>{row.name}</span>
                       )}
+                      {isOutOfArea(row) && <OutOfAreaPill compact />}
                     </td>
                     <td className="phone-cell">
                       {mode === "visit" ? (
@@ -8154,6 +8251,7 @@ function reportPersonDraft(person) {
     note: person.note || "",
     role: person.role || "boy",
     photoUrl: person.photoUrl || "",
+    outOfArea: person.outOfArea === true,
   };
 }
 const reportCellButtonStyle = { border: 0, cursor: "pointer", fontFamily: "inherit" };
@@ -8485,7 +8583,10 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
           <p className="section-kicker">التقرير التفصيلي للمخدوم</p>
           <h2 className="report-person-heading">
             <PersonAvatar person={report.person} name={report.person.name} size="large" />
-            {report.person.name}
+            <span className={outOfAreaNameClass(report.person, "report-person-name")}>
+              {report.person.name}
+            </span>
+            {isOutOfArea(report.person) && <OutOfAreaPill />}
           </h2>
         </div>
         <div className="report-meta">
@@ -8528,6 +8629,13 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
               رقم الهاتف الثاني
               <input dir="ltr" value={draft.phone2} onChange={field("phone2")} />
             </label>
+            <div className="form-wide">
+              <OutOfAreaSwitch
+                id="report-out-of-area"
+                checked={draft.outOfArea}
+                onChange={(value) => setDraft((current) => ({ ...current, outOfArea: value }))}
+              />
+            </div>
             <label className="form-wide">
               العنوان
               <input value={draft.address} onChange={field("address")} />
