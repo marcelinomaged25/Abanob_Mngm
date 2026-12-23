@@ -776,6 +776,11 @@ internal static class ReadingQuizEndpoints
             var today = CairoToday();
             var weekStart = today.AddDays(-6);
             var todayIndex = config is null ? -1 : ReadingQuiz.DayIndex(config.Start, today);
+            // The boy report counts reading against what the plan expects by today, not the whole New
+            // Testament: one chapter a day from the start date, capped at the chapters the plan covers.
+            var expectedChapters = config is not null && todayIndex >= 0
+                ? Math.Min(ReadingPlan.TotalChapters - config.StartDay, todayIndex + 1)
+                : 0;
             var todayBook = -1;
             var todayChapter = -1;
             var todayLabel = "";
@@ -841,6 +846,7 @@ internal static class ReadingQuizEndpoints
                 weekStart = weekStart.ToString("yyyy-MM-dd"),
                 configured = config is not null,
                 started = todayIndex >= 0,
+                expectedChapters,
                 paused = config?.PausedSince is not null,
                 todayLabel,
                 todayBook = todayBook > 0 ? todayBook : (int?)null,
