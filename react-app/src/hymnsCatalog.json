@@ -1,9 +1,9 @@
 {
   "source": "https://www.copticchanter.com/catalog/v1/index.json",
   "schema": 2,
-  "version": "3c7a74cd60e2351b",
-  "catalogUpdated": "2026-12-19T21:08:52Z",
-  "importedAt": "2026-12-21",
+  "version": "5f04d45eb0b901cb",
+  "catalogUpdated": "2026-12-28T04:24:54Z",
+  "importedAt": "2026-12-28",
   "hymnUrlTemplate": "https://www.copticchanter.com/hymn/?id=",
   "shelves": [
     {
@@ -455,7 +455,7 @@
                 "aspasmos-adam-nativity",
                 "aspasmos-watos-nativity",
                 "distribution-alleluia-nativity",
-                "distribution-response-nativity"
+                "psalm-150-festive-verses-ayad"
               ]
             }
           ]
@@ -1706,10 +1706,6 @@
       "en": "Aspasmos Watos for the Nativity"
     },
     "distribution-alleluia-nativity": {
-      "ar": "آللي التوزيع لعيد الميلاد",
-      "en": "Distribution Alleluia for the Nativity"
-    },
-    "distribution-response-nativity": {
       "ar": "آللي التوزيع لعيد الميلاد",
       "en": "Distribution Alleluia for the Nativity"
     },
