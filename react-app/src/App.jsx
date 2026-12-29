@@ -28,6 +28,7 @@ const ReadingQuizAdminPage = lazy(() => import("./ReadingQuizAdminPage"));
 const ReadingFollowupPage = lazy(() => import("./ReadingFollowupPage"));
 const ReadingLogPage = lazy(() => import("./ReadingLogPage"));
 const ChatInsightsPanel = lazy(() => import("./ChatInsightsPanel"));
+const ConfessionGuidePage = lazy(() => import("./ConfessionGuidePage"));
 
 function LazyFallback() {
   return (
@@ -438,6 +439,15 @@ export default function App() {
         <PublicNavigation subtitle="قراءة الإنجيل اليومية" />
         <Suspense fallback={<LazyFallback />}>
           <ReadingPage apiUrl={apiUrl} />
+        </Suspense>
+      </>
+    );
+  if (["/confession-guide", "/confession-guide/"].includes(window.location.pathname))
+    return (
+      <>
+        <PublicNavigation subtitle="إرشادات الاعتراف" />
+        <Suspense fallback={<LazyFallback />}>
+          <ConfessionGuidePage />
         </Suspense>
       </>
     );
@@ -4249,6 +4259,11 @@ function PublicNavigation({ subtitle, homeActions }) {
           <a href="/bible">
             <SquarePlay size={18} />
             <span>فتفوتة</span>
+            <ChevronLeft size={17} />
+          </a>
+          <a href="/confession-guide">
+            <BookOpenCheck size={18} />
+            <span>إرشادات الاعتراف</span>
             <ChevronLeft size={17} />
           </a>
         </section>

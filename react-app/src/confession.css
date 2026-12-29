@@ -1,0 +1,349 @@
+.confession-page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 20px 16px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.confession-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 28px 22px;
+  text-align: center;
+  background: linear-gradient(145deg, #0b1f44 0%, #163464 58%, #1e4278 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  box-shadow: 0 16px 38px rgba(7, 21, 47, 0.16);
+}
+
+.confession-hero::before {
+  content: "";
+  position: absolute;
+  inset: -40% auto auto -15%;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(244, 211, 120, 0.18), transparent 70%);
+  pointer-events: none;
+}
+
+.confession-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(245, 224, 163, 0.35);
+  color: #f8e7b4;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.confession-hero h1 {
+  margin: 0 0 8px;
+  font-size: clamp(24px, 4.5vw, 32px);
+  color: #ffffff;
+}
+
+.confession-hero-sub {
+  margin: 0 auto 14px;
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: rgba(241, 245, 249, 0.88);
+}
+
+.confession-hero-verse {
+  margin: 0 auto 16px;
+  max-width: 600px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(245, 224, 163, 0.22);
+  font-family: "Amiri", Georgia, serif;
+  font-size: 19px;
+  line-height: 1.7;
+  color: #fdf0c8;
+}
+
+.confession-hero-verse small {
+  display: block;
+  margin-top: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  color: rgba(248, 231, 180, 0.8);
+}
+
+.confession-privacy-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(110, 231, 183, 0.32);
+  color: #d1fae5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Section tabs */
+.confession-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .confession-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.confession-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line, rgba(15, 23, 42, 0.1));
+  background: var(--surface, #ffffff);
+  color: var(--ink, #0f172a);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.confession-tab:hover {
+  border-color: rgba(196, 154, 44, 0.55);
+}
+
+.confession-tab.active {
+  background: linear-gradient(135deg, #0b1f44, #173668);
+  color: #ffffff;
+  border-color: rgba(212, 175, 55, 0.65);
+  box-shadow: 0 8px 20px rgba(7, 21, 47, 0.14);
+}
+
+/* Cards */
+.confession-card {
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, rgba(15, 23, 42, 0.09));
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+.confession-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.confession-card-head h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.confession-card-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #64748b);
+}
+
+.confession-kicker {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b0841b;
+  margin-bottom: 4px;
+}
+
+.confession-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.confession-group {
+  border-radius: 16px;
+  padding: 15px 16px;
+  background: var(--surface-soft, #f8fafc);
+  border: 1px solid var(--line, rgba(15, 23, 42, 0.07));
+}
+
+.confession-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.confession-group-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted, #64748b);
+  margin-right: 4px;
+}
+
+.confession-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.confession-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(15, 23, 42, 0.12));
+  background: var(--surface, #ffffff);
+  color: var(--ink, #1e293b);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.confession-chip:hover {
+  border-color: rgba(196, 154, 44, 0.6);
+}
+
+.confession-chip.selected {
+  background: rgba(212, 175, 55, 0.18);
+  border-color: #c49a2c;
+  color: var(--ink, #0f172a);
+}
+
+/* Prayer banner */
+.confession-prayer-box {
+  border-radius: 18px;
+  padding: 18px 20px;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.14), rgba(11, 31, 68, 0.06));
+  border: 1px solid rgba(196, 154, 44, 0.35);
+  margin-bottom: 16px;
+}
+
+.confession-prayer-box p {
+  margin: 6px 0 0;
+  font-family: "Amiri", Georgia, serif;
+  font-size: 21px;
+  line-height: 1.7;
+  font-weight: 700;
+}
+
+/* Etiquette & steps list */
+.confession-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.confession-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-soft, #f8fafc);
+  border: 1px solid var(--line, rgba(15, 23, 42, 0.07));
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.confession-list-num {
+  flex: 0 0 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.2);
+  color: #9e7412;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+/* Verses grid */
+.confession-verses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .confession-verses {
+    grid-template-columns: 1fr;
+  }
+}
+
+.confession-verse-card {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface-soft, #f8fafc);
+  border: 1px solid var(--line, rgba(15, 23, 42, 0.08));
+}
+
+.confession-verse-card blockquote {
+  margin: 0 0 8px;
+  font-family: "Amiri", Georgia, serif;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.confession-verse-card span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #b0841b;
+}
+
+/* Private checklist summary */
+.confession-summary {
+  border-radius: 20px;
+  padding: 18px 20px;
+  background: linear-gradient(135deg, rgba(11, 31, 68, 0.05), rgba(212, 175, 55, 0.1));
+  border: 1px solid rgba(196, 154, 44, 0.4);
+}
+
+.confession-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.confession-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line, rgba(15, 23, 42, 0.15));
+  background: var(--surface, #ffffff);
+  color: var(--ink, #0f172a);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
