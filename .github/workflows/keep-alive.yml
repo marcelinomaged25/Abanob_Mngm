@@ -1,0 +1,22 @@
+name: Keep Render API Awake
+
+on:
+  schedule:
+    # Friday (peak choir day): every 10 minutes, 07:00-23:59 Cairo time (UTC+2)
+    - cron: "*/10 5-21 * * 5"
+    # Saturday-Thursday: every 30 minutes, 07:00-23:59 Cairo time (UTC+2)
+    - cron: "*/30 5-21 * * 0-4,6"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /health (lightweight, no DB query)
+        continue-on-error: true
+        run: |
+          URL="https://abanob-mngm.onrender.com/health"
+          echo "Pinging $URL ..."
+          curl -fsS --max-time 60 --retry 1 --retry-delay 5 --retry-all-errors "$URL"
+          echo ""
+          echo "Server is awake."
