@@ -1482,15 +1482,14 @@ function AdminApp() {
         const data = await request("/api/reading-quiz/followup");
         readingProgressRef.current = {
           kids: new Map((data.kids || []).map((kid) => [kid.id, kid])),
-          // The plan asks for one chapter a day from its start date, so the report counts
-          // against what should have been read by today, never the whole New Testament.
           expectedChapters: Number(data.expectedChapters) || 0,
+          currentBookChapters: Number(data.currentBookChapters) || 0,
         };
       }
-      const { kids, expectedChapters } = readingProgressRef.current;
+      const { kids, expectedChapters, currentBookChapters } = readingProgressRef.current;
       const kid = kids.get(personId);
       const chaptersRead = Number(kid?.chaptersRead || 0);
-      const total = readingPlanTotal(expectedChapters);
+      const total = currentBookChapters > 0 ? currentBookChapters : readingPlanTotal(expectedChapters);
       return {
         chaptersRead,
         total,

@@ -116,6 +116,7 @@ function QuestionForm({ initial, onSave, onCancel, saving }) {
 
 export default function ReadingQuizAdminPage({ request, onBack, onOpenFollowup, onOpenLog }) {
   const [overview, setOverview] = useState(null);
+  const [openDurationHours, setOpenDurationHours] = useState(24);
   const [book, setBook] = useState(1);
   const [chapter, setChapter] = useState(1);
   const [questions, setQuestions] = useState([]);
@@ -530,6 +531,116 @@ export default function ReadingQuizAdminPage({ request, onBack, onOpenFollowup, 
           {drafts > 0 && (
             <p className="rq-note">التوليد الجديد بيستبدل المسودات بس. المعتمد والمرفوض بيفضلوا زي ما هم.</p>
           )}
+
+          <div
+            className="rq-manual-open"
+            style={{
+              marginTop: 12,
+              padding: "12px 14px",
+              borderRadius: 14,
+              border: "1px solid var(--line, rgba(15,23,42,0.12))",
+              background: "var(--surface-soft, rgba(15,23,42,0.03))",
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+            }}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, justifyContent: "space-between" }}>
+              <div>
+                <strong>فتح الإصحاح ده للأولاد</strong>
+                <div className="rq-note" style={{ margin: "2px 0 0" }}>
+                  يقدر الأولاد يقرأوه ويحلوا أسئلته بجانب إصحاح النهارده وإمبارح وأول إمبارح.
+                </div>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <select
+                  aria-label="مدة فتح الإصحاح"
+                  value={openDurationHours}
+                  onChange={(e) => setOpenDurationHours(Number(e.target.value))}
+                  style={{ padding: "8px 10px", borderRadius: 10, font: "inherit" }}
+                >
+                  <option value={6}>6 ساعات</option>
+                  <option value={12}>12 ساعة</option>
+                  <option value={24}>يوم واحد (24 ساعة)</option>
+                  <option value={48}>يومين (48 ساعة)</option>
+                  <option value={72}>3 أيام (72 ساعة)</option>
+                  <option value={168}>أسبوع (7 أيام)</option>
+                </select>
+                <button
+                  type="button"
+                  className="reading-primary"
+                  disabled={busy === "open-chapter"}
+                  onClick={() =>
+                    run(
+                      "open-chapter",
+                      async () => {
+                        const res = await request("/api/reading-quiz/open-chapter", {
+                          method: "POST",
+                          body: JSON.stringify({ book, chapter, durationHours: openDurationHours }),
+                        });
+                        setOverview((prev) => (prev ? { ...prev, manualOpens: res.manualOpens || [] } : prev));
+                      },
+                      `تم فتح ${bookInfo?.name || ""} ${num(chapter)} للأولاد لمدة ${num(openDurationHours)} ساعة`,
+                    )
+                  }
+                >
+                  {busy === "open-chapter" ? <LoaderCircle size={16} className="spin" /> : <CheckCircle2 size={16} />}
+                  فتح للأولاد
+                </button>
+              </div>
+            </div>
+            {(overview?.manualOpens || []).length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                <span className="rq-note" style={{ margin: 0 }}>مفتوح حاليًا:</span>
+                {(overview?.manualOpens || []).map((item) => {
+                  const hoursLeft = Math.max(
+                    1,
+                    Math.round((new Date(item.expiresAt).getTime() - Date.now()) / 3600000),
+                  );
+                  return (
+                    <span
+                      key={`${item.book}-${item.chapter}`}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "5px 10px",
+                        borderRadius: 999,
+                        background: "rgba(212,175,55,0.16)",
+                        fontSize: 12,
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span>{item.label} (متبقي ~{num(hoursLeft)} س)</span>
+                      <button
+                        type="button"
+                        className="reading-ghost"
+                        style={{ padding: "2px 6px", fontSize: 11 }}
+                        disabled={busy === `close-${item.book}-${item.chapter}`}
+                        onClick={() =>
+                          run(
+                            `close-${item.book}-${item.chapter}`,
+                            async () => {
+                              const res = await request(
+                                `/api/reading-quiz/open-chapter?book=${item.book}&chapter=${item.chapter}`,
+                                { method: "DELETE" },
+                              );
+                              setOverview((prev) =>
+                                prev ? { ...prev, manualOpens: res.manualOpens || [] } : prev,
+                              );
+                            },
+                            `تم قفل ${item.label}`,
+                          )
+                        }
+                      >
+                        قفل
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {editing === "new" && (
             <QuestionForm

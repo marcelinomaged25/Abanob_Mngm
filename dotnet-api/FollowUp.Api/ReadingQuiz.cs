@@ -13,6 +13,8 @@ record ReadingAutoSettingsSave(bool Enabled, int Count);
 record ReadingPlanConfig(DateOnly Start, int StartDay, DateOnly? PausedSince);
 record ReadingAnswer(long Id, int Choice);
 record ReadingSubmit(string? Token, int Day, List<ReadingAnswer>? Answers);
+record ManualOpenChapterRequest(int Book, int Chapter, int? DurationHours);
+record ManualOpenChapterEntry(int Book, int Chapter, DateTimeOffset ExpiresAtUtc);
 
 internal static class ReadingQuiz
 {
@@ -28,6 +30,36 @@ internal static class ReadingQuiz
     internal const string AutoGenerateKey = "reading-quiz-auto";
     internal const string AutoCountKey = "reading-quiz-auto-count";
     internal const string AutoFailKeyPrefix = "reading-quiz-auto-failed";
+    internal const string ManualOpensKey = "reading-manual-opens";
+
+    internal static async Task<List<ManualOpenChapterEntry>> GetActiveManualOpensAsync(NpgsqlConnection connection)
+    {
+        await using var cmd = new NpgsqlCommand("select value from app_settings where key=$1", connection);
+        cmd.Parameters.AddWithValue(ManualOpensKey);
+        var raw = await cmd.ExecuteScalarAsync() as string;
+        if (string.IsNullOrWhiteSpace(raw)) return [];
+        try
+        {
+            var items = JsonSerializer.Deserialize<List<ManualOpenChapterEntry>>(raw) ?? [];
+            var now = DateTimeOffset.UtcNow;
+            return items.Where(m => ReadingPlan.IsValid(m.Book, m.Chapter) && m.ExpiresAtUtc > now).ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    internal static async Task SaveManualOpensAsync(NpgsqlConnection connection, List<ManualOpenChapterEntry> entries)
+    {
+        var json = JsonSerializer.Serialize(entries);
+        await using var cmd = new NpgsqlCommand(
+            "insert into app_settings(key,value) values($1,$2) on conflict (key) do update set value=excluded.value",
+            connection);
+        cmd.Parameters.AddWithValue(ManualOpensKey);
+        cmd.Parameters.AddWithValue(json);
+        await cmd.ExecuteNonQueryAsync();
+    }
     internal static readonly TimeSpan AutoFailThrottle = TimeSpan.FromHours(1);
 
     internal const string Instruction =
@@ -298,12 +330,15 @@ internal static class ReadingQuizEndpoints
                 await ReadingQuiz.EnsureAutoQuestionsAsync(db, ai, todayPlan.Book.No, todayPlan.Chapter, logger, ct);
 
             var days = new List<object>();
+            var seenDays = new HashSet<int>();
+            var manualDaySet = new HashSet<int>();
             var attempts = new Dictionary<int, (int Correct, int Total, int Points, int Max)>();
             var approvedByDay = new Dictionary<int, List<QuizQuestionRow>>();
             for (var offset = 0; offset <= ReadingQuiz.GraceDays; offset++)
             {
                 var index = todayIndex - offset;
                 if (index < 0 || ReadingPlan.ForDay(config.StartDay + index) is not { } plan) continue;
+                seenDays.Add(index);
                 var approved = await ReadingQuiz.QuestionsAsync(connection, plan.Book.No, plan.Chapter, "approved");
                 approvedByDay[index] = approved;
                 await using var attemptCommand = new NpgsqlCommand(isServant
@@ -317,6 +352,25 @@ internal static class ReadingQuizEndpoints
                 if (done) attempts[index] = (reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), isServant ? reader.GetInt32(3) : approved.Take(ReadingQuiz.MaxQuestionsServed).Sum(question => question.Points));
                 days.Add(new { day = index, label = ReadingPlan.Label(plan.Book, plan.Chapter), isToday = offset == 0, hasQuiz = approved.Count > 0, done });
             }
+            var manualOpens = await ReadingQuiz.GetActiveManualOpensAsync(connection);
+            foreach (var entry in manualOpens)
+            {
+                var index = ReadingPlan.DayOf(entry.Book, entry.Chapter) - config.StartDay;
+                manualDaySet.Add(index);
+                if (!seenDays.Add(index) || ReadingPlan.ForDay(config.StartDay + index) is not { } plan) continue;
+                var approved = await ReadingQuiz.QuestionsAsync(connection, plan.Book.No, plan.Chapter, "approved");
+                approvedByDay[index] = approved;
+                await using var attemptCommand = new NpgsqlCommand(isServant
+                    ? "select correct_count,total_count,points,max_points from reading_servant_attempts where person_id=$1 and book_no=$2 and chapter=$3"
+                    : "select correct_count,total_count,points from reading_quiz_attempts where person_id=$1 and book_no=$2 and chapter=$3", connection);
+                attemptCommand.Parameters.AddWithValue(personId);
+                attemptCommand.Parameters.AddWithValue(plan.Book.No);
+                attemptCommand.Parameters.AddWithValue(plan.Chapter);
+                await using var reader = await attemptCommand.ExecuteReaderAsync();
+                var done = await reader.ReadAsync();
+                if (done) attempts[index] = (reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), isServant ? reader.GetInt32(3) : approved.Take(ReadingQuiz.MaxQuestionsServed).Sum(question => question.Points));
+                days.Add(new { day = index, label = ReadingPlan.Label(plan.Book, plan.Chapter), isToday = false, isManual = true, expiresAt = entry.ExpiresAtUtc.ToString("O"), hasQuiz = approved.Count > 0, done });
+            }
             if (days.Count == 0)
                 return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = personShape, stats = statsShape });
 
@@ -328,7 +382,7 @@ internal static class ReadingQuizEndpoints
                     return Results.Ok(new { configured = true, started = true, finished = true, startDate = config.Start.ToString("yyyy-MM-dd"), person = personShape, stats = statsShape });
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح دلوقتي" });
             }
-            if (!ReadingQuiz.CanAnswer(selectedDay, todayIndex))
+            if (!ReadingQuiz.CanAnswer(selectedDay, todayIndex) && !manualDaySet.Contains(selectedDay))
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح دلوقتي" });
             var questions = approvedByDay.TryGetValue(selectedDay, out var cachedQuestions)
                 ? cachedQuestions
@@ -401,7 +455,10 @@ internal static class ReadingQuizEndpoints
             if (config is null) return Results.BadRequest(new { error = "المسابقة لسه مبدأتش" });
             if (config.PausedSince is not null) return Results.BadRequest(new { error = "الأسئلة واقفة مؤقتاً. جرّب لما الخدم يرجّعوها." });
             var todayIndex = ReadingQuiz.DayIndex(config.Start, CairoToday());
-            if (!ReadingQuiz.CanAnswer(payload.Day, todayIndex) || ReadingPlan.ForDay(config.StartDay + payload.Day) is not { } plan)
+            var manualOpens = await ReadingQuiz.GetActiveManualOpensAsync(connection);
+            var selectedPlan = ReadingPlan.ForDay(config.StartDay + payload.Day);
+            var isManualOpen = selectedPlan is { } sp && manualOpens.Any(m => m.Book == sp.Book.No && m.Chapter == sp.Chapter);
+            if ((!ReadingQuiz.CanAnswer(payload.Day, todayIndex) && !isManualOpen) || selectedPlan is not { } plan)
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح للإجابة دلوقتي" });
             if (payload.Verses is < 1 or > 200) return Results.BadRequest(new { error = "اكتب عدد آيات الإصحاح" });
             await using var transaction = await connection.BeginTransactionAsync();
@@ -461,7 +518,10 @@ internal static class ReadingQuizEndpoints
             if (config is null) return Results.BadRequest(new { error = "المسابقة لسه مبدأتش" });
             if (config.PausedSince is not null) return Results.BadRequest(new { error = "الأسئلة واقفة مؤقتاً. جرّب لما الخدم يرجّعوها." });
             var todayIndex = ReadingQuiz.DayIndex(config.Start, CairoToday());
-            if (!ReadingQuiz.CanAnswer(payload.Day, todayIndex) || ReadingPlan.ForDay(config.StartDay + payload.Day) is not { } plan)
+            var manualOpens = await ReadingQuiz.GetActiveManualOpensAsync(connection);
+            var selectedPlan = ReadingPlan.ForDay(config.StartDay + payload.Day);
+            var isManualOpen = selectedPlan is { } sp && manualOpens.Any(m => m.Book == sp.Book.No && m.Chapter == sp.Chapter);
+            if ((!ReadingQuiz.CanAnswer(payload.Day, todayIndex) && !isManualOpen) || selectedPlan is not { } plan)
                 return Results.BadRequest(new { error = "الإصحاح ده مش متاح للإجابة دلوقتي" });
             var questions = (await ReadingQuiz.QuestionsAsync(connection, plan.Book.No, plan.Chapter, "approved")).Take(ReadingQuiz.MaxQuestionsServed).ToList();
             if (questions.Count == 0) return Results.BadRequest(new { error = "مفيش أسئلة للإصحاح ده" });
@@ -549,6 +609,7 @@ internal static class ReadingQuizEndpoints
                 attempts = attemptsReader.GetInt64(0);
                 attemptPoints = attemptsReader.GetInt64(1);
             }
+            var manualOpens = await ReadingQuiz.GetActiveManualOpensAsync(connection);
             return Results.Ok(new
             {
                 startDate = config?.Start.ToString("yyyy-MM-dd"),
@@ -563,7 +624,56 @@ internal static class ReadingQuizEndpoints
                 books = ReadingPlan.Books.Select(book => new { no = book.No, name = book.Name, chapters = book.Chapters }),
                 counts,
                 autoGenerate = autoEnabled,
-                autoCount
+                autoCount,
+                manualOpens = manualOpens.Select(m => new
+                {
+                    book = m.Book,
+                    chapter = m.Chapter,
+                    label = ReadingPlan.Find(m.Book) is { } b ? ReadingPlan.Label(b, m.Chapter) : "",
+                    expiresAt = m.ExpiresAtUtc.ToString("O")
+                })
+            });
+        });
+
+        quiz.MapPost("/open-chapter", async (ManualOpenChapterRequest payload, NpgsqlDataSource db) =>
+        {
+            if (!ReadingPlan.IsValid(payload.Book, payload.Chapter))
+                return Results.BadRequest(new { error = "إصحاح غير صحيح" });
+            var hours = payload.DurationHours is >= 1 and <= 168 ? payload.DurationHours.Value : 24;
+            await using var connection = await db.OpenConnectionAsync();
+            var list = (await ReadingQuiz.GetActiveManualOpensAsync(connection))
+                .Where(m => !(m.Book == payload.Book && m.Chapter == payload.Chapter))
+                .ToList();
+            list.Add(new ManualOpenChapterEntry(payload.Book, payload.Chapter, DateTimeOffset.UtcNow.AddHours(hours)));
+            await ReadingQuiz.SaveManualOpensAsync(connection, list);
+            return Results.Ok(new
+            {
+                manualOpens = list.Select(m => new
+                {
+                    book = m.Book,
+                    chapter = m.Chapter,
+                    label = ReadingPlan.Find(m.Book) is { } b ? ReadingPlan.Label(b, m.Chapter) : "",
+                    expiresAt = m.ExpiresAtUtc.ToString("O")
+                })
+            });
+        });
+
+        quiz.MapDelete("/open-chapter", async (int book, int chapter, NpgsqlDataSource db) =>
+        {
+            await using var connection = await db.OpenConnectionAsync();
+            var list = (await ReadingQuiz.GetActiveManualOpensAsync(connection))
+                .Where(m => !(m.Book == book && m.Chapter == chapter))
+                .ToList();
+            await ReadingQuiz.SaveManualOpensAsync(connection, list);
+            return Results.Ok(new
+            {
+                manualOpens = list.Select(m => new
+                {
+                    book = m.Book,
+                    chapter = m.Chapter,
+                    label = ReadingPlan.Find(m.Book) is { } b ? ReadingPlan.Label(b, m.Chapter) : "",
+                    expiresAt = m.ExpiresAtUtc.ToString("O")
+                })
             });
         });
 
@@ -784,11 +894,15 @@ internal static class ReadingQuizEndpoints
             var todayBook = -1;
             var todayChapter = -1;
             var todayLabel = "";
+            var currentBookChapters = 0;
+            var currentBookName = "";
             if (config is not null && todayIndex >= 0 && ReadingPlan.ForDay(config.StartDay + todayIndex) is { } todayPlan)
             {
                 todayBook = todayPlan.Book.No;
                 todayChapter = todayPlan.Chapter;
                 todayLabel = ReadingPlan.Label(todayPlan.Book, todayPlan.Chapter);
+                currentBookChapters = todayPlan.Book.Chapters;
+                currentBookName = todayPlan.Book.Name;
             }
             await using var command = new NpgsqlCommand(@"
                 with attempts as (
@@ -847,6 +961,8 @@ internal static class ReadingQuizEndpoints
                 configured = config is not null,
                 started = todayIndex >= 0,
                 expectedChapters,
+                currentBookChapters,
+                currentBookName,
                 paused = config?.PausedSince is not null,
                 todayLabel,
                 todayBook = todayBook > 0 ? todayBook : (int?)null,
