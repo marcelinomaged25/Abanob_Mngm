@@ -30,5 +30,9 @@
       ]
     }
   ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://abanob-mngm.onrender.com/api/:path*" },
+    { "source": "/health", "destination": "https://abanob-mngm.onrender.com/health" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

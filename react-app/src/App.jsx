@@ -92,13 +92,17 @@ import {
   X,
 } from "lucide-react";
 
-const apiUrl = (import.meta.env.VITE_API_URL || "https://abanob-mngm.onrender.com").replace(/\/$/, "");
+const useSameOriginProxy =
+  typeof window !== "undefined" && /\.vercel\.app$/i.test(window.location.hostname);
+const apiUrl = useSameOriginProxy
+  ? ""
+  : (import.meta.env.VITE_API_URL || "https://abanob-mngm.onrender.com").replace(/\/$/, "");
 // The API sleeps when nobody uses it (a free Render instance): the first request
 // after a quiet spell can take 50 seconds or more while it boots. Wait that one
 // out and say what the wait is for, instead of failing at the normal 20s budget.
 const API_WAKE_IDLE_MS = 10 * 60 * 1000;
-const API_WAKE_TIMEOUT_MS = 90000;
-const API_WAKE_NOTICE_DELAY_MS = 1500;
+const API_WAKE_TIMEOUT_MS = 45000;
+const API_WAKE_NOTICE_DELAY_MS = 4000;
 let apiLastReplyAt = 0;
 const apiMemoryCache = new Map();
 const apiCacheKey = (path, user = "") => `${user || "admin"}:${apiUrl}${path}`;
@@ -602,7 +606,7 @@ function AdminApp() {
       // apply again so a genuinely dead connection still fails fast.
       const coldStart = !callTimeoutMs && Date.now() - apiLastReplyAt > API_WAKE_IDLE_MS;
       const attemptTimeoutMs = coldStart ? API_WAKE_TIMEOUT_MS : callTimeoutMs || 20000;
-      const maxAttempts = callTimeoutMs || coldStart ? 1 : 3;
+      const maxAttempts = callTimeoutMs ? 1 : coldStart ? 2 : 3;
       if (coldStart) beginWakingNotice();
       // A request that never settles would leave the screen on a spinner for good:
       // the installed app has no address bar and no reload button, so a stalled
