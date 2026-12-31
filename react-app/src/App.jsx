@@ -1484,16 +1484,25 @@ function AdminApp() {
           kids: new Map((data.kids || []).map((kid) => [kid.id, kid])),
           expectedChapters: Number(data.expectedChapters) || 0,
           currentBookChapters: Number(data.currentBookChapters) || 0,
+          currentBookName: data.currentBookName || "",
         };
       }
-      const { kids, expectedChapters, currentBookChapters } = readingProgressRef.current;
+      const { kids, expectedChapters, currentBookChapters, currentBookName } = readingProgressRef.current;
       const kid = kids.get(personId);
       const chaptersRead = Number(kid?.chaptersRead || 0);
-      const total = currentBookChapters > 0 ? currentBookChapters : readingPlanTotal(expectedChapters);
+      const total = readingPlanTotal(expectedChapters);
+      const bookChaptersRead = Number(kid?.bookChaptersRead || 0);
+      const bookTotal = currentBookChapters > 0 ? currentBookChapters : 0;
       return {
         chaptersRead,
         total,
         percent: Math.max(chaptersRead ? 4 : 0, Math.min(100, Math.round((chaptersRead * 100) / total))),
+        bookName: currentBookName,
+        bookChaptersRead,
+        bookTotal,
+        bookPercent: bookTotal
+          ? Math.max(bookChaptersRead ? 4 : 0, Math.min(100, Math.round((bookChaptersRead * 100) / bookTotal)))
+          : 0,
         lastRead: kid?.lastRead || "",
       };
     },
@@ -8983,7 +8992,7 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
         {reading && (
           <div className="report-reading">
             <div className="report-reading-head">
-              <span>القراءة</span>
+              <span>القراءة حتى اليوم</span>
               <strong>
                 {reading.chaptersRead} من {reading.total} إصحاح
               </strong>
@@ -8991,6 +9000,19 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
             <div className="report-reading-bar" role="presentation">
               <span style={{ width: `${reading.percent}%` }} />
             </div>
+            {reading.bookTotal > 0 && (
+              <>
+                <div className="report-reading-head" style={{ marginTop: 10 }}>
+                  <span>{reading.bookName || "السفر الحالي"}</span>
+                  <strong>
+                    {reading.bookChaptersRead} من {reading.bookTotal} إصحاح
+                  </strong>
+                </div>
+                <div className="report-reading-bar" role="presentation">
+                  <span style={{ width: `${reading.bookPercent}%` }} />
+                </div>
+              </>
+            )}
             <small>
               {reading.chaptersRead
                 ? `حل ${reading.chaptersRead} إصحاح${

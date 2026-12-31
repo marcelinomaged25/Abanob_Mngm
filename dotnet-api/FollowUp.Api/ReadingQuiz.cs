@@ -919,7 +919,8 @@ internal static class ReadingQuizEndpoints
                        coalesce(sum(t.correct_count),0) as week_correct,
                        coalesce(sum(t.total_count),0) as week_total,
                        max(t.day)::text as last_day,
-                       (select count(*) from reading_quiz_attempts a where a.person_id=p.id) as all_chapters
+                       (select count(*) from reading_quiz_attempts a where a.person_id=p.id) as all_chapters,
+                       (select count(*) from reading_quiz_attempts a where a.person_id=p.id and a.book_no=$2) as book_chapters
                 from people p
                 left join attempts t on t.person_id=p.id
                 left join today_read tr on tr.person_id=p.id
@@ -950,7 +951,8 @@ internal static class ReadingQuizEndpoints
                         weekCorrect = reader.GetInt64(6),
                         weekTotal = reader.GetInt64(7),
                         lastRead = reader.IsDBNull(8) ? "" : reader.GetString(8),
-                        chaptersRead = reader.GetInt64(9)
+                        chaptersRead = reader.GetInt64(9),
+                        bookChaptersRead = reader.GetInt64(10)
                     });
                 }
             }
