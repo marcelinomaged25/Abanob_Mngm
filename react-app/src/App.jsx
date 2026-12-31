@@ -479,7 +479,8 @@ function AdminApp() {
   const [usernameDraft, setUsernameDraft] = useState("");
   const [passwordDraft, setPasswordDraft] = useState("");
   const [mode, setMode] = useState(() => {
-    const savedMode = stored("choir-mode", "home");
+    const urlMode = new URLSearchParams(window.location.search).get("mode");
+    const savedMode = urlMode || stored("choir-mode", "home");
     return savedMode === "qr" ? "qr-print" : savedMode;
   });
   const [state, setState] = useState(emptyState);
@@ -1096,6 +1097,17 @@ function AdminApp() {
   function switchMode(nextMode) {
     setMode(nextMode);
     sessionStorage.setItem("choir-mode", nextMode);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("mode", nextMode);
+      if (nextMode !== "quiz-admin") {
+        url.searchParams.delete("book");
+        url.searchParams.delete("chapter");
+      }
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      /* ignore */
+    }
     setQuery("");
     setReport(null);
     if (nextMode === "people") {

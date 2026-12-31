@@ -459,7 +459,15 @@ function Quiz({ questions, onSubmit, submitting, error }) {
 export default function ReadingPage({ apiUrl }) {
   const pickerSearchRef = useRef(null);
   const [pickerSearching, setPickerSearching] = useState(false);
-  const [token, setToken] = useState(urlToken);
+  const [token, setToken] = useState(() => {
+    const fromUrl = urlToken();
+    if (fromUrl) return fromUrl;
+    try {
+      return sessionStorage.getItem("reading-active-token") || "";
+    } catch {
+      return "";
+    }
+  });
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [, setLoading] = useState(Boolean(token));
@@ -472,11 +480,15 @@ export default function ReadingPage({ apiUrl }) {
   const [verseChecking, setVerseChecking] = useState(false);
   const [verseError, setVerseError] = useState("");
 
-  // قراءة اليوم مش بتفتكر اللي قرأ قبل كده: كل زيارة بتبدأ باختيار الاسم،
-  // وأي اسم قديم متخزن في المتصفح بيتشال أول ما الصفحة تفتح.
   useEffect(() => {
-    forgetStoredToken();
-  }, []);
+    try {
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
+      if (token) sessionStorage.setItem("reading-active-token", token);
+      else sessionStorage.removeItem("reading-active-token");
+    } catch {
+      /* ignore */
+    }
+  }, [token]);
 
   // رجوع لشاشة البحث عن الاسم: بنمسح الاسم من اللينك ومن المتصفح
   // ونرجّع الواجهة لحالة ما قبل الاختيار، فتظهر شاشة البحث من تلقاء نفسها.

@@ -117,8 +117,24 @@ function QuestionForm({ initial, onSave, onCancel, saving }) {
 export default function ReadingQuizAdminPage({ request, onBack, onOpenFollowup, onOpenLog }) {
   const [overview, setOverview] = useState(null);
   const [openDurationHours, setOpenDurationHours] = useState(24);
-  const [book, setBook] = useState(1);
-  const [chapter, setChapter] = useState(1);
+  const [book, setBook] = useState(() => {
+    const v = Number(new URLSearchParams(window.location.search).get("book"));
+    return Number.isInteger(v) && v >= 1 && v <= 27 ? v : 1;
+  });
+  const [chapter, setChapter] = useState(() => {
+    const v = Number(new URLSearchParams(window.location.search).get("chapter"));
+    return Number.isInteger(v) && v >= 1 ? v : 1;
+  });
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("book", String(book));
+      url.searchParams.set("chapter", String(chapter));
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      /* ignore */
+    }
+  }, [book, chapter]);
   const [questions, setQuestions] = useState([]);
   const [startDate, setStartDate] = useState("");
   const [startBook, setStartBook] = useState(1);

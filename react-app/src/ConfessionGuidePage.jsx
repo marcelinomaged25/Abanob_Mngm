@@ -126,7 +126,20 @@ const VERSES = [
 ];
 
 export default function ConfessionGuidePage() {
-  const [tab, setTab] = useState("positive");
+  const [tab, setTabState] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return ["positive", "negative", "etiquette", "verses"].includes(t) ? t : "positive";
+  });
+  const setTab = (next) => {
+    setTabState(next);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      /* ignore */
+    }
+  };
   // Kept strictly in memory (never sent to any server or saved to localStorage) for complete privacy.
   const [selected, setSelected] = useState([]);
 
