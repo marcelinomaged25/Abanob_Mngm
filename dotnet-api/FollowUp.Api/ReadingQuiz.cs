@@ -34,13 +34,9 @@ internal static class ReadingQuiz
 
     internal static async Task<List<ManualOpenChapterEntry>> GetActiveManualOpensAsync(NpgsqlConnection connection)
     {
-        await using var cmd = new NpgsqlCommand("select value from app_settings where key=$1", connection);
-        cmd.Parameters.AddWithValue(ManualOpensKey);
-        var raw = await cmd.ExecuteScalarAsync() as string;
-        if (string.IsNullOrWhiteSpace(raw)) return [];
         try
         {
-            var items = JsonSerializer.Deserialize<List<ManualOpenChapterEntry>>(raw) ?? [];
+            var items = await GetSetting<List<ManualOpenChapterEntry>>(connection, ManualOpensKey) ?? [];
             var now = DateTimeOffset.UtcNow;
             return items.Where(m => ReadingPlan.IsValid(m.Book, m.Chapter) && m.ExpiresAtUtc > now).ToList();
         }
@@ -52,13 +48,9 @@ internal static class ReadingQuiz
 
     internal static async Task SaveManualOpensAsync(NpgsqlConnection connection, List<ManualOpenChapterEntry> entries)
     {
-        var json = JsonSerializer.Serialize(entries);
-        await using var cmd = new NpgsqlCommand(
-            "insert into app_settings(key,value) values($1,$2) on conflict (key) do update set value=excluded.value",
-            connection);
-        cmd.Parameters.AddWithValue(ManualOpensKey);
-        cmd.Parameters.AddWithValue(json);
-        await cmd.ExecuteNonQueryAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await SetSetting(connection, transaction, ManualOpensKey, entries);
+        await transaction.CommitAsync();
     }
     internal static readonly TimeSpan AutoFailThrottle = TimeSpan.FromHours(1);
 
