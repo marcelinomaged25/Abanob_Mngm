@@ -2708,27 +2708,27 @@ input[type="file"]:hover::file-selector-button {
 }
 .public-home-hero-display {
   position: absolute;
-  top: 50%;
+  top: 6%;
   left: 50%;
   z-index: 1;
-  width: min(96vw, 920px);
-  transform: translate(-50%, -52%);
+  width: min(96vw, 960px);
+  transform: translateX(-50%);
   font-family: var(--font-scripture, "Amiri Scripture", serif);
-  font-size: clamp(46px, 9.2vw, 108px);
+  font-size: clamp(38px, 7.6vw, 96px);
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.1;
   text-align: center;
   white-space: nowrap;
-  letter-spacing: -0.01em;
-  color: transparent;
-  background: linear-gradient(180deg, #fff3cc 0%, #f2c14e 52%, #c98a1e 100%);
+  letter-spacing: 0;
+  color: #fff6d6;
+  background: linear-gradient(180deg, #ffffff 0%, #ffe699 48%, #e8ae2e 100%);
   -webkit-background-clip: text;
   background-clip: text;
-  -webkit-text-stroke: 1px rgba(255, 223, 133, 0.22);
-  filter: drop-shadow(0 0 18px rgba(242, 193, 78, 0.34)) drop-shadow(0 12px 26px rgba(3, 10, 22, 0.85));
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 22px rgba(242, 193, 78, 0.55)) drop-shadow(0 10px 24px rgba(3, 10, 22, 0.9));
   user-select: none;
   pointer-events: none;
-  opacity: 0.92;
+  opacity: 1;
 }
 .public-home-saint-figure {
   position: relative;
@@ -4176,10 +4176,11 @@ input[type="file"]:hover::file-selector-button {
     margin: 2px auto 6px;
   }
   .public-home-hero-display {
+    top: 2%;
     width: 96vw;
-    font-size: clamp(34px, 11vw, 62px);
+    font-size: clamp(32px, 9.8vw, 56px);
     white-space: normal;
-    line-height: 1.12;
+    line-height: 1.15;
   }
   .public-home-saint-figure {
     height: clamp(220px, 56vw, 290px);

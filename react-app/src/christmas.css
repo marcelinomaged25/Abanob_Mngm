@@ -66,12 +66,7 @@
   width: var(--sz, 6px);
   height: var(--sz, 6px);
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 35% 35%,
-    #ffffff 0%,
-    rgba(255, 250, 232, 0.85) 55%,
-    rgba(215, 232, 255, 0) 100%
-  );
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, rgba(255, 250, 232, 0.85) 55%, rgba(215, 232, 255, 0) 100%);
   opacity: var(--op, 0.72);
   will-change: transform;
   animation: christmas-fall var(--dur, 12s) linear var(--delay, 0s) infinite;
@@ -108,20 +103,11 @@
   width: min(760px, calc(100% - 24px));
   margin: 12px auto 4px;
   padding: 9px 38px 9px 16px;
-  border: 1px solid rgba(242, 193, 78, 0.36);
+  border: 1px solid rgba(226, 182, 74, 0.48);
   border-radius: 999px;
-  background: linear-gradient(
-    135deg,
-    rgba(6, 20, 40, 0.86) 0%,
-    rgba(11, 32, 62, 0.84) 55%,
-    rgba(18, 42, 74, 0.86) 100%
-  );
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  box-shadow:
-    0 12px 28px -14px rgba(2, 8, 20, 0.72),
-    0 0 18px -6px rgba(242, 193, 78, 0.24);
-  color: #fff6df;
+  background: linear-gradient(135deg, rgba(11, 34, 62, 0.95) 0%, rgba(20, 56, 46, 0.94) 55%, rgba(124, 24, 38, 0.92) 100%);
+  box-shadow: 0 10px 24px -14px rgba(10, 24, 48, 0.45);
+  color: #fff8e6;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.5;
@@ -131,10 +117,9 @@
 
 .christmas-banner-star {
   flex-shrink: 0;
-  color: #ffdf85;
+  color: #f8d26a;
   font-size: 15px;
   line-height: 1;
-  text-shadow: 0 0 10px rgba(242, 193, 78, 0.65);
 }
 
 .christmas-banner-text {
@@ -146,11 +131,11 @@
 }
 
 .christmas-banner-badge {
-  padding: 2px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(242, 193, 78, 0.16);
-  border: 1px solid rgba(242, 193, 78, 0.45);
-  color: #ffdf85;
+  background: rgba(248, 210, 106, 0.18);
+  border: 1px solid rgba(248, 210, 106, 0.42);
+  color: #ffe394;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -167,8 +152,8 @@
   height: 26px;
   border: 0;
   border-radius: 50%;
-  background: rgba(242, 193, 78, 0.14);
-  color: #fff3cf;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff6dc;
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -176,52 +161,50 @@
 }
 
 .christmas-banner-close:hover {
-  background: rgba(242, 193, 78, 0.28);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 /* Interior festive refinements while christmas-mode is active */
 html.christmas-mode body {
   background-repeat: no-repeat;
   background-image:
-    radial-gradient(900px 520px at 90% -10%, rgba(242, 193, 78, 0.2), transparent 62%),
-    radial-gradient(960px 600px at 8% 4%, rgba(217, 155, 38, 0.1), transparent 58%),
-    radial-gradient(900px 680px at 50% 114%, rgba(16, 48, 92, 0.12), transparent 60%),
+    radial-gradient(900px 520px at 90% -10%, rgba(226, 178, 62, 0.22), transparent 62%),
+    radial-gradient(960px 600px at 8% 4%, rgba(168, 28, 44, 0.1), transparent 58%),
+    radial-gradient(900px 680px at 50% 114%, rgba(22, 104, 64, 0.11), transparent 60%),
     linear-gradient(180deg, #f3f6fb 0%, #eef2f7 48%, #f5f1ea 100%);
 }
 
 html.christmas-mode .global-brand-header,
 html.christmas-mode .public-site-header {
-  border-bottom: 1px solid rgba(242, 193, 78, 0.3);
+  border-bottom: 1px solid rgba(218, 173, 66, 0.38);
 }
 
 html.christmas-mode .global-brand img {
   box-shadow:
-    0 0 0 2px rgba(242, 193, 78, 0.65),
-    0 0 12px rgba(242, 193, 78, 0.32);
+    0 0 0 2px rgba(28, 118, 68, 0.72),
+    0 0 0 4px rgba(240, 196, 84, 0.55);
 }
 
 html.christmas-mode .public-hero-avatar,
 html.christmas-mode .login-brand img {
   box-shadow:
-    0 0 0 3px rgba(242, 193, 78, 0.72),
-    0 0 0 7px rgba(217, 155, 38, 0.22),
-    0 16px 34px -14px rgba(6, 20, 40, 0.45);
+    0 0 0 3px rgba(242, 198, 86, 0.78),
+    0 0 0 7px rgba(22, 106, 62, 0.34),
+    0 16px 34px -14px rgba(154, 28, 42, 0.35);
 }
 
 html.christmas-mode .topbar {
-  border-color: rgba(242, 193, 78, 0.35);
+  border-color: rgba(220, 176, 68, 0.35);
 }
 
 html.christmas-mode .chat-mascot {
-  box-shadow:
-    0 10px 24px rgba(4, 14, 30, 0.55),
-    0 0 18px rgba(242, 193, 78, 0.38);
+  box-shadow: 0 8px 22px rgba(18, 84, 52, 0.32), 0 0 14px rgba(244, 200, 82, 0.35);
 }
 
 html.christmas-mode .chat-mascot-label {
-  background: linear-gradient(135deg, #071934, #102a52);
-  border: 1px solid rgba(242, 193, 78, 0.52);
-  color: #ffdf85;
+  background: linear-gradient(135deg, #0f2c4a, #7d1b28);
+  border: 1px solid rgba(244, 204, 96, 0.55);
+  color: #fff3cf;
 }
 
 /* Mobile optimizations: fewer flakes, compact banner */
