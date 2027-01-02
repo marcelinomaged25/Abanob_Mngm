@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { MessageCircle } from "lucide-react";
 import { isChatPath, unlockChat } from "./chatAccess.js";
 import { isChristmasSeasonActive } from "./christmasTheme.js";
 import "./chatMascot.css";
@@ -44,9 +45,7 @@ export default function ChatMascot() {
       const element = mascotRef.current;
       if (!element) return;
       setPosition((current) =>
-        current
-          ? clampPosition(current.x, current.y, element.offsetWidth, element.offsetHeight)
-          : current,
+        current ? clampPosition(current.x, current.y, element.offsetWidth, element.offsetHeight) : current,
       );
     };
     keepVisible();
@@ -145,14 +144,9 @@ export default function ChatMascot() {
       title={christmas ? "ميلاد مجيد ✦ شات مع خادم" : "شات مع خادم"}
     >
       <span className="chat-mascot-ripple" aria-hidden="true" />
-      <img
-        src={christmas ? "/app-icon-christmas-160.webp" : "/app-icon-160.webp"}
-        alt=""
-        width="76"
-        height="76"
-        decoding="async"
-        draggable="false"
-      />
+      <span className="chat-mascot-icon" aria-hidden="true">
+        <MessageCircle size={26} strokeWidth={1.9} />
+      </span>
       <span className="chat-mascot-label" aria-hidden="true">
         {christmas ? "ميلاد مجيد ✦ شات مع خادم" : "شات مع خادم"}
       </span>

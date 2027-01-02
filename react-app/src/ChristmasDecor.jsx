@@ -22,24 +22,24 @@ const FLAKES = [
 ];
 
 const BULBS = [
-  { x: 42, y: 12, color: "#f6c94c", cls: "" },
-  { x: 118, y: 17, color: "#d63b47", cls: "christmas-bulb--b2" },
-  { x: 196, y: 13, color: "#2ea86a", cls: "christmas-bulb--b3" },
-  { x: 274, y: 18, color: "#fff2c6", cls: "christmas-bulb--b4" },
-  { x: 356, y: 12, color: "#f6c94c", cls: "" },
-  { x: 438, y: 17, color: "#d63b47", cls: "christmas-bulb--b2" },
-  { x: 520, y: 13, color: "#2ea86a", cls: "christmas-bulb--b3" },
-  { x: 602, y: 18, color: "#fff2c6", cls: "christmas-bulb--b4" },
-  { x: 684, y: 12, color: "#f6c94c", cls: "" },
-  { x: 766, y: 17, color: "#d63b47", cls: "christmas-bulb--b2" },
-  { x: 848, y: 13, color: "#2ea86a", cls: "christmas-bulb--b3" },
-  { x: 930, y: 18, color: "#fff2c6", cls: "christmas-bulb--b4" },
-  { x: 1012, y: 12, color: "#f6c94c", cls: "" },
-  { x: 1094, y: 17, color: "#d63b47", cls: "christmas-bulb--b2" },
-  { x: 1176, y: 13, color: "#2ea86a", cls: "christmas-bulb--b3" },
-  { x: 1258, y: 17, color: "#fff2c6", cls: "christmas-bulb--b4" },
-  { x: 1340, y: 12, color: "#f6c94c", cls: "" },
-  { x: 1410, y: 16, color: "#d63b47", cls: "christmas-bulb--b2" },
+  { x: 42, y: 12, color: "#f2c14e", cls: "" },
+  { x: 118, y: 17, color: "#ffdf85", cls: "christmas-bulb--b2" },
+  { x: 196, y: 13, color: "#d99b26", cls: "christmas-bulb--b3" },
+  { x: 274, y: 18, color: "#fff3cc", cls: "christmas-bulb--b4" },
+  { x: 356, y: 12, color: "#f2c14e", cls: "" },
+  { x: 438, y: 17, color: "#ffdf85", cls: "christmas-bulb--b2" },
+  { x: 520, y: 13, color: "#d99b26", cls: "christmas-bulb--b3" },
+  { x: 602, y: 18, color: "#fff3cc", cls: "christmas-bulb--b4" },
+  { x: 684, y: 12, color: "#f2c14e", cls: "" },
+  { x: 766, y: 17, color: "#ffdf85", cls: "christmas-bulb--b2" },
+  { x: 848, y: 13, color: "#d99b26", cls: "christmas-bulb--b3" },
+  { x: 930, y: 18, color: "#fff3cc", cls: "christmas-bulb--b4" },
+  { x: 1012, y: 12, color: "#f2c14e", cls: "" },
+  { x: 1094, y: 17, color: "#ffdf85", cls: "christmas-bulb--b2" },
+  { x: 1176, y: 13, color: "#d99b26", cls: "christmas-bulb--b3" },
+  { x: 1258, y: 17, color: "#fff3cc", cls: "christmas-bulb--b4" },
+  { x: 1340, y: 12, color: "#f2c14e", cls: "" },
+  { x: 1410, y: 16, color: "#ffdf85", cls: "christmas-bulb--b2" },
 ];
 
 export function ChristmasGreetingBanner() {
@@ -94,8 +94,8 @@ export default function ChristmasDecor() {
           <path
             d="M0,4 Q120,22 240,8 T480,10 T720,9 T960,10 T1200,9 T1440,5"
             fill="none"
-            stroke="rgba(26, 86, 54, 0.62)"
-            strokeWidth="2.2"
+            stroke="rgba(242, 193, 78, 0.34)"
+            strokeWidth="1.8"
           />
           {BULBS.map((bulb) => (
             <g key={bulb.x} className={`christmas-bulb ${bulb.cls}`}>

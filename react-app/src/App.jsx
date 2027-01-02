@@ -92,8 +92,7 @@ import {
   X,
 } from "lucide-react";
 
-const useSameOriginProxy =
-  typeof window !== "undefined" && /\.vercel\.app$/i.test(window.location.hostname);
+const useSameOriginProxy = typeof window !== "undefined" && /\.vercel\.app$/i.test(window.location.hostname);
 const apiUrl = useSameOriginProxy
   ? ""
   : (import.meta.env.VITE_API_URL || "https://abanob-mngm.onrender.com").replace(/\/$/, "");
@@ -129,7 +128,10 @@ const clearApiCache = () => {
 const safeInternalUrl = (raw) => {
   try {
     const parsed = new URL(String(raw || "/"), window.location.origin);
-    if (parsed.origin === window.location.origin && (parsed.protocol === "https:" || parsed.protocol === "http:")) {
+    if (
+      parsed.origin === window.location.origin &&
+      (parsed.protocol === "https:" || parsed.protocol === "http:")
+    ) {
       return `${parsed.pathname}${parsed.search}${parsed.hash}`;
     }
   } catch {
@@ -157,7 +159,13 @@ const fridaySessionsSinceStart = (startDate = "2026-10-16") => {
   return sessions;
 };
 const followUpNeedPercent = (person) => {
-  person = { ...person, choirCount: person.choirCount4w ?? person.choirCount, massCount: person.massCount4w ?? person.massCount, visitCount: person.visitCount4w ?? person.visitCount, callCount: person.callCount4w ?? person.callCount }; // last 4 weeks only, same window as the API
+  person = {
+    ...person,
+    choirCount: person.choirCount4w ?? person.choirCount,
+    massCount: person.massCount4w ?? person.massCount,
+    visitCount: person.visitCount4w ?? person.visitCount,
+    callCount: person.callCount4w ?? person.callCount,
+  }; // last 4 weeks only, same window as the API
   const attendance = (person.choirCount || 0) + (person.massCount || 0);
   const followUp = (person.visitCount || 0) + (person.callCount || 0);
   const activity = attendance * 2 + followUp;
@@ -413,9 +421,7 @@ function parentRequestNotifications(requests = []) {
 
 function isServantRelevantNotification(item) {
   return (
-    item?.targetMode === "notes" ||
-    item?.targetMode === "manual" ||
-    item?.title === "ملاحظة افتقاد جديدة"
+    item?.targetMode === "notes" || item?.targetMode === "manual" || item?.title === "ملاحظة افتقاد جديدة"
   );
 }
 
@@ -1003,7 +1009,11 @@ function AdminApp() {
     const scoped = state.rows.filter((row) =>
       includeVisitedThisMonth ? row.visitedThisMonth : !row.visitedThisMonth,
     );
-    return filterAndRankPeople(scoped, query, { includePhone: true, includeGroup: true, includeServant: true });
+    return filterAndRankPeople(scoped, query, {
+      includePhone: true,
+      includeGroup: true,
+      includeServant: true,
+    });
   }, [includeVisitedThisMonth, state.rows, query]);
   const followUpRows = state.rows.filter((row) => row.role !== "servant");
   const checkedCount = followUpRows.filter((row) => (mode === "visit" ? row.visited : row.called)).length;
@@ -1011,14 +1021,10 @@ function AdminApp() {
   const followUpMode = mode === "visit" || mode === "call";
   const birthdaysToday = useMemo(() => {
     const key = today().slice(5);
-    const rows = (dashboard && dashboard.people && dashboard.people.length
-      ? dashboard.people
-      : state.rows) || [];
+    const rows =
+      (dashboard && dashboard.people && dashboard.people.length ? dashboard.people : state.rows) || [];
     return rows.filter(
-      (row) =>
-        row.role !== "servant" &&
-        row.birthDate &&
-        String(row.birthDate).slice(5) === key,
+      (row) => row.role !== "servant" && row.birthDate && String(row.birthDate).slice(5) === key,
     );
   }, [dashboard, state.rows]);
 
@@ -1069,12 +1075,7 @@ function AdminApp() {
           candidate,
           candidateUsername,
         ),
-        request(
-          `/api/state?mode=visit&date=${today()}`,
-          {},
-          candidate,
-          candidateUsername,
-        ),
+        request(`/api/state?mode=visit&date=${today()}`, {}, candidate, candidateUsername),
       ]);
       setDashboard(result);
       setDashboardDate(result.selectedDate);
@@ -1513,7 +1514,10 @@ function AdminApp() {
         bookChaptersRead,
         bookTotal,
         bookPercent: bookTotal
-          ? Math.max(bookChaptersRead ? 4 : 0, Math.min(100, Math.round((bookChaptersRead * 100) / bookTotal)))
+          ? Math.max(
+              bookChaptersRead ? 4 : 0,
+              Math.min(100, Math.round((bookChaptersRead * 100) / bookTotal)),
+            )
           : 0,
         lastRead: kid?.lastRead || "",
       };
@@ -1857,7 +1861,8 @@ function AdminApp() {
               saveAttendance(
                 Object.fromEntries(
                   Object.entries(checks).filter(
-                    ([key]) => state.rows.find((row) => String(row.recordKey) === key)?.role === attendanceRole,
+                    ([key]) =>
+                      state.rows.find((row) => String(row.recordKey) === key)?.role === attendanceRole,
                   ),
                 ),
               )
@@ -2116,9 +2121,7 @@ function AdminApp() {
             onSaved={refreshAfterReportEdit}
           />
         )}
-        {servantReport && (
-          <ServantReportModal report={servantReport} close={() => setServantReport(null)} />
-        )}
+        {servantReport && <ServantReportModal report={servantReport} close={() => setServantReport(null)} />}
       </section>
     </main>
   );
@@ -3063,19 +3066,14 @@ function hymnSearchText(value) {
 // الشكل اللي بنقبله من الملف البعيد: نفس اللي السكربت بيكتبه. أي حاجة تانية بتترمي
 // وبنكمل بالنسخة اللي جوه التطبيق بدل ما الصفحة تبوظ.
 function isHymnsCatalog(data) {
-  if (!data || !Array.isArray(data.shelves) || !data.shelves.length)
-    return false;
+  if (!data || !Array.isArray(data.shelves) || !data.shelves.length) return false;
   if (
     data.hymnUrlTemplate &&
-    (typeof data.hymnUrlTemplate !== "string" || !data.hymnUrlTemplate.startsWith("https://www.copticchanter.com/"))
+    (typeof data.hymnUrlTemplate !== "string" ||
+      !data.hymnUrlTemplate.startsWith("https://www.copticchanter.com/"))
   )
     return false;
-  if (
-    !data.hymns ||
-    typeof data.hymns !== "object" ||
-    Array.isArray(data.hymns)
-  )
-    return false;
+  if (!data.hymns || typeof data.hymns !== "object" || Array.isArray(data.hymns)) return false;
   return data.shelves.every(
     (shelf) =>
       shelf &&
@@ -3090,9 +3088,7 @@ function isHymnsCatalog(data) {
           collection.groups.length > 0 &&
           collection.groups.every(
             (group) =>
-              group &&
-              Array.isArray(group.entries) &&
-              group.entries.every((id) => typeof id === "string"),
+              group && Array.isArray(group.entries) && group.entries.every((id) => typeof id === "string"),
           ),
       ),
   );
@@ -3140,9 +3136,7 @@ function HymnLink({ hymn, meta, hymnUrl }) {
     >
       <span className="hymn-link-text">
         <strong>{arabic || english}</strong>
-        {arabic && english && (
-          <small dir="auto">{meta ? `${english} • ${meta}` : english}</small>
-        )}
+        {arabic && english && <small dir="auto">{meta ? `${english} • ${meta}` : english}</small>}
         {!arabic && meta && <small dir="auto">{meta}</small>}
       </span>
       <ExternalLink size={14} aria-hidden="true" />
@@ -3154,12 +3148,7 @@ function HymnRows({ entries, titlesById, hymnUrl, meta }) {
   return (
     <div className="hymns-list">
       {entries.map((id) => (
-        <HymnLink
-          key={id}
-          hymn={{ id, ...(titlesById[id] || {}) }}
-          hymnUrl={hymnUrl}
-          meta={meta}
-        />
+        <HymnLink key={id} hymn={{ id, ...(titlesById[id] || {}) }} hymnUrl={hymnUrl} meta={meta} />
       ))}
     </div>
   );
@@ -3221,11 +3210,7 @@ function PublicHymnsPage() {
           <h1>الألحان</h1>
           <p>اختار القسم اللي تحب تفتحه.</p>
         </div>
-        <div
-          className="learning-category-tabs hymns-category-tabs"
-          role="tablist"
-          aria-label="أقسام الألحان"
-        >
+        <div className="learning-category-tabs hymns-category-tabs" role="tablist" aria-label="أقسام الألحان">
           <button
             type="button"
             role="tab"
@@ -3254,12 +3239,7 @@ function PublicHymnsPage() {
               <h2>مكتبة ألحان كنيسة مار جرجس</h2>
               <p>نفس المكتبة اللي بنستخدمها في الكنيسة، زي ما هي.</p>
             </div>
-            <a
-              className="primary-button"
-              href={churchHymnsUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a className="primary-button" href={churchHymnsUrl} target="_blank" rel="noreferrer">
               افتح المكتبة <ExternalLink size={15} />
             </a>
           </section>
@@ -3275,11 +3255,7 @@ function PublicHymnsPage() {
                 aria-label="بحث في ألحان Coptic Chanter"
               />
               {query && (
-                <button
-                  type="button"
-                  aria-label="مسح البحث"
-                  onClick={() => setQuery("")}
-                >
+                <button type="button" aria-label="مسح البحث" onClick={() => setQuery("")}>
                   <X size={16} />
                 </button>
               )}
@@ -3314,10 +3290,7 @@ function PublicHymnsPage() {
                         const key = `${shelf.id}/${collection.id}`;
                         const expanded = openCollection === key;
                         const groups = collection.groups || [];
-                        const count = groups.reduce(
-                          (total, group) => total + group.entries.length,
-                          0,
-                        );
+                        const count = groups.reduce((total, group) => total + group.entries.length, 0);
                         const single = groups.length === 1;
                         return (
                           <div
@@ -3332,9 +3305,7 @@ function PublicHymnsPage() {
                             >
                               <Music2 size={19} aria-hidden="true" />
                               <span>
-                                <strong>
-                                  {collection.titles.ar || collection.titles.en}
-                                </strong>
+                                <strong>{collection.titles.ar || collection.titles.en}</strong>
                                 <small>{count} لحن</small>
                               </span>
                               <ChevronLeft size={19} aria-hidden="true" />
@@ -3360,22 +3331,13 @@ function PublicHymnsPage() {
                                           type="button"
                                           className={`hymns-service-button ${groupOpen ? "active" : ""}`}
                                           aria-expanded={groupOpen}
-                                          onClick={() =>
-                                            setOpenGroup(
-                                              groupOpen ? "" : groupKey,
-                                            )
-                                          }
+                                          onClick={() => setOpenGroup(groupOpen ? "" : groupKey)}
                                         >
                                           <span className="hymns-service-name">
                                             {group.titles.ar || group.titles.en}
                                           </span>
-                                          <small>
-                                            {group.entries.length} لحن
-                                          </small>
-                                          <ChevronLeft
-                                            size={17}
-                                            aria-hidden="true"
-                                          />
+                                          <small>{group.entries.length} لحن</small>
+                                          <ChevronLeft size={17} aria-hidden="true" />
                                         </button>
                                         {groupOpen && (
                                           <div className="hymns-service-panel">
@@ -3402,11 +3364,7 @@ function PublicHymnsPage() {
             )}
             <p className="hymns-credit">
               الألحان والتصنيف من{" "}
-              <a
-                href="https://www.copticchanter.com/"
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a href="https://www.copticchanter.com/" target="_blank" rel="noreferrer">
                 Coptic Chanter
               </a>
               ، والضغط على أي لحن بيفتحه عندهم.
@@ -4239,77 +4197,77 @@ function PublicNavigation({ subtitle, homeActions }) {
             aria-label="القائمة الرئيسية"
             aria-hidden={!menuOpen}
           >
-        <div className="public-menu-heading">
-          <strong>القائمة الرئيسية</strong>
-          <button type="button" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)}>
-            <X size={19} />
-          </button>
-        </div>
-        <section className="public-menu-section">
-          <p>الخدام</p>
-          <a href="/admin">
-            <UserCheck size={18} />
-            <span>دخول الخدام</span>
-            <ChevronLeft size={17} />
-          </a>
-        </section>
-        <section className="public-menu-section">
-          <p>المخدومين</p>
-          <a href="/league">
-            <Trophy size={18} />
-            <span>دوري أبانوب</span>
-            <ChevronLeft size={17} />
-          </a>
-          <a href="/life-of-saint-abanoub">
-            <img className="public-saint-menu-icon" src="/saint-abanoub-menu-icon.png" alt="" />
-            <span>حياة القديس أبانوب</span>
-            <ChevronLeft size={17} />
-          </a>
-          <a href="/reading">
-            <BookOpen size={18} />
-            <span>قراءة الإنجيل اليومية</span>
-            <ChevronLeft size={17} />
-          </a>
-          <a href="/learning">
-            <Lightbulb size={18} />
-            <span>إحنا اتعلمنا إيه؟</span>
-            <ChevronLeft size={17} />
-          </a>
-          <a href="/mass-schedule">
-            <Church size={18} />
-            <span>اعرف قداسك إمتى</span>
-            <ChevronLeft size={17} />
-          </a>
-          <a href="/bible">
-            <SquarePlay size={18} />
-            <span>فتفوتة</span>
-            <ChevronLeft size={17} />
-          </a>
-          <a href="/confession-guide">
-            <BookOpenCheck size={18} />
-            <span>إرشادات الاعتراف</span>
-            <ChevronLeft size={17} />
-          </a>
-        </section>
-        <section className="public-menu-section">
-          <p>التعليم</p>
-          <a href="https://stgeorgesaman.com/coptic/" target="_blank" rel="noreferrer">
-            <Languages size={18} />
-            <span>اللغة القبطية</span>
-            <ExternalLink size={15} />
-          </a>
-          <a href="/hymns">
-            <Music2 size={18} />
-            <span>الألحان</span>
-            <ChevronLeft size={17} />
-          </a>
-          <a href="/books">
-            <LibraryBig size={18} />
-            <span>كتب</span>
-            <ChevronLeft size={17} />
-          </a>
-        </section>
-      </aside>
+            <div className="public-menu-heading">
+              <strong>القائمة الرئيسية</strong>
+              <button type="button" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)}>
+                <X size={19} />
+              </button>
+            </div>
+            <section className="public-menu-section">
+              <p>الخدام</p>
+              <a href="/admin">
+                <UserCheck size={18} />
+                <span>دخول الخدام</span>
+                <ChevronLeft size={17} />
+              </a>
+            </section>
+            <section className="public-menu-section">
+              <p>المخدومين</p>
+              <a href="/league">
+                <Trophy size={18} />
+                <span>دوري أبانوب</span>
+                <ChevronLeft size={17} />
+              </a>
+              <a href="/life-of-saint-abanoub">
+                <img className="public-saint-menu-icon" src="/saint-abanoub-menu-icon.png" alt="" />
+                <span>حياة القديس أبانوب</span>
+                <ChevronLeft size={17} />
+              </a>
+              <a href="/reading">
+                <BookOpen size={18} />
+                <span>قراءة الإنجيل اليومية</span>
+                <ChevronLeft size={17} />
+              </a>
+              <a href="/learning">
+                <Lightbulb size={18} />
+                <span>إحنا اتعلمنا إيه؟</span>
+                <ChevronLeft size={17} />
+              </a>
+              <a href="/mass-schedule">
+                <Church size={18} />
+                <span>اعرف قداسك إمتى</span>
+                <ChevronLeft size={17} />
+              </a>
+              <a href="/bible">
+                <SquarePlay size={18} />
+                <span>فتفوتة</span>
+                <ChevronLeft size={17} />
+              </a>
+              <a href="/confession-guide">
+                <BookOpenCheck size={18} />
+                <span>إرشادات الاعتراف</span>
+                <ChevronLeft size={17} />
+              </a>
+            </section>
+            <section className="public-menu-section">
+              <p>التعليم</p>
+              <a href="https://stgeorgesaman.com/coptic/" target="_blank" rel="noreferrer">
+                <Languages size={18} />
+                <span>اللغة القبطية</span>
+                <ExternalLink size={15} />
+              </a>
+              <a href="/hymns">
+                <Music2 size={18} />
+                <span>الألحان</span>
+                <ChevronLeft size={17} />
+              </a>
+              <a href="/books">
+                <LibraryBig size={18} />
+                <span>كتب</span>
+                <ChevronLeft size={17} />
+              </a>
+            </section>
+          </aside>
         </>,
         document.body,
       )}
@@ -4346,6 +4304,7 @@ function PublicNavigation({ subtitle, homeActions }) {
 }
 
 function PublicParentHome() {
+  const homeRef = useRef(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -4357,6 +4316,15 @@ function PublicParentHome() {
       sessionStorage.getItem("parent-notification-child-token") ||
       "",
   );
+  const handleHomePointerMove = (event) => {
+    if (event.pointerType !== "mouse" || !homeRef.current) return;
+    const rect = homeRef.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    homeRef.current.style.setProperty("--pointer-x", `${x.toFixed(1)}%`);
+    homeRef.current.style.setProperty("--pointer-y", `${y.toFixed(1)}%`);
+  };
   useEffect(() => {
     const search = query.trim();
     if (search.length < 2) {
@@ -4390,19 +4358,28 @@ function PublicParentHome() {
     };
   }, [query]);
   return (
-    <main className="public-parent-home">
-      <div className="public-home-glow" />
+    <main ref={homeRef} className="public-parent-home" onPointerMove={handleHomePointerMove}>
+      <div className="public-home-glow" aria-hidden="true" />
       <PublicNavigation
         subtitle="متابعة حضور الأبناء"
         homeActions={<ParentNotificationCenter childToken={childToken} header />}
       />
       <ChristmasGreetingBanner />
       <section className="public-home-content">
-        <img
-          className="public-home-saint"
-          src={isChristmasSeasonActive() ? "/app-icon-christmas.png" : "/saint-abanoub.png"}
-          alt="القديس أبانوب"
-        />
+        <div className="public-home-hero-stage">
+          <div className="public-home-hero-backlight" aria-hidden="true" />
+          <div className="public-home-hero-display" aria-hidden="true">
+            خورس القديس أبانوب
+          </div>
+          <img
+            className="public-home-saint-figure"
+            src="/saint-abanoub-hero-cutout.png"
+            alt="القديس أبانوب"
+            width="489"
+            height="877"
+            decoding="async"
+          />
+        </div>
         <p className="section-kicker">أهلًا بكم</p>
         <h1>تابع حضور ابنك</h1>
         <p className="public-home-copy">اكتب اسم الابن للوصول إلى تقرير حضور الخورس والقداس.</p>
@@ -4511,7 +4488,9 @@ function ParentNotificationCenter({ childToken, header = false }) {
       activeController = controller;
       try {
         const query = childToken ? `?token=${encodeURIComponent(childToken)}` : "";
-        const response = await fetch(`${apiUrl}/api/public/notifications${query}`, { signal: controller.signal });
+        const response = await fetch(`${apiUrl}/api/public/notifications${query}`, {
+          signal: controller.signal,
+        });
         const body = await response.json().catch(() => []);
         if (!response.ok) throw new Error("تعذر تحميل التنبيهات");
         if (stopped) return;
@@ -5020,7 +4999,11 @@ function PublicAttendancePage({ token }) {
         )}
       {showFollowUp &&
         createPortal(
-          <div className="public-followup-backdrop" role="presentation" onClick={() => setShowFollowUp(false)}>
+          <div
+            className="public-followup-backdrop"
+            role="presentation"
+            onClick={() => setShowFollowUp(false)}
+          >
             <section
               className="public-followup-request public-followup-dialog"
               role="dialog"
@@ -5028,51 +5011,51 @@ function PublicAttendancePage({ token }) {
               aria-labelledby="followup-title"
               onClick={(event) => event.stopPropagation()}
             >
-            <div className="public-followup-heading">
-              <div>
-                <p className="section-kicker">مساعدة ومتابعة</p>
-                <h2 id="followup-title">اطلب متابعة من الخادم</h2>
+              <div className="public-followup-heading">
+                <div>
+                  <p className="section-kicker">مساعدة ومتابعة</p>
+                  <h2 id="followup-title">اطلب متابعة من الخادم</h2>
+                </div>
+                <button
+                  type="button"
+                  className="public-picker-close"
+                  onClick={() => setShowFollowUp(false)}
+                  aria-label="إغلاق"
+                >
+                  ×
+                </button>
               </div>
-              <button
-                type="button"
-                className="public-picker-close"
-                onClick={() => setShowFollowUp(false)}
-                aria-label="إغلاق"
-              >
-                ×
-              </button>
-            </div>
-            <p className="public-followup-copy">
-              اختر نوع المتابعة التي تحتاجها، وسيصل طلبك إلى خدام الخورس.
-            </p>
-            <form onSubmit={sendRequest}>
-              <label>
-                نوع المتابعة
-                <select value={requestType} onChange={(event) => setRequestType(event.target.value)}>
-                  <option value="call">طلب اتصال</option>
-                  <option value="visit">طلب زيارة</option>
-                </select>
-              </label>
-              <label>
-                رسالة اختيارية
-                <textarea
-                  rows="3"
-                  value={requestMessage}
-                  onChange={(event) => setRequestMessage(event.target.value)}
-                  placeholder="اكتب تفاصيل تساعد الخادم على متابعتك"
-                />
-              </label>
-              <button className="public-call-button" disabled={requestBusy}>
-                {requestBusy ? "جاري الإرسال" : "إرسال طلب المتابعة"}
-              </button>
-              {requestNotice && (
-                <p role="status" className={requestNotice.startsWith("تم") ? "success" : "error"}>
-                  {requestNotice}
-                </p>
-              )}
-            </form>
-          </section>
-        </div>,
+              <p className="public-followup-copy">
+                اختر نوع المتابعة التي تحتاجها، وسيصل طلبك إلى خدام الخورس.
+              </p>
+              <form onSubmit={sendRequest}>
+                <label>
+                  نوع المتابعة
+                  <select value={requestType} onChange={(event) => setRequestType(event.target.value)}>
+                    <option value="call">طلب اتصال</option>
+                    <option value="visit">طلب زيارة</option>
+                  </select>
+                </label>
+                <label>
+                  رسالة اختيارية
+                  <textarea
+                    rows="3"
+                    value={requestMessage}
+                    onChange={(event) => setRequestMessage(event.target.value)}
+                    placeholder="اكتب تفاصيل تساعد الخادم على متابعتك"
+                  />
+                </label>
+                <button className="public-call-button" disabled={requestBusy}>
+                  {requestBusy ? "جاري الإرسال" : "إرسال طلب المتابعة"}
+                </button>
+                {requestNotice && (
+                  <p role="status" className={requestNotice.startsWith("تم") ? "success" : "error"}>
+                    {requestNotice}
+                  </p>
+                )}
+              </form>
+            </section>
+          </div>,
           document.body,
         )}
       <section className="public-attendance-summary">
@@ -5199,7 +5182,12 @@ function StraySheepPage({ people, openReport, template, saveTemplate }) {
       return { ...person, attendance, followUp, activity, need: followUpNeedPercent(person) };
     })
     .sort(
-      (a, b) => b.need - a.need || ([a.lastChoir, a.lastMass].filter(Boolean).sort().pop() || "").localeCompare([b.lastChoir, b.lastMass].filter(Boolean).sort().pop() || "") || a.name.localeCompare(b.name, "ar"),
+      (a, b) =>
+        b.need - a.need ||
+        ([a.lastChoir, a.lastMass].filter(Boolean).sort().pop() || "").localeCompare(
+          [b.lastChoir, b.lastMass].filter(Boolean).sort().pop() || "",
+        ) ||
+        a.name.localeCompare(b.name, "ar"),
     );
   const phoneFor = (row) =>
     String(row.phone1 || row.phone2 || "")
@@ -5545,7 +5533,9 @@ function NotificationComposer({ request, boys, onDone }) {
         : selected.length;
   const matches = filterAndRankPeople(people, query, { includeGroup: true });
   const toggle = (id) =>
-    setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
+    setSelected((current) =>
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
+    );
   const send = async (event) => {
     event.preventDefault();
     setError("");
@@ -5608,13 +5598,25 @@ function NotificationComposer({ request, boys, onDone }) {
         />
       </label>
       <div className="segmented-control notification-composer-audience">
-        <button type="button" className={audience === "all" ? "active" : ""} onClick={() => setAudience("all")}>
+        <button
+          type="button"
+          className={audience === "all" ? "active" : ""}
+          onClick={() => setAudience("all")}
+        >
           كل الأولاد
         </button>
-        <button type="button" className={audience === "group" ? "active" : ""} onClick={() => setAudience("group")}>
+        <button
+          type="button"
+          className={audience === "group" ? "active" : ""}
+          onClick={() => setAudience("group")}
+        >
           جروب
         </button>
-        <button type="button" className={audience === "people" ? "active" : ""} onClick={() => setAudience("people")}>
+        <button
+          type="button"
+          className={audience === "people" ? "active" : ""}
+          onClick={() => setAudience("people")}
+        >
           أشخاص
         </button>
       </div>
@@ -5672,7 +5674,17 @@ function NotificationComposer({ request, boys, onDone }) {
   );
 }
 
-function NotificationsPage({ notifications, notificationState, onOpen, onMarkAllRead, onClear, onDelete, request, boys, loading }) {
+function NotificationsPage({
+  notifications,
+  notificationState,
+  onOpen,
+  onMarkAllRead,
+  onClear,
+  onDelete,
+  request,
+  boys,
+  loading,
+}) {
   const unreadCount = notifications.filter((item) => !isNotificationRead(item, notificationState)).length;
   const [composerOpen, setComposerOpen] = useState(false);
   const [confirmingId, setConfirmingId] = useState("");
@@ -5724,22 +5736,27 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
       </div>
       {composerOpen &&
         createPortal(
-        <div className="modal">
-          <button
-            className="modal-backdrop"
-            type="button"
-            aria-label="إغلاق إضافة التنبيه"
-            onClick={() => setComposerOpen(false)}
-          />
-          <section className="report-dialog notification-composer-dialog" role="dialog" aria-modal="true">
-            <button className="modal-close" type="button" aria-label="إغلاق" onClick={() => setComposerOpen(false)}>
-              <X size={18} />
-            </button>
-            <NotificationComposer request={request} boys={boys} onDone={() => setComposerOpen(false)} />
-          </section>
-        </div>,
-        document.body,
-      )}
+          <div className="modal">
+            <button
+              className="modal-backdrop"
+              type="button"
+              aria-label="إغلاق إضافة التنبيه"
+              onClick={() => setComposerOpen(false)}
+            />
+            <section className="report-dialog notification-composer-dialog" role="dialog" aria-modal="true">
+              <button
+                className="modal-close"
+                type="button"
+                aria-label="إغلاق"
+                onClick={() => setComposerOpen(false)}
+              >
+                <X size={18} />
+              </button>
+              <NotificationComposer request={request} boys={boys} onDone={() => setComposerOpen(false)} />
+            </section>
+          </div>,
+          document.body,
+        )}
       <div className="notification-feed">
         {notifications.map((item, index) => {
           const itemDay = String(item.createdAt || item.date || "").slice(0, 10);
@@ -5748,132 +5765,132 @@ function NotificationsPage({ notifications, notificationState, onOpen, onMarkAll
               ? String(notifications[index - 1].createdAt || notifications[index - 1].date || "").slice(0, 10)
               : "";
           return (
-          <div className="notification-item-wrap" key={item.id}>
-          {itemDay !== previousDay && <p className="notification-day-head">{dateLabel(itemDay)}</p>}
-          <article
-            className={`notification-entry ${isNotificationRead(item, notificationState) ? "read" : "unread"}`}
-          >
-            <span className="notification-entry-mark" aria-hidden="true">
-              <Bell size={17} />
-            </span>
-            <div className="notification-entry-content">
-              <div className="notification-entry-meta">
-                <span>{item.sourceLabel}</span>
-                {item.recipientCount ? (
-                  <span className="notification-reach" style={{ color: "#1b3f7a", fontWeight: 700 }}>
-                    وصل لـ {item.recipientCount}
-                  </span>
-                ) : null}
-                <time>{createdAtLabel(item.createdAt || item.date || "")}</time>
-              </div>
-              <h2>{item.title}</h2>
-              <p>{item.body}</p>
-              {item.batchKey &&
-                (confirmingId === item.id ? (
-                  <div
-                    className="notification-delete-confirm"
-                    role="group"
-                    aria-label="تأكيد حذف التنبيه"
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      alignItems: "center",
-                      gap: 8,
-                      marginTop: 10,
-                      padding: "8px 10px",
-                      border: "1px solid rgba(179, 38, 30, 0.3)",
-                      borderRadius: 10,
-                      background: "#fdf2f1",
-                      color: "#7d1c16",
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    <span style={{ flex: "1 1 150px", minWidth: 0, lineHeight: 1.5 }}>
-                      حذف التنبيه؟ هيختفي من قائمة الأولاد
-                    </span>
-                    <button
-                      className="notification-delete-yes"
-                      type="button"
-                      disabled={deletingId === item.id}
-                      onClick={() => removeNotification(item)}
-                      style={{
-                        minHeight: 32,
-                        padding: "0 14px",
-                        border: "1px solid #b3261e",
-                        borderRadius: 8,
-                        background: "#b3261e",
-                        color: "#fff",
-                        fontSize: 12,
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {deletingId === item.id ? "بيحذف…" : "حذف"}
-                    </button>
-                    <button
-                      className="notification-delete-no"
-                      type="button"
-                      onClick={() => setConfirmingId("")}
-                      style={{
-                        minHeight: 32,
-                        padding: "0 14px",
-                        border: "1px solid #d8c9c6",
-                        borderRadius: 8,
-                        background: "#fff",
-                        color: "#46536a",
-                        fontSize: 12,
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
-                    >
-                      إلغاء
-                    </button>
+            <div className="notification-item-wrap" key={item.id}>
+              {itemDay !== previousDay && <p className="notification-day-head">{dateLabel(itemDay)}</p>}
+              <article
+                className={`notification-entry ${isNotificationRead(item, notificationState) ? "read" : "unread"}`}
+              >
+                <span className="notification-entry-mark" aria-hidden="true">
+                  <Bell size={17} />
+                </span>
+                <div className="notification-entry-content">
+                  <div className="notification-entry-meta">
+                    <span>{item.sourceLabel}</span>
+                    {item.recipientCount ? (
+                      <span className="notification-reach" style={{ color: "#1b3f7a", fontWeight: 700 }}>
+                        وصل لـ {item.recipientCount}
+                      </span>
+                    ) : null}
+                    <time>{createdAtLabel(item.createdAt || item.date || "")}</time>
                   </div>
+                  <h2>{item.title}</h2>
+                  <p>{item.body}</p>
+                  {item.batchKey &&
+                    (confirmingId === item.id ? (
+                      <div
+                        className="notification-delete-confirm"
+                        role="group"
+                        aria-label="تأكيد حذف التنبيه"
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: 8,
+                          marginTop: 10,
+                          padding: "8px 10px",
+                          border: "1px solid rgba(179, 38, 30, 0.3)",
+                          borderRadius: 10,
+                          background: "#fdf2f1",
+                          color: "#7d1c16",
+                          fontSize: 12,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <span style={{ flex: "1 1 150px", minWidth: 0, lineHeight: 1.5 }}>
+                          حذف التنبيه؟ هيختفي من قائمة الأولاد
+                        </span>
+                        <button
+                          className="notification-delete-yes"
+                          type="button"
+                          disabled={deletingId === item.id}
+                          onClick={() => removeNotification(item)}
+                          style={{
+                            minHeight: 32,
+                            padding: "0 14px",
+                            border: "1px solid #b3261e",
+                            borderRadius: 8,
+                            background: "#b3261e",
+                            color: "#fff",
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {deletingId === item.id ? "بيحذف…" : "حذف"}
+                        </button>
+                        <button
+                          className="notification-delete-no"
+                          type="button"
+                          onClick={() => setConfirmingId("")}
+                          style={{
+                            minHeight: 32,
+                            padding: "0 14px",
+                            border: "1px solid #d8c9c6",
+                            borderRadius: 8,
+                            background: "#fff",
+                            color: "#46536a",
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: "pointer",
+                          }}
+                        >
+                          إلغاء
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        className="notification-delete-button"
+                        type="button"
+                        onClick={() => setConfirmingId(item.id)}
+                        style={{
+                          display: "inline-flex",
+                          width: "fit-content",
+                          alignItems: "center",
+                          gap: 6,
+                          minHeight: 34,
+                          marginTop: 10,
+                          padding: "0 14px",
+                          border: "1px solid rgba(179, 38, 30, 0.28)",
+                          borderRadius: 10,
+                          background: "#fff",
+                          color: "#b3261e",
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Trash2 size={15} /> حذف التنبيه
+                      </button>
+                    ))}
+                </div>
+                {item.eventType === "birthday" ? (
+                  birthdayWhatsAppHref(item.person) && (
+                    <a
+                      className="stray-whatsapp-button"
+                      href={birthdayWhatsAppHref(item.person)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <MessageCircle size={15} /> هنّئه على واتساب
+                    </a>
+                  )
                 ) : (
-                  <button
-                    className="notification-delete-button"
-                    type="button"
-                    onClick={() => setConfirmingId(item.id)}
-                    style={{
-                      display: "inline-flex",
-                      width: "fit-content",
-                      alignItems: "center",
-                      gap: 6,
-                      minHeight: 34,
-                      marginTop: 10,
-                      padding: "0 14px",
-                      border: "1px solid rgba(179, 38, 30, 0.28)",
-                      borderRadius: 10,
-                      background: "#fff",
-                      color: "#b3261e",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <Trash2 size={15} /> حذف التنبيه
+                  <button className="notification-open-button" type="button" onClick={() => onOpen(item)}>
+                    فتح {item.sourceLabel}
                   </button>
-                ))}
+                )}
+              </article>
             </div>
-            {item.eventType === "birthday" ? (
-              birthdayWhatsAppHref(item.person) && (
-                <a
-                  className="stray-whatsapp-button"
-                  href={birthdayWhatsAppHref(item.person)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <MessageCircle size={15} /> هنّئه على واتساب
-                </a>
-              )
-            ) : (
-              <button className="notification-open-button" type="button" onClick={() => onOpen(item)}>
-                فتح {item.sourceLabel}
-              </button>
-            )}
-          </article>
-          </div>
           );
         })}
         {!notifications.length && (
@@ -7642,10 +7659,7 @@ function AttendanceManager({
                   <>
                     {letter !== previousLetter && <div className="attendance-letter">{letter}</div>}
                     <div
-                      className={outOfAreaClass(
-                        row,
-                        `attendance-person ${checks[key] ? "present" : ""}`,
-                      )}
+                      className={outOfAreaClass(row, `attendance-person ${checks[key] ? "present" : ""}`)}
                       key={row.id}
                     >
                       <button type="button" className="attendance-person-toggle" onClick={() => toggle(key)}>
@@ -7769,7 +7783,16 @@ function AttendanceCommentPanel({ rows, checks, date, type, save, remove, busy }
   );
 }
 
-function MembersDirectoryByRole({ rows, query, setQuery, openReport, openServantReport, openPeople, loading, request }) {
+function MembersDirectoryByRole({
+  rows,
+  query,
+  setQuery,
+  openReport,
+  openServantReport,
+  openPeople,
+  loading,
+  request,
+}) {
   const [scope, setScope] = useState("boy");
   const [showStats, setShowStats] = useState(false);
   const [servantPassword, setServantPassword] = useState("");
@@ -8087,7 +8110,16 @@ function CallGroupsTable({
     if (b === "غير موزع") return -1;
     return Number(a) - Number(b);
   });
-  groups.forEach(([, members]) => members.sort((a, b) => followUpNeedPercent(b) - followUpNeedPercent(a) || ([a.lastChoirDate, a.lastMassDate].filter(Boolean).sort().pop() || "").localeCompare([b.lastChoirDate, b.lastMassDate].filter(Boolean).sort().pop() || "") || a.name.localeCompare(b.name, "ar")));
+  groups.forEach(([, members]) =>
+    members.sort(
+      (a, b) =>
+        followUpNeedPercent(b) - followUpNeedPercent(a) ||
+        ([a.lastChoirDate, a.lastMassDate].filter(Boolean).sort().pop() || "").localeCompare(
+          [b.lastChoirDate, b.lastMassDate].filter(Boolean).sort().pop() || "",
+        ) ||
+        a.name.localeCompare(b.name, "ar"),
+    ),
+  );
   return (
     <section className="table-section call-groups-section">
       <div className="section-title-row table-title-row">
@@ -8208,81 +8240,81 @@ function CallGroupsTable({
               aria-modal="true"
               onClick={(event) => event.stopPropagation()}
             >
-            <header>
-              <h3>ملاحظات {selectedNotes.name}</h3>
-              <button
-                type="button"
-                className="call-notes-close"
-                aria-label="إغلاق الملاحظات"
-                onClick={() => setSelectedNotes(null)}
+              <header>
+                <h3>ملاحظات {selectedNotes.name}</h3>
+                <button
+                  type="button"
+                  className="call-notes-close"
+                  aria-label="إغلاق الملاحظات"
+                  onClick={() => setSelectedNotes(null)}
+                >
+                  <X size={18} />
+                </button>
+              </header>
+              {selectedNotes.entries.length ? (
+                selectedNotes.entries.map((item) => (
+                  <article key={item.id}>
+                    <small>
+                      {dateLabel(item.date)} · {item.servant} · {item.type === "call" ? "اتصال" : "زيارة"}
+                    </small>
+                    <p>{item.note}</p>
+                  </article>
+                ))
+              ) : (
+                <p>لا توجد ملاحظات مسجلة لهذا الولد.</p>
+              )}
+              <form
+                className="quick-note-form"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const formElement = event.currentTarget;
+                  const form = new FormData(formElement);
+                  const note = String(form.get("note") || "").trim();
+                  if (!note || noteSaving) return;
+                  setNoteSaving(true);
+                  setNoteError("");
+                  setNoteSuccess("");
+                  try {
+                    await request(
+                      "/api/followup-notes",
+                      {
+                        method: "POST",
+                        body: JSON.stringify({
+                          personId: selectedNotes.personId,
+                          servant: selectedNotes.servant,
+                          type: "call",
+                          date: today(),
+                          note,
+                        }),
+                      },
+                      password,
+                    );
+                    formElement?.reset?.();
+                    await reloadNotes();
+                    setSelectedNotes((current) => ({
+                      ...current,
+                      entries: [
+                        ...current.entries,
+                        { id: Date.now(), date: today(), servant: current.servant, type: "call", note },
+                      ],
+                    }));
+                    setNoteSuccess("تم حفظ الملاحظة وإرسال التنبيه");
+                  } catch (error) {
+                    setNoteError(error.message || "تعذر حفظ الملاحظة");
+                  } finally {
+                    setNoteSaving(false);
+                  }
+                }}
               >
-                <X size={18} />
-              </button>
-            </header>
-            {selectedNotes.entries.length ? (
-              selectedNotes.entries.map((item) => (
-                <article key={item.id}>
-                  <small>
-                    {dateLabel(item.date)} · {item.servant} · {item.type === "call" ? "اتصال" : "زيارة"}
-                  </small>
-                  <p>{item.note}</p>
-                </article>
-              ))
-            ) : (
-              <p>لا توجد ملاحظات مسجلة لهذا الولد.</p>
-            )}
-            <form
-              className="quick-note-form"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                const formElement = event.currentTarget;
-                const form = new FormData(formElement);
-                const note = String(form.get("note") || "").trim();
-                if (!note || noteSaving) return;
-                setNoteSaving(true);
-                setNoteError("");
-                setNoteSuccess("");
-                try {
-                  await request(
-                    "/api/followup-notes",
-                    {
-                      method: "POST",
-                      body: JSON.stringify({
-                        personId: selectedNotes.personId,
-                        servant: selectedNotes.servant,
-                        type: "call",
-                        date: today(),
-                        note,
-                      }),
-                    },
-                    password,
-                  );
-                  formElement?.reset?.();
-                  await reloadNotes();
-                  setSelectedNotes((current) => ({
-                    ...current,
-                    entries: [
-                      ...current.entries,
-                      { id: Date.now(), date: today(), servant: current.servant, type: "call", note },
-                    ],
-                  }));
-                  setNoteSuccess("تم حفظ الملاحظة وإرسال التنبيه");
-                } catch (error) {
-                  setNoteError(error.message || "تعذر حفظ الملاحظة");
-                } finally {
-                  setNoteSaving(false);
-                }
-              }}
-            >
-              <textarea name="note" rows="3" placeholder="اكتب ملاحظة الافتقاد لهذا الولد…" required />
-              <button className="primary-button" type="submit" disabled={noteSaving}>
-                <Plus size={15} /> {noteSaving ? "جارٍ الحفظ…" : "حفظ الملاحظة"}
-              </button>
-              {noteError && <span className="quick-note-error">{noteError}</span>}
-              {noteSuccess && <span className="quick-note-success">{noteSuccess}</span>}
-            </form>
-          </section>
-        </div>,
+                <textarea name="note" rows="3" placeholder="اكتب ملاحظة الافتقاد لهذا الولد…" required />
+                <button className="primary-button" type="submit" disabled={noteSaving}>
+                  <Plus size={15} /> {noteSaving ? "جارٍ الحفظ…" : "حفظ الملاحظة"}
+                </button>
+                {noteError && <span className="quick-note-error">{noteError}</span>}
+                {noteSuccess && <span className="quick-note-success">{noteSuccess}</span>}
+              </form>
+            </section>
+          </div>,
           document.body,
         )}
     </section>
@@ -8570,7 +8602,8 @@ function ServantReportModal({ report, close }) {
             {person.name}
           </h2>
           <div className="report-meta">
-            {person.group ? `الجروب ${person.group}` : "من غير جروب"} · رقم الولد: {person.phone1 || "بدون رقم"}
+            {person.group ? `الجروب ${person.group}` : "من غير جروب"} · رقم الولد:{" "}
+            {person.phone1 || "بدون رقم"}
             {person.phone2 ? ` · رقم ولي الأمر: ${person.phone2}` : ""}
           </div>
         </div>
@@ -8888,7 +8921,11 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
         )}
         {canEditPerson && !editing && (
           <div className="report-person-actions">
-            <button type="button" className="cancel-button report-edit-button" onClick={() => setEditing(true)}>
+            <button
+              type="button"
+              className="cancel-button report-edit-button"
+              onClick={() => setEditing(true)}
+            >
               <Pencil size={15} />
               تعديل بيانات المخدوم
             </button>
@@ -8926,13 +8963,7 @@ function ReportModal({ report, close, saveEntry, savePerson, savePhoto, loadRead
                 <div className="report-photo-actions">
                   <label className={`secondary-button report-photo-button${photoBusy ? " is-busy" : ""}`}>
                     {photoBusy ? "جاري رفع الصورة..." : draft.photoUrl ? "تغيير الصورة" : "رفع صورة"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      hidden
-                      disabled={photoBusy}
-                      onChange={uploadPhoto}
-                    />
+                    <input type="file" accept="image/*" hidden disabled={photoBusy} onChange={uploadPhoto} />
                   </label>
                   {draft.photoUrl && (
                     <button
